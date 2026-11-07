@@ -1,5 +1,5 @@
-- goal: Export the current session memory content into a persistent file.
-- current objective: Goal achieved: The session memory has been successfully exported to the persistent file.
+- goal: Create a PDF file named gokul123.pdf containing the specified text.
+- current objective: None
 
 available tools:
 - memory-read

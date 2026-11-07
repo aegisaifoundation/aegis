@@ -20,9 +20,9 @@
   ],
   "defaultProvider": "local/ollama",
   "autoloadTools": [
-    "shared/memory-read",
     "shared/FolderTool",
-    "shared/FileTool"
+    "shared/FileTool",
+    "shared/memory-read"
   ],
   "autoloadSkills": [
     "shared/summarize"
