@@ -4,20 +4,22 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>AEGIS Enterprise OS</title>
-  <!-- Google Fonts: Inter -->
+  <title>AEGIS Enterprise AI Operating System</title>
+  <!-- Google Fonts: Inter & JetBrains Mono -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=2.0.0">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css?v=4.0.0">
 </head>
 
 <body>
 
-  <!-- main app frame (3-column layout) -->
+  <!-- Main Application Container -->
   <div id="app-container">
 
-    <!-- COLUMN 1: LEFT SIDEBAR (Width: 280px) -->
+    <!-- ====================================================================
+         SHARED LEFT SIDEBAR (Shared across Chat and System Console Layouts)
+         ==================================================================== -->
     <aside id="left-sidebar" class="sidebar-col">
       <div class="sidebar-wrapper">
 
@@ -27,23 +29,22 @@
           <div class="logo-sub">Enterprise AI Operating System</div>
         </div>
 
-        <!-- Action Button -->
+        <!-- Primary Action: New Session -->
         <div class="sidebar-action">
-          <button id="btn-new-session" class="btn-primary-action">
+          <button id="btn-new-session" class="btn-primary-action" title="Create New Session">
             <span>+ New Session</span>
             <span class="kb-hint">⌘N</span>
           </button>
         </div>
 
-        <!-- Search Section -->
+        <!-- Search Sessions -->
         <div class="sidebar-search">
           <div class="search-field">
-            <svg class="search-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-              stroke-width="2">
+            <svg class="search-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <circle cx="11" cy="11" r="8"></circle>
               <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
             </svg>
-            <input type="text" id="session-search" placeholder="Search sessions...">
+            <input type="text" id="session-search" placeholder="Search sessions..." class="aegis-search-input">
           </div>
         </div>
 
@@ -55,18 +56,20 @@
           </ul>
         </div>
 
-        <!-- Navigation Section -->
+        <!-- Navigation Section: System Console -->
         <div class="sidebar-nav-sec">
           <div class="sidebar-sec-label">System Console</div>
           <nav class="sidebar-nav">
-            <button class="nav-btn active" data-target="page-home">
+            <!-- 1. Home (Chat Layout) -->
+            <button class="nav-btn active" data-target="page-home" data-route="/home" title="Conversational Workspace">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
               </svg>
               <span>Home</span>
             </button>
 
-            <button class="nav-btn" data-target="page-sessions-stub">
+            <!-- 2. Sessions (Chat Layout) -->
+            <button class="nav-btn" data-target="page-sessions" data-route="/sessions" title="Sessions Index & Management">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
                 <line x1="16" y1="2" x2="16" y2="6"></line>
@@ -76,24 +79,24 @@
               <span>Sessions</span>
             </button>
 
-            <button class="nav-btn" data-target="page-tools">
+            <!-- 3. Tools (System Console Layout) -->
+            <button class="nav-btn" data-target="page-tools" data-route="/tools" title="Tools Sandbox & Management">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <path
-                  d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z">
-                </path>
+                <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"></path>
               </svg>
               <span>Tools</span>
             </button>
 
-            <button class="nav-btn" data-target="page-skills">
+            <!-- 4. Skills (System Console Layout) -->
+            <button class="nav-btn" data-target="page-skills" data-route="/skills" title="Cognitive Skills Catalog">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <path d="M9.59 4.59A2 2 0 1 1 11 8H2m10.59 11.41A2 2 0 1 0 14 16H2m15.73-8.27A2.5 2.5 0 1 1 19.5 12H2">
-                </path>
+                <path d="M9.59 4.59A2 2 0 1 1 11 8H2m10.59 11.41A2 2 0 1 0 14 16H2m15.73-8.27A2.5 2.5 0 1 1 19.5 12H2"></path>
               </svg>
               <span>Skills</span>
             </button>
 
-            <button class="nav-btn" data-target="page-plugins">
+            <!-- 5. Plugins (System Console Layout) -->
+            <button class="nav-btn" data-target="page-plugins" data-route="/plugins" title="Core Middleware & Extensions">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <rect x="2" y="2" width="20" height="8" rx="2" ry="2"></rect>
                 <rect x="2" y="14" width="20" height="8" rx="2" ry="2"></rect>
@@ -101,7 +104,8 @@
               <span>Plugins</span>
             </button>
 
-            <button class="nav-btn" data-target="page-models-stub">
+            <!-- 6. Models (System Console Layout) -->
+            <button class="nav-btn" data-target="page-models" data-route="/models" title="Model Management & LoRA Training">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <circle cx="12" cy="12" r="10"></circle>
                 <line x1="2" y1="12" x2="22" y2="12"></line>
@@ -109,7 +113,8 @@
               <span>Models</span>
             </button>
 
-            <button class="nav-btn" data-target="page-providers-stub">
+            <!-- 7. Providers (System Console Layout) -->
+            <button class="nav-btn" data-target="page-providers" data-route="/providers" title="Inference Provider Endpoints">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
                 <circle cx="9" cy="7" r="4"></circle>
@@ -117,22 +122,24 @@
               <span>Providers</span>
             </button>
 
-            <button class="nav-btn" data-target="page-logs-stub">
+            <!-- 8. Logs (System Console Layout) -->
+            <button class="nav-btn" data-target="page-logs" data-route="/logs" title="Audit Trails & Telemetry">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
               </svg>
               <span>Logs</span>
             </button>
 
-            <button class="nav-btn" data-target="page-alerts-stub">
+            <!-- 9. Alerts (System Console Layout) -->
+            <button class="nav-btn" data-target="page-alerts" data-route="/alerts" title="Health Monitors & Incidents">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z">
-                </path>
+                <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
               </svg>
               <span>Alerts</span>
             </button>
 
-            <button class="nav-btn" data-target="page-trash-stub">
+            <!-- 10. Trash (System Console Layout) -->
+            <button class="nav-btn" data-target="page-trash" data-route="/trash" title="Trash & Permanent Purge">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <polyline points="3 6 5 6 21 6"></polyline>
                 <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
@@ -140,12 +147,11 @@
               <span>Trash</span>
             </button>
 
-            <button class="nav-btn" data-target="page-settings-stub">
+            <!-- 11. Settings (System Console Layout) -->
+            <button class="nav-btn" data-target="page-settings" data-route="/settings" title="System Settings & Preferences">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <circle cx="12" cy="12" r="3"></circle>
-                <path
-                  d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z">
-                </path>
+                <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
               </svg>
               <span>Settings</span>
             </button>
@@ -156,578 +162,1981 @@
         <div class="sidebar-user-panel">
           <div class="user-avatar-circle">OP</div>
           <div class="user-meta">
-            <div class="user-fullname">AEGIS Operator</div>
-            <div class="user-role-label">System Administrator</div>
+            <div class="user-fullname" id="sidebar-user-name">AEGIS Operator</div>
+            <div class="user-role-label" id="sidebar-user-role">System Administrator</div>
           </div>
-          <button class="user-settings-shortcut" title="Quick Settings">
+          <button class="user-settings-shortcut" id="btn-quick-settings" title="Quick Settings">
             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <polyline points="6 9 12 15 18 9"></polyline>
+              <circle cx="12" cy="12" r="3"></circle>
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
             </svg>
           </button>
         </div>
       </div>
     </aside>
 
-    <!-- COLUMN 2: MAIN WORKSPACE (Flex: 1) -->
-    <main id="main-content" class="workspace-col">
+    <!-- ====================================================================
+         MAIN APPLICATION AREA (Holds Two Distinct Layout Branches)
+         ==================================================================== -->
+    <div id="main-application-area">
 
-      <!-- Top Header -->
-      <header class="workspace-header">
-        <div class="header-left">
-          <button id="btn-toggle-left-sidebar" class="btn-header-icon" title="Toggle Left Sidebar">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-              stroke-linecap="round" stroke-linejoin="round">
-              <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
-              <line x1="9" y1="3" x2="9" y2="21"></line>
-            </svg>
-          </button>
-          <div class="breadcrumb">
-            <span class="bc-item">Home</span>
-            <span class="bc-separator">/</span>
-            <span class="bc-item">Sessions</span>
-            <span class="bc-separator">/</span>
-            <span id="active-session-title" class="bc-item active">Aegis Agent Node</span>
-          </div>
-        </div>
+      <!-- ################################################################
+           LAYOUT BRANCH 1: CHAT LAYOUT
+           Rendered ONLY for Home and Sessions
+           ################################################################ -->
+      <div id="chat-layout" class="layout-branch active">
+        <div class="chat-main-wrapper">
 
-        <div class="header-right">
-          <!-- Dropdowns & Telemetry -->
-          <div class="header-controls">
-            <div class="header-select-wrapper">
-              <span class="select-label">Provider</span>
-              <select id="provider-select" class="mono-dropdown">
-                <!-- Dynamically populated via app.js -->
-              </select>
+          <!-- Conversation Workspace Header -->
+          <header class="workspace-header">
+            <div class="header-left">
+              <button id="btn-toggle-left-sidebar" class="btn-header-icon" title="Toggle Left Sidebar">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+                  <line x1="9" y1="3" x2="9" y2="21"></line>
+                </svg>
+              </button>
+
+              <nav class="breadcrumb" id="header-breadcrumb" aria-label="Breadcrumb">
+                <span class="bc-item">AEGIS</span>
+                <span class="bc-separator">/</span>
+                <span class="bc-item">Home</span>
+                <span class="bc-separator">/</span>
+                <span id="active-session-title" class="bc-item active">Aegis Agent Node</span>
+              </nav>
             </div>
 
-            <div class="header-select-wrapper">
-              <span class="select-label">Core Status</span>
-              <div class="status-chip">
-                <span class="status-indicator-dot"></span>
-                <span id="agent-status-text">Idle</span>
-              </div>
-            </div>
-
-            <button id="btn-toggle-right-sidebar" class="btn-header-icon" title="Toggle Inspector Panel">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-                stroke-linecap="round" stroke-linejoin="round">
-                <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
-                <line x1="15" y1="3" x2="15" y2="21"></line>
-              </svg>
-            </button>
-          </div>
-        </div>
-      </header>
-
-      <!-- Workspace Area Container -->
-      <div class="workspace-body">
-
-        <!-- Page Section: Home (Chatbot Interface) -->
-        <section id="page-home" class="page-section active">
-
-          <!-- GGUF Controls Panel (Hidden by default unless active provider is local/gguf) -->
-          <div id="gguf-controls" class="hidden">
-            <div class="gguf-control-header">
-              <div class="gguf-title-group">
-                <span class="gguf-icon">🤖</span>
-                <div>
-                  <h3>GGUF Local Model Settings</h3>
-                  <p>Local inference runtime and LoRA adapter control</p>
-                </div>
-              </div>
-              <div class="gguf-status-badge">
-                <span id="gguf-status-dot" class="status-dot offline"></span>
-                <span id="gguf-status-text">Base Model Loaded</span>
-              </div>
-            </div>
-            <div class="gguf-control-body">
-              <div class="lora-select-group">
-                <label for="lora-select">Active LoRA Adapter</label>
-                <div class="select-btn-group">
-                  <select id="lora-select" class="lora-dropdown">
-                    <option value="" disabled selected>Select LoRA...</option>
+            <div class="header-right">
+              <div class="header-controls">
+                <div class="header-select-wrapper">
+                  <span class="select-label">Provider</span>
+                  <select id="provider-select" class="mono-dropdown" title="Select Inference Provider">
+                    <!-- Dynamically populated via app.js -->
                   </select>
-                  <button id="btn-lora-attach" class="btn btn-primary btn-sm">Attach</button>
-                  <button id="btn-lora-detach" class="btn btn-danger btn-sm">Detach</button>
                 </div>
-              </div>
-              <div class="lora-current-info">
-                <span>Current Status</span>
-                <span id="lora-current-status" class="lora-badge">No Adapter Attached</span>
-              </div>
-            </div>
-          </div>
 
-          <!-- Chat Conversation Scroll Area -->
-          <div id="chat-messages" class="chat-viewport">
-            <!-- Welcome empty state -->
-            <div class="chat-empty-state" id="chat-empty-state">
-              <div class="empty-state-glow"></div>
-              <div class="empty-state-icon">
-                <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
-                  <path d="M12 2L2 7l10 5 10-5-10-5z"/>
-                  <path d="M2 17l10 5 10-5"/>
-                  <path d="M2 12l10 5 10-5"/>
-                </svg>
-              </div>
-              <h2 class="empty-state-title">Ready when you are.</h2>
-              <p class="empty-state-sub">Ask AEGIS anything — code, research, planning, or system tasks.</p>
-              <div class="empty-state-suggestions">
-                <button class="suggestion-chip" onclick="document.getElementById('chat-input').value='What can you do?'; document.getElementById('chat-input').focus();">
-                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
-                  What can you do?
-                </button>
-                <button class="suggestion-chip" onclick="document.getElementById('chat-input').value='/status'; document.getElementById('chat-input').focus();">
-                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
-                  System status
-                </button>
-                <button class="suggestion-chip" onclick="document.getElementById('chat-input').value='/tools'; document.getElementById('chat-input').focus();">
-                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
-                  Browse tools
-                </button>
-                <button class="suggestion-chip" onclick="document.getElementById('chat-input').value='/sessions'; document.getElementById('chat-input').focus();">
-                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
-                  View sessions
-                </button>
-              </div>
-            </div>
-          </div>
+                <div class="header-select-wrapper">
+                  <span class="select-label">Kernel</span>
+                  <div class="status-chip" id="header-kernel-chip">
+                    <span class="status-indicator-dot"></span>
+                    <span id="agent-status-text">Idle</span>
+                  </div>
+                </div>
 
-          <!-- Real-Time Activity Log Accordion -->
-          <div id="agent-activity-tracker" class="collapsed">
-            <div id="activity-header">
-              <div class="activity-header-left">
-                <span class="activity-bullet"></span>
-                <span class="activity-title-text">Agent Live Actions</span>
-                <span id="activity-count-badge" class="activity-badge-pill">0 actions</span>
-              </div>
-              <div class="activity-header-right">
-                <span id="activity-duration-timer">0.0s</span>
-                <span id="activity-chevron" class="chevron-arrow">
-                  <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
-                    <polyline points="6 9 12 15 18 9"></polyline>
+                <button id="btn-toggle-chat-inspector" class="btn-header-icon" title="Toggle Session Details Inspector">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+                    <line x1="15" y1="3" x2="15" y2="21"></line>
                   </svg>
-                </span>
+                </button>
               </div>
             </div>
-            <div id="activity-body">
-              <div id="activity-log"></div>
-            </div>
-          </div>
+          </header>
 
-          <!-- Thinking Spinner Overlay -->
-          <div id="thinking-indicator" class="hidden">
-            <div class="thinking-loader-chips">
-              <span class="thinking-chip-item anim-pulse">Planning...</span>
-              <span class="thinking-chip-item anim-pulse delay-1">Executing Tool...</span>
-              <span class="thinking-chip-item anim-pulse delay-2">Reading Files...</span>
-            </div>
-          </div>
+          <!-- Chat Layout Body -->
+          <div class="chat-workspace-body">
 
-          <!-- Sticky Chat Input Section -->
-          <div class="chat-input-container">
-            <div class="input-box-wrapper">
-              <div class="composer-textarea-row">
-                <textarea id="chat-input" placeholder="Message AEGIS... (Shift+Enter for new line)" rows="1"></textarea>
+            <!-- PAGE: HOME (Conversational AI Chat Viewport) -->
+            <section id="page-home" class="page-section active">
+              <!-- GGUF Controls Panel (Visible when active provider is local/gguf) -->
+              <div id="gguf-controls" class="hidden">
+                <div class="gguf-control-header">
+                  <div class="gguf-title-group">
+                    <span class="gguf-icon">🤖</span>
+                    <div>
+                      <h3>GGUF Local Model Settings</h3>
+                      <p>Local inference runtime and LoRA adapter control</p>
+                    </div>
+                  </div>
+                  <div class="gguf-status-badge">
+                    <span id="gguf-status-dot" class="status-dot offline"></span>
+                    <span id="gguf-status-text">Base Model Loaded</span>
+                  </div>
+                </div>
+                <div class="gguf-control-body">
+                  <div class="lora-select-group">
+                    <label for="lora-select">Active LoRA Adapter</label>
+                    <div class="select-btn-group">
+                      <select id="lora-select" class="lora-dropdown">
+                        <option value="" disabled selected>Select LoRA...</option>
+                      </select>
+                      <button id="btn-lora-attach" class="btn btn-primary btn-sm">Attach</button>
+                      <button id="btn-lora-detach" class="btn btn-danger btn-sm">Detach</button>
+                    </div>
+                  </div>
+                  <div class="lora-current-info">
+                    <span>Current Status</span>
+                    <span id="lora-current-status" class="lora-badge">No Adapter Attached</span>
+                  </div>
+                </div>
               </div>
-              <div class="composer-toolbar">
-                <div class="composer-toolbar-left">
-                  <button id="btn-attach-file" class="btn-composer-icon" title="Attach Workspace File">
+
+              <!-- Chat Messages Viewport -->
+              <div id="chat-messages" class="chat-viewport">
+                <!-- Welcome Empty State -->
+                <div class="chat-empty-state" id="chat-empty-state">
+                  <div class="empty-state-glow"></div>
+                  <div class="empty-state-icon">
+                    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                      <path d="M12 2L2 7l10 5 10-5-10-5z"/>
+                      <path d="M2 17l10 5 10-5"/>
+                      <path d="M2 12l10 5 10-5"/>
+                    </svg>
+                  </div>
+                  <h2 class="empty-state-title">Ready when you are.</h2>
+                  <p class="empty-state-sub">Ask AEGIS anything — code, research, planning, or system tasks.</p>
+                  <div class="empty-state-suggestions">
+                    <button class="suggestion-chip" onclick="document.getElementById('chat-input').value='What can you do?'; document.getElementById('chat-input').focus();">
+                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+                      What can you do?
+                    </button>
+                    <button class="suggestion-chip" onclick="document.getElementById('chat-input').value='/status'; document.getElementById('chat-input').focus();">
+                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+                      System status
+                    </button>
+                    <button class="suggestion-chip" onclick="window.location.hash='#/tools';">
+                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
+                      Browse tools
+                    </button>
+                    <button class="suggestion-chip" onclick="window.location.hash='#/sessions';">
+                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+                      View sessions
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Real-Time Activity Log Accordion -->
+              <div id="agent-activity-tracker" class="collapsed">
+                <div id="activity-header">
+                  <div class="activity-header-left">
+                    <span class="activity-bullet"></span>
+                    <span class="activity-title-text">Agent Live Actions</span>
+                    <span id="activity-count-badge" class="activity-badge-pill">0 actions</span>
+                  </div>
+                  <div class="activity-header-right">
+                    <span id="activity-duration-timer">0.0s</span>
+                    <span id="activity-chevron" class="chevron-arrow">
+                      <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                        <polyline points="6 9 12 15 18 9"></polyline>
+                      </svg>
+                    </span>
+                  </div>
+                </div>
+                <div id="activity-body">
+                  <div id="activity-log"></div>
+                </div>
+              </div>
+
+              <!-- Thinking Spinner Overlay -->
+              <div id="thinking-indicator" class="hidden">
+                <div class="thinking-loader-chips">
+                  <span class="thinking-chip-item anim-pulse">Planning...</span>
+                  <span class="thinking-chip-item anim-pulse delay-1">Executing Tool...</span>
+                  <span class="thinking-chip-item anim-pulse delay-2">Reading Files...</span>
+                </div>
+              </div>
+
+              <!-- Message Composer -->
+              <div class="chat-input-container">
+                <div class="input-box-wrapper">
+                  <div class="composer-textarea-row">
+                    <textarea id="chat-input" placeholder="Message AEGIS... (Shift+Enter for new line)" rows="1"></textarea>
+                  </div>
+                  <div class="composer-toolbar">
+                    <div class="composer-toolbar-left">
+                      <button id="btn-attach-file" class="btn-composer-icon" title="Attach Workspace File">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                          <path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"></path>
+                        </svg>
+                      </button>
+                      <span class="composer-hints">Enter to send · Shift+Enter for newline</span>
+                    </div>
+                    <div class="composer-toolbar-right">
+                      <button id="btn-stop-generation" class="btn-stop-generation" title="Stop generating">
+                        <svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor">
+                          <rect x="4" y="4" width="16" height="16" rx="2"></rect>
+                        </svg>
+                        <span>Stop</span>
+                      </button>
+                      <button id="btn-send" class="btn-send-mono" title="Send message">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                          <line x1="22" y1="2" x2="11" y2="13"></line>
+                          <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+                        </svg>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+                <input type="file" id="composer-file-input" style="display: none;" multiple/>
+              </div>
+            </section>
+
+            <!-- PAGE: SESSIONS (Session Management within Chat Layout) -->
+            <section id="page-sessions" class="page-section">
+              <div class="page-header-row">
+                <div class="page-header-info">
+                  <h1 class="page-title">Sessions</h1>
+                  <p class="page-subtitle">Manage, monitor, and inspect your AI agent sessions and persistent conversation states.</p>
+                </div>
+                <div class="page-header-actions">
+                  <button id="btn-sessions-page-refresh" class="btn-secondary-action" title="Refresh session list">
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                      <path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"></path>
+                      <polyline points="23 4 23 10 17 10"></polyline>
+                      <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
                     </svg>
+                    <span>Refresh</span>
                   </button>
-                  <span class="composer-hints">Enter to send · Shift+Enter for newline</span>
-                </div>
-                <div class="composer-toolbar-right">
-                  <button id="btn-stop-generation" class="btn-stop-generation" title="Stop generating">
-                    <svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor">
-                      <rect x="4" y="4" width="16" height="16" rx="2"></rect>
+                  <button id="btn-sessions-page-new" class="btn-primary-action-accent">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <line x1="12" y1="5" x2="12" y2="19"></line>
+                      <line x1="5" y1="12" x2="19" y2="12"></line>
                     </svg>
-                    <span>Stop</span>
-                  </button>
-                  <button id="btn-send" class="btn-send-mono" title="Send">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
-                      <line x1="22" y1="2" x2="11" y2="13"></line>
-                      <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
-                    </svg>
+                    <span>New Session</span>
                   </button>
                 </div>
               </div>
-            </div>
-            <input type="file" id="composer-file-input" style="display: none;" multiple/>
-          </div>
-        </section>
 
-        <!-- PAGE 2: SKILLS PAGE -->
-        <section id="page-skills" class="page-section">
-          <div class="section-heading">
-            <h1>Skills Management</h1>
-            <p>Agent's modular behavioral execution flows.</p>
-          </div>
-          <div class="skills-header-bar">
-            <div class="dropdown-container">
-              <button id="dropdown-skills-btn" class="btn-secondary-action dropdown-trigger">
-                Add Skill
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                  <polyline points="6 9 12 15 18 9"></polyline>
-                </svg>
-              </button>
-              <div id="dropdown-skills-list" class="dropdown-content">
-                <!-- Populated dynamically via app.js -->
-              </div>
-            </div>
-          </div>
-          <div class="monochrome-grid" id="skills-grid">
-            <!-- Active skills list -->
-          </div>
-        </section>
-
-        <!-- PAGE 3: TOOLS PAGE -->
-        <section id="page-tools" class="page-section">
-          <div class="section-heading">
-            <h1>Tools Sandbox</h1>
-            <p>Functional system and memory interaction APIs.</p>
-          </div>
-          <div class="tools-header-bar">
-            <div class="dropdown-container">
-              <button id="dropdown-tools-btn" class="btn-secondary-action dropdown-trigger">
-                Add Tool
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                  <polyline points="6 9 12 15 18 9"></polyline>
-                </svg>
-              </button>
-              <div id="dropdown-tools-list" class="dropdown-content">
-                <!-- Populated dynamically via app.js -->
-              </div>
-            </div>
-          </div>
-          <div class="monochrome-grid" id="tools-grid">
-            <!-- Active tools list -->
-          </div>
-        </section>
-
-        <!-- PAGE 4: PLUGINS PAGE -->
-        <section id="page-plugins" class="page-section">
-          <div class="section-heading">
-            <h1>Security & Core Plugins</h1>
-            <p>Middleware layers for blockchain audit, encryption, and sync.</p>
-          </div>
-          <div class="plugins-header-bar">
-            <div class="dropdown-container">
-              <button id="dropdown-plugins-btn" class="btn-secondary-action dropdown-trigger">
-                Add Plugin
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                  <polyline points="6 9 12 15 18 9"></polyline>
-                </svg>
-              </button>
-              <div id="dropdown-plugins-list" class="dropdown-content">
-                <!-- Populated dynamically via app.js -->
-              </div>
-            </div>
-          </div>
-          <div class="monochrome-grid" id="plugins-grid">
-            <!-- Active plugins list -->
-          </div>
-        </section>
-
-        <!-- SESSIONS INDEX PAGE -->
-        <section id="page-sessions-stub" class="page-section">
-          <div class="section-heading">
-            <h1>Sessions Index</h1>
-            <p>Active session folders available for checkout, rename, export, or deletion.</p>
-          </div>
-          <div class="sessions-index-container">
-            <table class="sessions-index-table">
-              <thead>
-                <tr>
-                  <th>Session Name</th>
-                  <th>Session ID</th>
-                  <th>Last Updated</th>
-                  <th>Status</th>
-                  <th>Actions</th>
-                </tr>
-              </thead>
-              <tbody id="sessions-index-tbody">
-                <!-- Dynamically populated via app.js -->
-              </tbody>
-            </table>
-          </div>
-        </section>
-
-        <section id="page-models-stub" class="page-section">
-          <div class="section-heading">
-            <h1>Neural Models & Local Training</h1>
-            <p>Select base models, configure hyperparameters, and train local LoRA adapters on session memories.</p>
-          </div>
-          
-          <div class="training-grid" style="display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-top: 24px;">
-            <!-- Column 1: Config Form -->
-            <div class="card" style="padding: 24px; background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 8px;">
-              <h3 style="margin-bottom: 16px; font-weight: 600; color: var(--text-primary);">Configure LoRA Training</h3>
-              
-              <div style="margin-bottom: 16px;">
-                <label for="train-model-select" style="display: block; margin-bottom: 6px; font-size: 13px; color: var(--text-secondary);">Base Model</label>
-                <select id="train-model-select" class="lora-dropdown" style="width: 100%; padding: 8px; background: var(--bg-dropdown); border: 1px solid var(--border-color); border-radius: 4px; color: var(--text-primary); border-color: var(--border-color);">
-                  <!-- Populated dynamically -->
-                  <option value="" disabled selected>Loading models...</option>
-                </select>
-              </div>
-
-              <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px;">
-                <div>
-                  <label for="train-epochs" style="display: block; margin-bottom: 6px; font-size: 13px; color: var(--text-secondary);">Epochs</label>
-                  <input type="number" id="train-epochs" value="3" min="1" max="100" style="width: 100%; padding: 8px; background: var(--bg-input); border: 1px solid var(--border-color); border-radius: 4px; color: var(--text-primary); border-color: var(--border-color);">
+              <!-- Metrics Overview Cards -->
+              <div class="metrics-grid">
+                <div class="metric-card">
+                  <div class="metric-header">
+                    <span class="metric-label">Total Sessions</span>
+                    <span class="metric-icon blue">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+                        <line x1="16" y1="2" x2="16" y2="6"></line>
+                        <line x1="8" y1="2" x2="8" y2="6"></line>
+                        <line x1="3" y1="10" x2="21" y2="10"></line>
+                      </svg>
+                    </span>
+                  </div>
+                  <div class="metric-value" id="sessions-stat-total">0</div>
+                  <div class="metric-sub">Sovereign workspace records</div>
                 </div>
-                <div>
-                  <label for="train-lr" style="display: block; margin-bottom: 6px; font-size: 13px; color: var(--text-secondary);">Learning Rate</label>
-                  <input type="text" id="train-lr" value="0.0002" style="width: 100%; padding: 8px; background: var(--bg-input); border: 1px solid var(--border-color); border-radius: 4px; color: var(--text-primary); border-color: var(--border-color);">
+
+                <div class="metric-card">
+                  <div class="metric-header">
+                    <span class="metric-label">Active Session</span>
+                    <span class="metric-icon green">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <circle cx="12" cy="12" r="10"></circle>
+                        <polyline points="12 6 12 12 16 14"></polyline>
+                      </svg>
+                    </span>
+                  </div>
+                  <div class="metric-value" id="sessions-stat-active">1</div>
+                  <div class="metric-sub">Currently loaded in memory</div>
+                </div>
+
+                <div class="metric-card">
+                  <div class="metric-header">
+                    <span class="metric-label">Completed / Idle</span>
+                    <span class="metric-icon purple">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+                        <polyline points="22 4 12 14.01 9 11.01"></polyline>
+                      </svg>
+                    </span>
+                  </div>
+                  <div class="metric-value" id="sessions-stat-idle">0</div>
+                  <div class="metric-sub">Ready for checkout</div>
+                </div>
+
+                <div class="metric-card">
+                  <div class="metric-header">
+                    <span class="metric-label">Active Provider</span>
+                    <span class="metric-icon amber">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
+                      </svg>
+                    </span>
+                  </div>
+                  <div class="metric-value font-mono-sm" id="sessions-stat-provider">local/ollama</div>
+                  <div class="metric-sub">Default inference endpoint</div>
                 </div>
               </div>
 
-              <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px;">
-                <div>
-                  <label for="train-batch-size" style="display: block; margin-bottom: 6px; font-size: 13px; color: var(--text-secondary);">Batch Size</label>
-                  <input type="number" id="train-batch-size" value="2" min="1" style="width: 100%; padding: 8px; background: var(--bg-input); border: 1px solid var(--border-color); border-radius: 4px; color: var(--text-primary); border-color: var(--border-color);">
+              <!-- Toolbar -->
+              <div class="data-toolbar">
+                <div class="toolbar-search">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="11" cy="11" r="8"></circle>
+                    <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                  </svg>
+                  <input type="text" id="sessions-filter-search" placeholder="Filter by name or ID..." class="aegis-input">
                 </div>
-                <div>
-                  <label for="train-validation" style="display: block; margin-bottom: 6px; font-size: 13px; color: var(--text-secondary);">Loss Threshold</label>
-                  <input type="text" id="train-validation" value="2.0" style="width: 100%; padding: 8px; background: var(--bg-input); border: 1px solid var(--border-color); border-radius: 4px; color: var(--text-primary); border-color: var(--border-color);">
-                </div>
-              </div>
 
-              <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 24px;">
-                <div>
-                  <label for="train-rank" style="display: block; margin-bottom: 6px; font-size: 13px; color: var(--text-secondary);">LoRA Rank (r)</label>
-                  <input type="number" id="train-rank" value="8" min="1" style="width: 100%; padding: 8px; background: var(--bg-input); border: 1px solid var(--border-color); border-radius: 4px; color: var(--text-primary); border-color: var(--border-color);">
-                </div>
-                <div>
-                  <label for="train-alpha" style="display: block; margin-bottom: 6px; font-size: 13px; color: var(--text-secondary);">LoRA Alpha</label>
-                  <input type="number" id="train-alpha" value="16" min="1" style="width: 100%; padding: 8px; background: var(--bg-input); border: 1px solid var(--border-color); border-radius: 4px; color: var(--text-primary); border-color: var(--border-color);">
-                </div>
-              </div>
+                <div class="toolbar-controls">
+                  <div class="control-group">
+                    <label for="sessions-filter-status" class="control-label">Status</label>
+                    <select id="sessions-filter-status" class="aegis-select">
+                      <option value="all">All Statuses</option>
+                      <option value="active">Active Only</option>
+                      <option value="idle">Idle Only</option>
+                    </select>
+                  </div>
 
-              <button id="btn-start-training" class="btn btn-primary" style="width: 100%; padding: 12px; font-weight: 500;">Start Local Training</button>
-            </div>
+                  <div class="control-group">
+                    <label for="sessions-sort-select" class="control-label">Sort</label>
+                    <select id="sessions-sort-select" class="aegis-select">
+                      <option value="newest">Newest First</option>
+                      <option value="oldest">Oldest First</option>
+                      <option value="name">Name (A-Z)</option>
+                    </select>
+                  </div>
 
-            <!-- Column 2: Progress Details -->
-            <div class="card" style="padding: 24px; background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 8px; display: flex; flex-direction: column;">
-              <h3 style="margin-bottom: 16px; font-weight: 600; color: var(--text-primary);">Training Progress</h3>
-              
-              <div id="training-status-box" style="flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; border: 1px dashed var(--border-color); border-radius: 6px; padding: 20px; text-align: center; color: var(--text-secondary);">
-                <div id="training-status-icon" style="font-size: 32px; margin-bottom: 12px;">💤</div>
-                <div id="training-status-label" style="font-size: 14px; font-weight: 500;">Trainer Idle</div>
-                <div id="training-status-sub" style="font-size: 12px; margin-top: 4px;">Click "Start Local Training" to begin.</div>
-              </div>
-
-              <!-- Progress bar (Hidden by default) -->
-              <div id="training-progress-container" class="hidden" style="margin-top: 16px;">
-                <div style="display: flex; justify-content: space-between; font-size: 12px; color: var(--text-secondary); margin-bottom: 6px;">
-                  <span id="training-progress-epoch">Epoch 0 / 0</span>
-                  <span id="training-progress-percent">0%</span>
-                </div>
-                <div style="width: 100%; height: 6px; background: var(--bg-input); border-radius: 3px; overflow: hidden;">
-                  <div id="training-progress-bar" style="width: 0%; height: 100%; background: var(--accent-color); transition: width 0.3s ease;"></div>
-                </div>
-                <div style="display: flex; gap: 16px; margin-top: 16px; font-size: 13px; color: var(--text-primary);">
-                  <div>Loss: <strong id="training-progress-loss">—</strong></div>
-                  <div>Accuracy: <strong id="training-progress-accuracy">—</strong></div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <section id="page-providers-stub" class="page-section stub-section">
-          <div class="section-heading">
-            <h1>Inference Providers</h1>
-            <p>Manage model deployment endpoints, remote API keys, and local model server hooks.</p>
-          </div>
-          <div class="monochrome-stub-card">Coming Soon (Feature Planned in Next Phase)</div>
-        </section>
-
-        <section id="page-logs-stub" class="page-section stub-section">
-          <div class="section-heading">
-            <h1>Clinical Audit Trails</h1>
-            <p>Real-time telemetry records, transaction IDs, and cryptographic compliance proofs.</p>
-          </div>
-          <div class="monochrome-stub-card">Coming Soon (Feature Planned in Next Phase)</div>
-        </section>
-
-        <section id="page-alerts-stub" class="page-section stub-section">
-          <div class="section-heading">
-            <h1>System Health Monitors</h1>
-            <p>Monitor RAM consumption, network latency, vector search indexing errors, and connection health.</p>
-          </div>
-          <div class="monochrome-stub-card">Coming Soon (Feature Planned in Next Phase)</div>
-        </section>
-
-        <!-- TRASH PAGE -->
-        <section id="page-trash-stub" class="page-section">
-          <div class="section-heading-row">
-            <div class="section-heading">
-              <h1>Trash</h1>
-              <p>Restore or permanently purge deleted sessions and logs.</p>
-            </div>
-            <button id="btn-empty-trash" class="btn-danger-solid"
-              style="width: auto; height: 32px; padding: 0 16px;">Empty Trash</button>
-          </div>
-          <div class="trash-container">
-            <table class="trash-table">
-              <thead>
-                <tr>
-                  <th>Session Name</th>
-                  <th>Session ID</th>
-                  <th>Deleted At</th>
-                  <th>Actions</th>
-                </tr>
-              </thead>
-              <tbody id="trash-tbody">
-                <!-- Dynamically populated via app.js -->
-              </tbody>
-            </table>
-          </div>
-        </section>
-
-      </div>
-    </main>
-
-    <!-- COLUMN 3: INSPECTOR PANEL (Width: 320px) -->
-    <aside id="right-sidebar" class="inspector-col">
-      <div class="inspector-wrapper">
-        <div class="inspector-scroll-area">
-
-          <!-- Accordion Section: Session Details -->
-          <div class="inspector-group active">
-            <div class="inspector-group-header">
-              <span>Session Details</span>
-              <svg class="inspector-chevron" width="12" height="12" viewBox="0 0 24 24" fill="none"
-                stroke="currentColor" stroke-width="2.5">
-                <polyline points="6 9 12 15 18 9"></polyline>
-              </svg>
-            </div>
-            <div class="inspector-group-body">
-              <div class="meta-field-list">
-                <div class="meta-field">
-                  <span class="meta-label">Session ID</span>
-                  <div class="meta-value-row">
-                    <span id="session-details-id" class="meta-val-trunc">1783093594642</span>
-                    <button class="btn-copy-tiny" id="btn-copy-session-id" title="Copy Session ID">
-                      <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                        stroke-width="2">
-                        <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
-                        <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                  <div class="view-toggle-group">
+                    <button id="btn-sessions-view-table" class="btn-toggle-view active" title="Table View">
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <line x1="8" y1="6" x2="21" y2="6"></line>
+                        <line x1="8" y1="12" x2="21" y2="12"></line>
+                        <line x1="8" y1="18" x2="21" y2="18"></line>
+                        <line x1="3" y1="6" x2="3.01" y2="6"></line>
+                        <line x1="3" y1="12" x2="3.01" y2="12"></line>
+                        <line x1="3" y1="18" x2="3.01" y2="18"></line>
+                      </svg>
+                    </button>
+                    <button id="btn-sessions-view-grid" class="btn-toggle-view" title="Grid View">
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <rect x="3" y="3" width="7" height="7"></rect>
+                        <rect x="14" y="3" width="7" height="7"></rect>
+                        <rect x="14" y="14" width="7" height="7"></rect>
+                        <rect x="3" y="14" width="7" height="7"></rect>
                       </svg>
                     </button>
                   </div>
                 </div>
+              </div>
 
-                <div class="meta-field">
-                  <span class="meta-label">Created</span>
-                  <span class="meta-value" id="session-details-created">Jul 3, 2025, 09:27 PM</span>
+              <!-- Table View -->
+              <div class="table-container" id="sessions-table-container">
+                <table class="aegis-table">
+                  <thead>
+                    <tr>
+                      <th style="width: 28%;">Session Name</th>
+                      <th style="width: 22%;">Session ID</th>
+                      <th style="width: 18%;">Last Updated</th>
+                      <th style="width: 12%;">Status</th>
+                      <th style="width: 20%; text-align: right;">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody id="sessions-index-tbody">
+                    <!-- Populated dynamically via app.js -->
+                  </tbody>
+                </table>
+              </div>
+
+              <!-- Grid View -->
+              <div class="monochrome-grid hidden" id="sessions-grid-container">
+                <!-- Populated dynamically via app.js -->
+              </div>
+            </section>
+          </div>
+        </div>
+
+        <!-- Session Details Contextual Inspector (Exclusively in Chat Layout) -->
+        <aside id="chat-inspector" class="inspector-col">
+          <div class="inspector-wrapper">
+            <div class="inspector-scroll-area">
+
+              <!-- Session Details Group -->
+              <div class="inspector-group active">
+                <div class="inspector-group-header">
+                  <span>Session Details</span>
+                  <svg class="inspector-chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                    <polyline points="6 9 12 15 18 9"></polyline>
+                  </svg>
                 </div>
+                <div class="inspector-group-body">
+                  <div class="meta-field-list">
+                    <div class="meta-field">
+                      <span class="meta-label">Session ID</span>
+                      <div class="meta-value-row">
+                        <span id="session-details-id" class="meta-val-trunc">—</span>
+                        <button class="btn-copy-tiny" id="btn-copy-session-id" title="Copy Session ID">
+                          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+                            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                          </svg>
+                        </button>
+                      </div>
+                    </div>
 
-                <div class="meta-field">
-                  <span class="meta-label">Status</span>
-                  <div class="meta-status-row">
-                    <span class="status-indicator-dot active-color"></span>
-                    <span class="meta-value" id="session-details-status">Active</span>
+                    <div class="meta-field">
+                      <span class="meta-label">Created</span>
+                      <span class="meta-value" id="session-details-created">—</span>
+                    </div>
+
+                    <div class="meta-field">
+                      <span class="meta-label">Status</span>
+                      <div class="meta-status-row">
+                        <span class="status-indicator-dot active-color"></span>
+                        <span class="meta-value" id="session-details-status">Active</span>
+                      </div>
+                    </div>
+
+                    <div class="meta-field">
+                      <span class="meta-label">Provider</span>
+                      <span class="meta-value" id="session-details-provider">local/ollama</span>
+                    </div>
+
+                    <div class="meta-field">
+                      <span class="meta-label">Core Node</span>
+                      <div class="meta-status-row">
+                        <span class="status-indicator-dot active-color" id="session-details-node-dot"></span>
+                        <span class="meta-value" id="session-details-node">Idle</span>
+                      </div>
+                    </div>
+
+                    <div class="meta-field">
+                      <span class="meta-label">Model</span>
+                      <span class="meta-value" id="session-details-model">Auto (Default)</span>
+                    </div>
                   </div>
                 </div>
+              </div>
 
-                <div class="meta-field">
-                  <span class="meta-label">Provider</span>
-                  <span class="meta-value" id="session-details-provider">local/ollama</span>
+              <!-- Session Actions Group -->
+              <div class="inspector-group active">
+                <div class="inspector-group-header">
+                  <span>Session Actions</span>
                 </div>
+                <div class="inspector-group-body">
+                  <div class="actions-stack">
+                    <button class="btn-inspector-action" id="btn-rename-session">
+                      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M12 20h9"></path>
+                        <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"></path>
+                      </svg>
+                      <span>Rename Session</span>
+                    </button>
 
-                <div class="meta-field">
-                  <span class="meta-label">Core Node</span>
-                  <div class="meta-status-row">
-                    <span class="status-indicator-dot active-color" id="session-details-node-dot"></span>
-                    <span class="meta-value" id="session-details-node">Idle</span>
+                    <button class="btn-inspector-action" id="btn-export-session">
+                      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                        <polyline points="7 10 12 15 17 10"></polyline>
+                        <line x1="12" y1="15" x2="12" y2="3"></line>
+                      </svg>
+                      <span>Export Session</span>
+                    </button>
+
+                    <button class="btn-inspector-action" id="btn-clear-messages">
+                      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M3 6h18"></path>
+                        <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+                      </svg>
+                      <span>Clear Messages</span>
+                    </button>
+
+                    <button class="btn-inspector-action danger-border" id="btn-delete-session-right">
+                      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <polyline points="3 6 5 6 21 6"></polyline>
+                        <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+                      </svg>
+                      <span>Delete Session</span>
+                    </button>
                   </div>
                 </div>
+              </div>
 
-                <div class="meta-field">
-                  <span class="meta-label">Model</span>
-                  <span class="meta-value" id="session-details-model">Not Selected</span>
+              <!-- Danger Zone Group -->
+              <div class="inspector-group active">
+                <div class="inspector-group-header red-header">
+                  <span>Danger Zone</span>
+                </div>
+                <div class="inspector-group-body">
+                  <button class="btn-danger-solid" id="btn-delete-all-sessions">
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <polyline points="3 6 5 6 21 6"></polyline>
+                      <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+                    </svg>
+                    <span>Delete All Sessions</span>
+                  </button>
+                </div>
+              </div>
+
+            </div>
+          </div>
+        </aside>
+      </div>
+
+      <!-- ################################################################
+           LAYOUT BRANCH 2: SYSTEM CONSOLE LAYOUT
+           Rendered exclusively for Tools, Skills, Plugins, Models, Providers,
+           Logs, Alerts, Trash, and Settings.
+           ZERO chat messages, composer, or live actions exist here!
+           ################################################################ -->
+      <div id="system-console-layout" class="layout-branch">
+
+        <!-- System Console Header -->
+        <header class="console-header">
+          <div class="header-left">
+            <button id="btn-toggle-console-sidebar" class="btn-header-icon" title="Toggle Left Sidebar">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+                <line x1="9" y1="3" x2="9" y2="21"></line>
+              </svg>
+            </button>
+
+            <!-- System Console Dynamic Breadcrumb -->
+            <nav class="breadcrumb" id="console-breadcrumb" aria-label="Console Breadcrumb">
+              <span class="bc-item">AEGIS</span>
+              <span class="bc-separator">/</span>
+              <span class="bc-item">System Console</span>
+              <span class="bc-separator">/</span>
+              <span id="console-active-page-title" class="bc-item active">Tools</span>
+            </nav>
+          </div>
+
+          <div class="header-right">
+            <div class="header-controls">
+              <div class="header-select-wrapper">
+                <span class="select-label">Environment</span>
+                <div class="status-chip">
+                  <span class="status-indicator-dot"></span>
+                  <span>System Console</span>
                 </div>
               </div>
             </div>
           </div>
+        </header>
 
-          <!-- Section: Actions -->
-          <div class="inspector-group active">
-            <div class="inspector-group-header">
-              <span>Session Actions</span>
-            </div>
-            <div class="inspector-group-body">
-              <div class="actions-stack">
-                <button class="btn-inspector-action" id="btn-rename-session">
-                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <path d="M12 20h9"></path>
-                    <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"></path>
+        <!-- System Console Main Content Area (100% Full Width & Height) -->
+        <main class="console-content-area" id="console-content-area">
+
+          <!-- ============================================================
+               1. TOOLS MANAGEMENT PAGE
+               ============================================================ -->
+          <section id="page-tools" class="page-section">
+            <div class="page-header-row">
+              <div class="page-header-info">
+                <h1 class="page-title">Tools</h1>
+                <p class="page-subtitle">Manage, inspect, configure, and monitor functional interaction tools available to AEGIS agents.</p>
+              </div>
+              <div class="page-header-actions">
+                <button id="btn-open-add-tool-modal" class="btn-primary-action-accent">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <line x1="12" y1="5" x2="12" y2="19"></line>
+                    <line x1="5" y1="12" x2="19" y2="12"></line>
                   </svg>
-                  <span>Rename Session</span>
+                  <span>Add Tool</span>
                 </button>
+              </div>
+            </div>
 
-                <button class="btn-inspector-action" id="btn-export-session">
-                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <!-- Overview Metrics -->
+            <div class="metrics-grid">
+              <div class="metric-card">
+                <div class="metric-header">
+                  <span class="metric-label">Total Tools</span>
+                  <span class="metric-icon blue">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"></path>
+                    </svg>
+                  </span>
+                </div>
+                <div class="metric-value" id="tools-stat-total">0</div>
+                <div class="metric-sub">Registered system capabilities</div>
+              </div>
+
+              <div class="metric-card">
+                <div class="metric-header">
+                  <span class="metric-label">Active Tools</span>
+                  <span class="metric-icon green">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <polyline points="20 6 9 17 4 12"></polyline>
+                    </svg>
+                  </span>
+                </div>
+                <div class="metric-value" id="tools-stat-active">0</div>
+                <div class="metric-sub">Loaded in agent context</div>
+              </div>
+
+              <div class="metric-card">
+                <div class="metric-header">
+                  <span class="metric-label">Disabled Tools</span>
+                  <span class="metric-icon amber">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <circle cx="12" cy="12" r="10"></circle>
+                      <line x1="4.93" y1="4.93" x2="19.07" y2="19.07"></line>
+                    </svg>
+                  </span>
+                </div>
+                <div class="metric-value" id="tools-stat-disabled">0</div>
+                <div class="metric-sub">Available for activation</div>
+              </div>
+
+              <div class="metric-card">
+                <div class="metric-header">
+                  <span class="metric-label">Categories</span>
+                  <span class="metric-icon purple">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <rect x="2" y="2" width="20" height="8" rx="2" ry="2"></rect>
+                      <rect x="2" y="14" width="20" height="8" rx="2" ry="2"></rect>
+                    </svg>
+                  </span>
+                </div>
+                <div class="metric-value" id="tools-stat-categories">5</div>
+                <div class="metric-sub">Functional domains</div>
+              </div>
+            </div>
+
+            <!-- Tabs: Registered Tools vs Sandbox vs History -->
+            <div class="page-tabs-bar">
+              <button class="page-tab-btn active" data-tab-target="tools-tab-registered">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <rect x="3" y="3" width="7" height="7"></rect>
+                  <rect x="14" y="3" width="7" height="7"></rect>
+                  <rect x="14" y="14" width="7" height="7"></rect>
+                  <rect x="3" y="14" width="7" height="7"></rect>
+                </svg>
+                <span>Registered Tools</span>
+              </button>
+              <button class="page-tab-btn" data-tab-target="tools-tab-sandbox">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <polyline points="4 17 10 11 4 5"></polyline>
+                  <line x1="12" y1="19" x2="20" y2="19"></line>
+                </svg>
+                <span>Tool Sandbox</span>
+              </button>
+              <button class="page-tab-btn" data-tab-target="tools-tab-history">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <circle cx="12" cy="12" r="10"></circle>
+                  <polyline points="12 6 12 12 16 14"></polyline>
+                </svg>
+                <span>Execution History</span>
+              </button>
+            </div>
+
+            <!-- Tab 1: Registered Tools -->
+            <div id="tools-tab-registered" class="page-tab-content active">
+              <div class="data-toolbar">
+                <div class="toolbar-search">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="11" cy="11" r="8"></circle>
+                    <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                  </svg>
+                  <input type="text" id="tools-search-input" placeholder="Search tools by name, action, or path..." class="aegis-input">
+                </div>
+                <div class="toolbar-controls">
+                  <div class="control-group">
+                    <label for="tools-category-filter" class="control-label">Category</label>
+                    <select id="tools-category-filter" class="aegis-select">
+                      <option value="all">All Categories</option>
+                      <option value="FILE OPERATION">File Operations</option>
+                      <option value="DIRECTORY OPERATION">Directory Operations</option>
+                      <option value="CODE EXECUTION">Code Execution</option>
+                      <option value="SYSTEM DIAGNOSTICS">System Diagnostics</option>
+                      <option value="MEMORY SUBSYSTEM">Memory Subsystems</option>
+                    </select>
+                  </div>
+                  <div class="control-group">
+                    <label for="tools-status-filter" class="control-label">Status</label>
+                    <select id="tools-status-filter" class="aegis-select">
+                      <option value="all">All Statuses</option>
+                      <option value="active">Active Only</option>
+                      <option value="disabled">Disabled Only</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Tools Grid -->
+              <div class="monochrome-grid" id="tools-grid">
+                <!-- Dynamically populated via app.js -->
+              </div>
+            </div>
+
+            <!-- Tab 2: Tool Sandbox -->
+            <div id="tools-tab-sandbox" class="page-tab-content">
+              <div class="sandbox-container">
+                <div class="sandbox-config-panel">
+                  <div class="sandbox-header">
+                    <div class="sandbox-title-group">
+                      <div class="sandbox-icon-badge">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                          <polyline points="4 17 10 11 4 5"></polyline>
+                          <line x1="12" y1="19" x2="20" y2="19"></line>
+                        </svg>
+                      </div>
+                      <div>
+                        <h3 class="sandbox-title">Interactive Tool Sandbox Runner</h3>
+                        <p class="sandbox-desc">Simulate and test tool invocation schema inputs and inspect live JSON execution results.</p>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="sandbox-form">
+                    <div class="form-row-2">
+                      <div class="form-group">
+                        <label for="sandbox-tool-select" class="control-label">Select Tool</label>
+                        <select id="sandbox-tool-select" class="aegis-select">
+                          <option value="FileTool">FileTool (filesystem operations)</option>
+                          <option value="FolderTool">FolderTool (directory exploration)</option>
+                          <option value="TerminalTool">TerminalTool (code execution)</option>
+                          <option value="SystemTool">SystemTool (diagnostics)</option>
+                          <option value="MemoryTool">MemoryTool (cognitive memory)</option>
+                        </select>
+                      </div>
+
+                      <div class="form-group">
+                        <label for="sandbox-action-select" class="control-label">Action / Method</label>
+                        <select id="sandbox-action-select" class="aegis-select">
+                          <option value="readFile">readFile</option>
+                          <option value="writeFile">writeFile</option>
+                          <option value="createFile">createFile</option>
+                          <option value="listDirectory">listDirectory</option>
+                        </select>
+                      </div>
+                    </div>
+
+                    <div class="form-group">
+                      <label for="sandbox-target-input" class="control-label">Target Path or Command</label>
+                      <input type="text" id="sandbox-target-input" value="package.json" class="aegis-input font-mono">
+                    </div>
+
+                    <div class="form-group">
+                      <label for="sandbox-payload-input" class="control-label">JSON Parameter Payload</label>
+                      <textarea id="sandbox-payload-input" class="aegis-textarea font-mono" rows="4">{\n  "encoding": "utf-8",\n  "maxLines": 50\n}</textarea>
+                    </div>
+
+                    <div class="sandbox-action-row">
+                      <button id="btn-sandbox-run" class="btn-primary-action-accent">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                          <polygon points="5 3 19 12 5 21 5 3"></polygon>
+                        </svg>
+                        <span>Execute in Sandbox</span>
+                      </button>
+                      <button id="btn-sandbox-reset" class="btn-secondary-action">Reset</button>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Sandbox Output Viewer -->
+                <div class="sandbox-output-panel">
+                  <div class="sandbox-output-header">
+                    <div class="output-title-group">
+                      <span class="status-indicator-dot" id="sandbox-output-dot"></span>
+                      <span class="output-title">Execution Output</span>
+                    </div>
+                    <div class="output-meta-group">
+                      <span class="output-duration-chip" id="sandbox-duration-chip">—</span>
+                      <button class="btn-copy-code" id="btn-copy-sandbox-output" title="Copy Output">
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                          <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+                          <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                        </svg>
+                      </button>
+                    </div>
+                  </div>
+                  <pre class="sandbox-console-box"><code id="sandbox-output-code">// Awaiting execution in Sandbox...
+// Select a tool, configure input parameters, and click "Execute in Sandbox".</code></pre>
+                </div>
+              </div>
+            </div>
+
+            <!-- Tab 3: History -->
+            <div id="tools-tab-history" class="page-tab-content">
+              <div class="table-container">
+                <table class="aegis-table">
+                  <thead>
+                    <tr>
+                      <th style="width: 18%;">Timestamp</th>
+                      <th style="width: 20%;">Tool Name</th>
+                      <th style="width: 26%;">Action / Input</th>
+                      <th style="width: 12%;">Duration</th>
+                      <th style="width: 12%;">Status</th>
+                      <th style="width: 12%; text-align: right;">Inspector</th>
+                    </tr>
+                  </thead>
+                  <tbody id="tools-history-tbody">
+                    <tr>
+                      <td colspan="6" class="table-empty-cell">No tool executions recorded yet in this workspace session.</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </section>
+
+          <!-- ============================================================
+               2. SKILLS MANAGEMENT PAGE
+               ============================================================ -->
+          <section id="page-skills" class="page-section">
+            <div class="page-header-row">
+              <div class="page-header-info">
+                <h1 class="page-title">Skills</h1>
+                <p class="page-subtitle">Discover, manage, and configure the modular cognitive reasoning capabilities available to AEGIS agents.</p>
+              </div>
+              <div class="page-header-actions">
+                <button id="btn-open-add-skill-modal" class="btn-primary-action-accent">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <line x1="12" y1="5" x2="12" y2="19"></line>
+                    <line x1="5" y1="12" x2="19" y2="12"></line>
+                  </svg>
+                  <span>Add Skill</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="metrics-grid">
+              <div class="metric-card">
+                <div class="metric-header">
+                  <span class="metric-label">Total Skills</span>
+                  <span class="metric-icon blue">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <path d="M9.59 4.59A2 2 0 1 1 11 8H2m10.59 11.41A2 2 0 1 0 14 16H2m15.73-8.27A2.5 2.5 0 1 1 19.5 12H2"></path>
+                    </svg>
+                  </span>
+                </div>
+                <div class="metric-value" id="skills-stat-total">0</div>
+                <div class="metric-sub">Modular reasoning pipelines</div>
+              </div>
+
+              <div class="metric-card">
+                <div class="metric-header">
+                  <span class="metric-label">Active Skills</span>
+                  <span class="metric-icon green">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <polyline points="20 6 9 17 4 12"></polyline>
+                    </svg>
+                  </span>
+                </div>
+                <div class="metric-value" id="skills-stat-active">0</div>
+                <div class="metric-sub">Ready in agent prompt flow</div>
+              </div>
+
+              <div class="metric-card">
+                <div class="metric-header">
+                  <span class="metric-label">Disabled Skills</span>
+                  <span class="metric-icon amber">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <circle cx="12" cy="12" r="10"></circle>
+                      <line x1="4.93" y1="4.93" x2="19.07" y2="19.07"></line>
+                    </svg>
+                  </span>
+                </div>
+                <div class="metric-value" id="skills-stat-disabled">0</div>
+                <div class="metric-sub">Dormant modules</div>
+              </div>
+
+              <div class="metric-card">
+                <div class="metric-header">
+                  <span class="metric-label">Categories</span>
+                  <span class="metric-icon purple">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <circle cx="12" cy="12" r="10"></circle>
+                      <line x1="2" y1="12" x2="22" y2="12"></line>
+                    </svg>
+                  </span>
+                </div>
+                <div class="metric-value" id="skills-stat-categories">4</div>
+                <div class="metric-sub">Clinical & analytic flows</div>
+              </div>
+            </div>
+
+            <div class="data-toolbar">
+              <div class="toolbar-search">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <circle cx="11" cy="11" r="8"></circle>
+                  <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                </svg>
+                <input type="text" id="skills-search-input" placeholder="Search skills by name, domain, or flow..." class="aegis-input">
+              </div>
+              <div class="toolbar-controls">
+                <div class="control-group">
+                  <label for="skills-category-filter" class="control-label">Category</label>
+                  <select id="skills-category-filter" class="aegis-select">
+                    <option value="all">All Categories</option>
+                    <option value="CLINICAL ANALYTICS">Clinical Analytics</option>
+                    <option value="TEXT SYNTHESIS">Text Synthesis</option>
+                    <option value="RECOMMENDATIONS">Recommendations</option>
+                    <option value="TRANSFORMATION">Data Transformation</option>
+                  </select>
+                </div>
+                <div class="control-group">
+                  <label for="skills-status-filter" class="control-label">Status</label>
+                  <select id="skills-status-filter" class="aegis-select">
+                    <option value="all">All Statuses</option>
+                    <option value="active">Active Only</option>
+                    <option value="disabled">Disabled Only</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            <div class="monochrome-grid" id="skills-grid"></div>
+          </section>
+
+          <!-- ============================================================
+               3. PLUGINS MANAGEMENT PAGE
+               ============================================================ -->
+          <section id="page-plugins" class="page-section">
+            <div class="page-header-row">
+              <div class="page-header-info">
+                <h1 class="page-title">Plugins</h1>
+                <p class="page-subtitle">Manage external integrations, middleware layers, and cryptographic subsystems across AEGIS.</p>
+              </div>
+              <div class="page-header-actions">
+                <button id="btn-open-add-plugin-modal" class="btn-primary-action-accent">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <line x1="12" y1="5" x2="12" y2="19"></line>
+                    <line x1="5" y1="12" x2="19" y2="12"></line>
+                  </svg>
+                  <span>Add Plugin</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="metrics-grid">
+              <div class="metric-card">
+                <div class="metric-header">
+                  <span class="metric-label">Total Plugins</span>
+                  <span class="metric-icon blue">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <rect x="2" y="2" width="20" height="8" rx="2" ry="2"></rect>
+                      <rect x="2" y="14" width="20" height="8" rx="2" ry="2"></rect>
+                    </svg>
+                  </span>
+                </div>
+                <div class="metric-value" id="plugins-stat-total">0</div>
+                <div class="metric-sub">Sovereign extensions</div>
+              </div>
+
+              <div class="metric-card">
+                <div class="metric-header">
+                  <span class="metric-label">Active Plugins</span>
+                  <span class="metric-icon green">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <polyline points="20 6 9 17 4 12"></polyline>
+                    </svg>
+                  </span>
+                </div>
+                <div class="metric-value" id="plugins-stat-active">0</div>
+                <div class="metric-sub">Operational middleware</div>
+              </div>
+
+              <div class="metric-card">
+                <div class="metric-header">
+                  <span class="metric-label">Inactive Plugins</span>
+                  <span class="metric-icon amber">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <circle cx="12" cy="12" r="10"></circle>
+                      <line x1="4.93" y1="4.93" x2="19.07" y2="19.07"></line>
+                    </svg>
+                  </span>
+                </div>
+                <div class="metric-value" id="plugins-stat-disabled">0</div>
+                <div class="metric-sub">Dormant plugins</div>
+              </div>
+
+              <div class="metric-card">
+                <div class="metric-header">
+                  <span class="metric-label">Middleware Health</span>
+                  <span class="metric-icon green">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <path d="M22 12h-4l-3 9L9 3l-3 9H2"></path>
+                    </svg>
+                  </span>
+                </div>
+                <div class="metric-value font-mono-sm" id="plugins-stat-health">100% OK</div>
+                <div class="metric-sub">Zero pipeline anomalies</div>
+              </div>
+            </div>
+
+            <div class="data-toolbar">
+              <div class="toolbar-search">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <circle cx="11" cy="11" r="8"></circle>
+                  <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                </svg>
+                <input type="text" id="plugins-search-input" placeholder="Search plugins by name, publisher, or capability..." class="aegis-input">
+              </div>
+              <div class="toolbar-controls">
+                <div class="control-group">
+                  <label for="plugins-category-filter" class="control-label">Category</label>
+                  <select id="plugins-category-filter" class="aegis-select">
+                    <option value="all">All Categories</option>
+                    <option value="SECURITY">Security & Cryptography</option>
+                    <option value="STORAGE">Storage & Persistence</option>
+                    <option value="TELEMETRY">Telemetry & Audit</option>
+                    <option value="SYNCHRONIZATION">Synchronization</option>
+                  </select>
+                </div>
+                <div class="control-group">
+                  <label for="plugins-status-filter" class="control-label">Status</label>
+                  <select id="plugins-status-filter" class="aegis-select">
+                    <option value="all">All Statuses</option>
+                    <option value="active">Active Only</option>
+                    <option value="disabled">Disabled Only</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            <div class="monochrome-grid" id="plugins-grid"></div>
+          </section>
+
+          <!-- ============================================================
+               4. MODELS MANAGEMENT PAGE
+               ============================================================ -->
+          <section id="page-models" class="page-section">
+            <div class="page-header-row">
+              <div class="page-header-info">
+                <h1 class="page-title">Models</h1>
+                <p class="page-subtitle">Manage AI inference models, configure context windows, and train local sovereign LoRA adapters.</p>
+              </div>
+              <div class="page-header-actions">
+                <button id="btn-models-refresh" class="btn-secondary-action">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <polyline points="23 4 23 10 17 10"></polyline>
+                    <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
+                  </svg>
+                  <span>Refresh Models</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="metrics-grid">
+              <div class="metric-card">
+                <div class="metric-header">
+                  <span class="metric-label">Total Models</span>
+                  <span class="metric-icon blue">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <circle cx="12" cy="12" r="10"></circle>
+                      <line x1="2" y1="12" x2="22" y2="12"></line>
+                    </svg>
+                  </span>
+                </div>
+                <div class="metric-value" id="models-stat-total">0</div>
+                <div class="metric-sub">Across configured providers</div>
+              </div>
+
+              <div class="metric-card">
+                <div class="metric-header">
+                  <span class="metric-label">Available Models</span>
+                  <span class="metric-icon green">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <polyline points="20 6 9 17 4 12"></polyline>
+                    </svg>
+                  </span>
+                </div>
+                <div class="metric-value" id="models-stat-available">0</div>
+                <div class="metric-sub">Ready for inference</div>
+              </div>
+
+              <div class="metric-card">
+                <div class="metric-header">
+                  <span class="metric-label">LoRA Adapters</span>
+                  <span class="metric-icon purple">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <path d="M12 2L2 7l10 5 10-5-10-5z"></path>
+                      <path d="M2 17l10 5 10-5"></path>
+                      <path d="M2 12l10 5 10-5"></path>
+                    </svg>
+                  </span>
+                </div>
+                <div class="metric-value" id="models-stat-loras">0</div>
+                <div class="metric-sub">Sovereign fine-tunes</div>
+              </div>
+
+              <div class="metric-card">
+                <div class="metric-header">
+                  <span class="metric-label">Active Provider</span>
+                  <span class="metric-icon amber">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
+                    </svg>
+                  </span>
+                </div>
+                <div class="metric-value font-mono-sm" id="models-stat-provider">local/ollama</div>
+                <div class="metric-sub">Default routing</div>
+              </div>
+            </div>
+
+            <!-- Tabs -->
+            <div class="page-tabs-bar">
+              <button class="page-tab-btn active" data-tab-target="models-tab-catalog">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <circle cx="12" cy="12" r="10"></circle>
+                  <line x1="2" y1="12" x2="22" y2="12"></line>
+                </svg>
+                <span>Model Catalog & LoRAs</span>
+              </button>
+              <button class="page-tab-btn" data-tab-target="models-tab-training">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
+                </svg>
+                <span>Local LoRA Training</span>
+              </button>
+            </div>
+
+            <div id="models-tab-catalog" class="page-tab-content active">
+              <div class="table-container">
+                <table class="aegis-table">
+                  <thead>
+                    <tr>
+                      <th style="width: 25%;">Model Name</th>
+                      <th style="width: 20%;">Identifier / Path</th>
+                      <th style="width: 18%;">Provider</th>
+                      <th style="width: 15%;">Context Window</th>
+                      <th style="width: 10%;">Status</th>
+                      <th style="width: 12%; text-align: right;">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody id="models-catalog-tbody"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <div id="models-tab-training" class="page-tab-content">
+              <div class="training-layout-grid">
+                <div class="card training-card">
+                  <div class="card-header-styled">
+                    <div class="card-header-left">
+                      <span class="card-icon-tag blue">LoRA</span>
+                      <div>
+                        <h3 class="card-heading-title">Configure Sovereign LoRA Training</h3>
+                        <p class="card-heading-desc">Fine-tune low-rank adaptation layers on private session memory records.</p>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="training-form-body">
+                    <div class="form-group">
+                      <label for="train-model-select" class="control-label">Base Foundation Model</label>
+                      <select id="train-model-select" class="aegis-select">
+                        <option value="" disabled selected>Loading models...</option>
+                      </select>
+                    </div>
+
+                    <div class="form-row-2">
+                      <div class="form-group">
+                        <label for="train-epochs" class="control-label">Training Epochs</label>
+                        <input type="number" id="train-epochs" value="3" min="1" max="100" class="aegis-input">
+                      </div>
+                      <div class="form-group">
+                        <label for="train-lr" class="control-label">Learning Rate</label>
+                        <input type="text" id="train-lr" value="0.0002" class="aegis-input font-mono">
+                      </div>
+                    </div>
+
+                    <div class="form-row-2">
+                      <div class="form-group">
+                        <label for="train-batch-size" class="control-label">Batch Size</label>
+                        <input type="number" id="train-batch-size" value="2" min="1" class="aegis-input">
+                      </div>
+                      <div class="form-group">
+                        <label for="train-validation" class="control-label">Loss Threshold</label>
+                        <input type="text" id="train-validation" value="2.0" class="aegis-input font-mono">
+                      </div>
+                    </div>
+
+                    <div class="form-row-2">
+                      <div class="form-group">
+                        <label for="train-rank" class="control-label">LoRA Rank (r)</label>
+                        <input type="number" id="train-rank" value="8" min="1" class="aegis-input">
+                      </div>
+                      <div class="form-group">
+                        <label for="train-alpha" class="control-label">LoRA Alpha</label>
+                        <input type="number" id="train-alpha" value="16" min="1" class="aegis-input">
+                      </div>
+                    </div>
+
+                    <button id="btn-start-training" class="btn-primary-action-accent btn-full">
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <polygon points="5 3 19 12 5 21 5 3"></polygon>
+                      </svg>
+                      <span>Start Local Training</span>
+                    </button>
+                  </div>
+                </div>
+
+                <div class="card training-card">
+                  <div class="card-header-styled">
+                    <div class="card-header-left">
+                      <span class="card-icon-tag green">TELEMETRY</span>
+                      <div>
+                        <h3 class="card-heading-title">Live Training Telemetry</h3>
+                        <p class="card-heading-desc">Real-time loss convergence and epoch progress stream.</p>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="training-telemetry-body">
+                    <div id="training-status-box" class="training-status-display">
+                      <div id="training-status-icon" class="telemetry-big-icon">💤</div>
+                      <div id="training-status-label" class="telemetry-status-text">Trainer Idle</div>
+                      <div id="training-status-sub" class="telemetry-sub-text">Select base model parameters and click "Start Local Training".</div>
+                    </div>
+
+                    <div id="training-progress-container" class="hidden">
+                      <div class="progress-meta-row">
+                        <span id="training-progress-epoch" class="progress-epoch-text">Epoch 0 / 0</span>
+                        <span id="training-progress-percent" class="progress-pct-text">0%</span>
+                      </div>
+                      <div class="aegis-progress-track">
+                        <div id="training-progress-bar" class="aegis-progress-bar"></div>
+                      </div>
+                      <div class="progress-stats-row">
+                        <div class="stat-pill">
+                          <span class="stat-pill-label">Loss:</span>
+                          <strong id="training-progress-loss" class="stat-pill-val font-mono">—</strong>
+                        </div>
+                        <div class="stat-pill">
+                          <span class="stat-pill-label">Accuracy:</span>
+                          <strong id="training-progress-accuracy" class="stat-pill-val font-mono">—</strong>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- ============================================================
+               5. PROVIDERS MANAGEMENT PAGE
+               ============================================================ -->
+          <section id="page-providers" class="page-section">
+            <div class="page-header-row">
+              <div class="page-header-info">
+                <h1 class="page-title">Providers</h1>
+                <p class="page-subtitle">Configure, test, and manage inference backends connected to the AEGIS agent runtime.</p>
+              </div>
+              <div class="page-header-actions">
+                <button id="btn-providers-refresh" class="btn-secondary-action">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <polyline points="23 4 23 10 17 10"></polyline>
+                    <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
+                  </svg>
+                  <span>Refresh</span>
+                </button>
+                <button id="btn-open-add-provider-modal" class="btn-primary-action-accent">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <line x1="12" y1="5" x2="12" y2="19"></line>
+                    <line x1="5" y1="12" x2="19" y2="12"></line>
+                  </svg>
+                  <span>Add Provider</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="metrics-grid">
+              <div class="metric-card">
+                <div class="metric-header">
+                  <span class="metric-label">Total Providers</span>
+                  <span class="metric-icon blue">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+                      <circle cx="9" cy="7" r="4"></circle>
+                    </svg>
+                  </span>
+                </div>
+                <div class="metric-value" id="providers-stat-total">4</div>
+                <div class="metric-sub">Configured inference backends</div>
+              </div>
+
+              <div class="metric-card">
+                <div class="metric-header">
+                  <span class="metric-label">Connected</span>
+                  <span class="metric-icon green">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <polyline points="20 6 9 17 4 12"></polyline>
+                    </svg>
+                  </span>
+                </div>
+                <div class="metric-value" id="providers-stat-connected">1</div>
+                <div class="metric-sub">Live health verification</div>
+              </div>
+
+              <div class="metric-card">
+                <div class="metric-header">
+                  <span class="metric-label">Standby</span>
+                  <span class="metric-icon amber">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <circle cx="12" cy="12" r="10"></circle>
+                      <polyline points="12 6 12 12 16 14"></polyline>
+                    </svg>
+                  </span>
+                </div>
+                <div class="metric-value" id="providers-stat-standby">3</div>
+                <div class="metric-sub">Available fallback routes</div>
+              </div>
+
+              <div class="metric-card">
+                <div class="metric-header">
+                  <span class="metric-label">Active Provider</span>
+                  <span class="metric-icon purple">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
+                    </svg>
+                  </span>
+                </div>
+                <div class="metric-value font-mono-sm" id="providers-stat-active">local/ollama</div>
+                <div class="metric-sub">Currently routed</div>
+              </div>
+            </div>
+
+            <div class="monochrome-grid" id="providers-cards-grid"></div>
+          </section>
+
+          <!-- ============================================================
+               6. LOGS MANAGEMENT PAGE
+               ============================================================ -->
+          <section id="page-logs" class="page-section">
+            <div class="page-header-row">
+              <div class="page-header-info">
+                <h1 class="page-title">Logs</h1>
+                <p class="page-subtitle">Inspect real-time system events, tool invocations, and cryptographic audit proofs across AEGIS.</p>
+              </div>
+              <div class="page-header-actions">
+                <button id="btn-logs-export" class="btn-secondary-action" title="Export logs as JSON">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                     <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
                     <polyline points="7 10 12 15 17 10"></polyline>
                     <line x1="12" y1="15" x2="12" y2="3"></line>
                   </svg>
-                  <span>Export Session</span>
+                  <span>Export</span>
                 </button>
-
-                <button class="btn-inspector-action" id="btn-clear-messages">
-                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <path d="M3 6h18"></path>
-                    <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+                <button id="btn-logs-clear" class="btn-secondary-action">Clear View</button>
+                <button id="btn-logs-refresh" class="btn-secondary-action">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <polyline points="23 4 23 10 17 10"></polyline>
+                    <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
                   </svg>
-                  <span>Clear Messages</span>
-                </button>
-
-                <button class="btn-inspector-action danger-border" id="btn-delete-session-right">
-                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <polyline points="3 6 5 6 21 6"></polyline>
-                    <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
-                  </svg>
-                  <span>Delete Session</span>
+                  <span>Refresh</span>
                 </button>
               </div>
             </div>
-          </div>
 
-          <!-- Section: Danger Zone -->
-          <div class="inspector-group active">
-            <div class="inspector-group-header red-header">
-              <span>Danger Zone</span>
+            <div class="metrics-grid">
+              <div class="metric-card">
+                <div class="metric-header">
+                  <span class="metric-label">Total Events</span>
+                  <span class="metric-icon blue">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                    </svg>
+                  </span>
+                </div>
+                <div class="metric-value" id="logs-stat-total">0</div>
+                <div class="metric-sub">Recorded kernel traces</div>
+              </div>
+
+              <div class="metric-card">
+                <div class="metric-header">
+                  <span class="metric-label">Info Events</span>
+                  <span class="metric-icon green">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <circle cx="12" cy="12" r="10"></circle>
+                      <line x1="12" y1="16" x2="12" y2="12"></line>
+                      <line x1="12" y1="8" x2="12.01" y2="8"></line>
+                    </svg>
+                  </span>
+                </div>
+                <div class="metric-value" id="logs-stat-info">0</div>
+                <div class="metric-sub">Normal operations</div>
+              </div>
+
+              <div class="metric-card">
+                <div class="metric-header">
+                  <span class="metric-label">Warnings</span>
+                  <span class="metric-icon amber">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+                    </svg>
+                  </span>
+                </div>
+                <div class="metric-value" id="logs-stat-warn">0</div>
+                <div class="metric-sub">Cautionary conditions</div>
+              </div>
+
+              <div class="metric-card">
+                <div class="metric-header">
+                  <span class="metric-label">Errors</span>
+                  <span class="metric-icon red">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <circle cx="12" cy="12" r="10"></circle>
+                      <line x1="15" y1="9" x2="9" y2="15"></line>
+                      <line x1="9" y1="9" x2="15" y2="15"></line>
+                    </svg>
+                  </span>
+                </div>
+                <div class="metric-value" id="logs-stat-error">0</div>
+                <div class="metric-sub">Exceptions captured</div>
+              </div>
             </div>
-            <div class="inspector-group-body">
-              <button class="btn-danger-solid" id="btn-delete-all-sessions">
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                  <polyline points="3 6 5 6 21 6"></polyline>
-                  <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+
+            <div class="data-toolbar">
+              <div class="toolbar-search">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <circle cx="11" cy="11" r="8"></circle>
+                  <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
                 </svg>
-                <span>Delete All Sessions</span>
-              </button>
+                <input type="text" id="logs-search-input" placeholder="Search logs by keyword, component, or session..." class="aegis-input">
+              </div>
+
+              <div class="toolbar-controls">
+                <div class="control-group">
+                  <label for="logs-filter-severity" class="control-label">Severity</label>
+                  <select id="logs-filter-severity" class="aegis-select">
+                    <option value="all">All Severities</option>
+                    <option value="info">INFO</option>
+                    <option value="warn">WARN</option>
+                    <option value="error">ERROR</option>
+                    <option value="debug">DEBUG</option>
+                  </select>
+                </div>
+
+                <div class="control-group">
+                  <label for="logs-filter-component" class="control-label">Component</label>
+                  <select id="logs-filter-component" class="aegis-select">
+                    <option value="all">All Components</option>
+                    <option value="system">Kernel / System</option>
+                    <option value="agent">Agent Engine</option>
+                    <option value="api">API Server</option>
+                    <option value="memory">Memory Gateway</option>
+                    <option value="tools">Tool Invocations</option>
+                  </select>
+                </div>
+              </div>
             </div>
-          </div>
 
-        </div>
+            <div class="table-container logs-table-container">
+              <table class="aegis-table logs-table">
+                <thead>
+                  <tr>
+                    <th style="width: 17%;">Timestamp</th>
+                    <th style="width: 10%;">Severity</th>
+                    <th style="width: 14%;">Component</th>
+                    <th style="width: 20%;">Event</th>
+                    <th style="width: 25%;">Message / Trace</th>
+                    <th style="width: 14%; text-align: right;">Session ID</th>
+                  </tr>
+                </thead>
+                <tbody id="logs-tbody"></tbody>
+              </table>
+            </div>
+          </section>
+
+          <!-- ============================================================
+               7. ALERTS MANAGEMENT PAGE
+               ============================================================ -->
+          <section id="page-alerts" class="page-section">
+            <div class="page-header-row">
+              <div class="page-header-info">
+                <h1 class="page-title">Alerts</h1>
+                <p class="page-subtitle">Monitor system health incidents, memory thresholds, and security anomalies in real-time.</p>
+              </div>
+              <div class="page-header-actions">
+                <button id="btn-alerts-ack-all" class="btn-secondary-action">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <polyline points="20 6 9 17 4 12"></polyline>
+                  </svg>
+                  <span>Acknowledge All</span>
+                </button>
+                <button id="btn-alerts-refresh" class="btn-secondary-action">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <polyline points="23 4 23 10 17 10"></polyline>
+                    <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
+                  </svg>
+                  <span>Refresh</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="metrics-grid">
+              <div class="metric-card">
+                <div class="metric-header">
+                  <span class="metric-label">Total Alerts</span>
+                  <span class="metric-icon blue">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+                    </svg>
+                  </span>
+                </div>
+                <div class="metric-value" id="alerts-stat-total">0</div>
+                <div class="metric-sub">Recorded incidents</div>
+              </div>
+
+              <div class="metric-card">
+                <div class="metric-header">
+                  <span class="metric-label">Critical</span>
+                  <span class="metric-icon red">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <circle cx="12" cy="12" r="10"></circle>
+                      <line x1="12" y1="8" x2="12" y2="12"></line>
+                      <line x1="12" y1="16" x2="12.01" y2="16"></line>
+                    </svg>
+                  </span>
+                </div>
+                <div class="metric-value" id="alerts-stat-critical">0</div>
+                <div class="metric-sub">Requires operator intervention</div>
+              </div>
+
+              <div class="metric-card">
+                <div class="metric-header">
+                  <span class="metric-label">Warnings</span>
+                  <span class="metric-icon amber">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+                    </svg>
+                  </span>
+                </div>
+                <div class="metric-value" id="alerts-stat-warn">0</div>
+                <div class="metric-sub">Operational cautions</div>
+              </div>
+
+              <div class="metric-card">
+                <div class="metric-header">
+                  <span class="metric-label">Resolved</span>
+                  <span class="metric-icon green">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <polyline points="20 6 9 17 4 12"></polyline>
+                    </svg>
+                  </span>
+                </div>
+                <div class="metric-value" id="alerts-stat-resolved">0</div>
+                <div class="metric-sub">Mitigated anomalies</div>
+              </div>
+            </div>
+
+            <div class="data-toolbar">
+              <div class="toolbar-search">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <circle cx="11" cy="11" r="8"></circle>
+                  <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                </svg>
+                <input type="text" id="alerts-search-input" placeholder="Search alerts by title or component..." class="aegis-input">
+              </div>
+              <div class="toolbar-controls">
+                <div class="control-group">
+                  <label for="alerts-filter-severity" class="control-label">Severity</label>
+                  <select id="alerts-filter-severity" class="aegis-select">
+                    <option value="all">All Severities</option>
+                    <option value="critical">Critical Only</option>
+                    <option value="warning">Warnings Only</option>
+                    <option value="info">Info Only</option>
+                  </select>
+                </div>
+                <div class="control-group">
+                  <label for="alerts-filter-status" class="control-label">Status</label>
+                  <select id="alerts-filter-status" class="aegis-select">
+                    <option value="all">All Statuses</option>
+                    <option value="active">Active Only</option>
+                    <option value="resolved">Resolved Only</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            <div class="alerts-stack" id="alerts-list-container"></div>
+          </section>
+
+          <!-- ============================================================
+               8. TRASH MANAGEMENT PAGE
+               ============================================================ -->
+          <section id="page-trash" class="page-section">
+            <div class="page-header-row">
+              <div class="page-header-info">
+                <h1 class="page-title">Trash</h1>
+                <p class="page-subtitle">Review, restore, or permanently purge deleted session records and memory files.</p>
+              </div>
+              <div class="page-header-actions">
+                <button id="btn-empty-trash" class="btn-danger-solid" style="width: auto; padding: 0 16px;">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <polyline points="3 6 5 6 21 6"></polyline>
+                    <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+                  </svg>
+                  <span>Empty Trash</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="metrics-grid">
+              <div class="metric-card">
+                <div class="metric-header">
+                  <span class="metric-label">Deleted Items</span>
+                  <span class="metric-icon amber">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <polyline points="3 6 5 6 21 6"></polyline>
+                      <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+                    </svg>
+                  </span>
+                </div>
+                <div class="metric-value" id="trash-stat-total">0</div>
+                <div class="metric-sub">Items awaiting purge</div>
+              </div>
+
+              <div class="metric-card">
+                <div class="metric-header">
+                  <span class="metric-label">Recoverable</span>
+                  <span class="metric-icon green">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <path d="M3 2v6h6"></path>
+                      <path d="M3 13a9 9 0 1 0 3-7.7L3 8"></path>
+                    </svg>
+                  </span>
+                </div>
+                <div class="metric-value" id="trash-stat-recoverable">0</div>
+                <div class="metric-sub">Can be restored to active</div>
+              </div>
+
+              <div class="metric-card">
+                <div class="metric-header">
+                  <span class="metric-label">Storage Reclaimable</span>
+                  <span class="metric-icon blue">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <ellipse cx="12" cy="5" rx="9" ry="3"></ellipse>
+                      <path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"></path>
+                      <path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"></path>
+                    </svg>
+                  </span>
+                </div>
+                <div class="metric-value font-mono-sm" id="trash-stat-storage">~1.2 MB</div>
+                <div class="metric-sub">Disk space in recycle bin</div>
+              </div>
+
+              <div class="metric-card">
+                <div class="metric-header">
+                  <span class="metric-label">Purge Policy</span>
+                  <span class="metric-icon purple">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <circle cx="12" cy="12" r="10"></circle>
+                      <line x1="12" y1="8" x2="12" y2="12"></line>
+                      <line x1="12" y1="16" x2="12.01" y2="16"></line>
+                    </svg>
+                  </span>
+                </div>
+                <div class="metric-value font-mono-sm">Manual Purge</div>
+                <div class="metric-sub">Permanent deletion guarded</div>
+              </div>
+            </div>
+
+            <div class="table-container">
+              <table class="aegis-table">
+                <thead>
+                  <tr>
+                    <th style="width: 30%;">Session Name</th>
+                    <th style="width: 25%;">Session ID</th>
+                    <th style="width: 25%;">Deleted At</th>
+                    <th style="width: 20%; text-align: right;">Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="trash-tbody"></tbody>
+              </table>
+            </div>
+          </section>
+
+          <!-- ============================================================
+               9. SETTINGS MANAGEMENT PAGE
+               ============================================================ -->
+          <section id="page-settings" class="page-section">
+            <div class="page-header-row">
+              <div class="page-header-info">
+                <h1 class="page-title">Settings</h1>
+                <p class="page-subtitle">Configure AEGIS system preferences, AI parameters, interface theme, and operational policies.</p>
+              </div>
+              <div class="page-header-actions">
+                <button id="btn-save-settings" class="btn-primary-action-accent">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path>
+                    <polyline points="17 21 17 13 7 13 7 21"></polyline>
+                    <polyline points="7 3 7 8 15 8"></polyline>
+                  </svg>
+                  <span>Save All Settings</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="settings-wrapper">
+              <nav class="settings-nav">
+                <button class="settings-tab-btn active" data-settings-tab="general">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
+                  <span>General Settings</span>
+                </button>
+                <button class="settings-tab-btn" data-settings-tab="appearance">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg>
+                  <span>Appearance</span>
+                </button>
+                <button class="settings-tab-btn" data-settings-tab="session">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
+                  <span>Session Preferences</span>
+                </button>
+                <button class="settings-tab-btn" data-settings-tab="ai">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
+                  <span>AI Configuration</span>
+                </button>
+                <button class="settings-tab-btn" data-settings-tab="runtime">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="4 17 10 11 4 5"></polyline><line x1="12" y1="19" x2="20" y2="19"></line></svg>
+                  <span>Runtime Configuration</span>
+                </button>
+                <button class="settings-tab-btn" data-settings-tab="memory">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="5" rx="9" ry="3"></ellipse><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"></path><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"></path></svg>
+                  <span>Memory Subsystems</span>
+                </button>
+                <button class="settings-tab-btn" data-settings-tab="networking">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="2" y1="12" x2="22" y2="12"></line><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path></svg>
+                  <span>Networking & APIs</span>
+                </button>
+                <button class="settings-tab-btn" data-settings-tab="security">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
+                  <span>Security & Cryptography</span>
+                </button>
+                <button class="settings-tab-btn" data-settings-tab="notifications">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg>
+                  <span>Notifications</span>
+                </button>
+                <button class="settings-tab-btn" data-settings-tab="account">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
+                  <span>Account & Roles</span>
+                </button>
+              </nav>
+
+              <div class="settings-content-area">
+                <div id="settings-pane-general" class="settings-pane active">
+                  <div class="settings-section-card">
+                    <h3 class="settings-card-title">General Preferences</h3>
+                    <p class="settings-card-desc">Control fundamental system identification and workspace directory defaults.</p>
+                    <div class="form-group">
+                      <label for="setting-system-name" class="control-label">System Node Identifier</label>
+                      <input type="text" id="setting-system-name" value="AEGIS Enterprise OS - Production Node" class="aegis-input">
+                    </div>
+                    <div class="form-group">
+                      <label for="setting-workspace-root" class="control-label">Sovereign Workspace Path</label>
+                      <input type="text" id="setting-workspace-root" value="C:\aegis\workspace" class="aegis-input font-mono" readonly>
+                      <span class="control-hint">Managed by the AEGIS Runtime Kernel.</span>
+                    </div>
+                    <div class="form-group">
+                      <label class="control-label">Log File Retention</label>
+                      <select id="setting-log-retention" class="aegis-select">
+                        <option value="30">Retain logs for 30 days</option>
+                        <option value="60">Retain logs for 60 days</option>
+                        <option value="90" selected>Retain logs for 90 days</option>
+                        <option value="365">Retain logs for 1 year</option>
+                      </select>
+                    </div>
+                  </div>
+                </div>
+
+                <div id="settings-pane-appearance" class="settings-pane">
+                  <div class="settings-section-card">
+                    <h3 class="settings-card-title">Theme & Density</h3>
+                    <p class="settings-card-desc">Interface theme, font scale, and layout density.</p>
+                    <div class="form-group">
+                      <label class="control-label">Color Theme</label>
+                      <div class="theme-select-chips">
+                        <button class="theme-chip active" data-theme="dark">
+                          <span class="chip-color dark"></span>
+                          <span>AEGIS Obsidian (Dark)</span>
+                        </button>
+                      </div>
+                    </div>
+                    <div class="form-row-2">
+                      <div class="form-group">
+                        <label for="setting-font-size" class="control-label">Base Font Size</label>
+                        <select id="setting-font-size" class="aegis-select">
+                          <option value="13px">13px (Compact)</option>
+                          <option value="14px" selected>14px (Standard)</option>
+                          <option value="15px">15px (Comfortable)</option>
+                        </select>
+                      </div>
+                      <div class="form-group">
+                        <label for="setting-density" class="control-label">Interface Density</label>
+                        <select id="setting-density" class="aegis-select">
+                          <option value="comfortable" selected>Comfortable</option>
+                          <option value="compact">Compact Enterprise</option>
+                        </select>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div id="settings-pane-session" class="settings-pane">
+                  <div class="settings-section-card">
+                    <h3 class="settings-card-title">Session Behaviors</h3>
+                    <p class="settings-card-desc">Fine-tune conversation thread length, auto-scroll, and memory persistence.</p>
+                    <div class="form-group">
+                      <label for="setting-max-history" class="control-label">Max Context History Turns</label>
+                      <input type="number" id="setting-max-history" value="50" min="5" max="500" class="aegis-input">
+                    </div>
+                    <div class="form-group">
+                      <label class="toggle-control-label">
+                        <input type="checkbox" id="setting-auto-scroll" checked class="aegis-checkbox">
+                        <span>Auto-scroll conversation to bottom during streaming</span>
+                      </label>
+                    </div>
+                    <div class="form-group">
+                      <label class="toggle-control-label">
+                        <input type="checkbox" id="setting-send-on-enter" checked class="aegis-checkbox">
+                        <span>Send message on Enter key (Shift+Enter for newline)</span>
+                      </label>
+                    </div>
+                  </div>
+                </div>
+
+                <div id="settings-pane-ai" class="settings-pane">
+                  <div class="settings-section-card">
+                    <h3 class="settings-card-title">Inference Parameters</h3>
+                    <p class="settings-card-desc">Default hyperparameters applied to model queries.</p>
+                    <div class="form-row-2">
+                      <div class="form-group">
+                        <label for="setting-ai-temp" class="control-label">Default Temperature (0.0 - 1.0)</label>
+                        <input type="number" id="setting-ai-temp" value="0.3" min="0" max="1" step="0.05" class="aegis-input">
+                      </div>
+                      <div class="form-group">
+                        <label for="setting-ai-tokens" class="control-label">Max Output Tokens</label>
+                        <input type="number" id="setting-ai-tokens" value="2048" min="256" max="32768" class="aegis-input">
+                      </div>
+                    </div>
+                    <div class="form-group">
+                      <label for="setting-system-prompt" class="control-label">Global System Directive</label>
+                      <textarea id="setting-system-prompt" class="aegis-textarea" rows="4">You are AEGIS, an enterprise-grade sovereign AI operating system specializing in high-assurance tool execution, clinical records synthesis, and distributed reasoning.</textarea>
+                    </div>
+                  </div>
+                </div>
+
+                <div id="settings-pane-runtime" class="settings-pane">
+                  <div class="settings-section-card">
+                    <h3 class="settings-card-title">API & Kernel Endpoints</h3>
+                    <p class="settings-card-desc">Active loopback server ports connecting the frontend to core engines.</p>
+                    <div class="form-group">
+                      <label for="setting-api-base" class="control-label">AEGIS REST API Base URL</label>
+                      <input type="text" id="setting-api-base" value="http://127.0.0.1:3005/api" class="aegis-input font-mono" readonly>
+                    </div>
+                    <div class="form-group">
+                      <label for="setting-gguf-base" class="control-label">Local GGUF In-Process Server</label>
+                      <input type="text" id="setting-gguf-base" value="http://127.0.0.1:5001/api/gguf" class="aegis-input font-mono" readonly>
+                    </div>
+                  </div>
+                </div>
+
+                <div id="settings-pane-memory" class="settings-pane">
+                  <div class="settings-section-card">
+                    <h3 class="settings-card-title">Memory Subsystems</h3>
+                    <p class="settings-card-desc">Session memory storage, vector caching, and sovereign persistence.</p>
+                    <div class="form-group">
+                      <label class="control-label">Memory Gateway Mode</label>
+                      <select id="setting-memory-mode" class="aegis-select">
+                        <option value="sqlite" selected>Local SQLite / JSON Gateway</option>
+                        <option value="encrypted">AES-256 Encrypted Storage</option>
+                      </select>
+                    </div>
+                  </div>
+                </div>
+
+                <div id="settings-pane-networking" class="settings-pane">
+                  <div class="settings-section-card">
+                    <h3 class="settings-card-title">Networking & Loopback</h3>
+                    <p class="settings-card-desc">Network isolation and binding security policies.</p>
+                    <div class="form-group">
+                      <label class="control-label">Binding Host</label>
+                      <input type="text" value="127.0.0.1 (Strict Loopback Only)" class="aegis-input font-mono" readonly>
+                    </div>
+                  </div>
+                </div>
+
+                <div id="settings-pane-security" class="settings-pane">
+                  <div class="settings-section-card">
+                    <h3 class="settings-card-title">Security & Cryptography</h3>
+                    <p class="settings-card-desc">Audit trail verification, cryptographic hashing, and access controls.</p>
+                    <div class="form-group">
+                      <label class="control-label">Integrity Hash Engine</label>
+                      <input type="text" value="SHA-256 Merkle Provenance" class="aegis-input font-mono" readonly>
+                    </div>
+                  </div>
+                </div>
+
+                <div id="settings-pane-notifications" class="settings-pane">
+                  <div class="settings-section-card">
+                    <h3 class="settings-card-title">Notifications & Signals</h3>
+                    <p class="settings-card-desc">Control event popups, toast notifications, and failure alerts.</p>
+                    <div class="form-group">
+                      <label class="toggle-control-label">
+                        <input type="checkbox" id="setting-toast-notifications" checked class="aegis-checkbox">
+                        <span>Show in-app toast feedback on action completion</span>
+                      </label>
+                    </div>
+                  </div>
+                </div>
+
+                <div id="settings-pane-account" class="settings-pane">
+                  <div class="settings-section-card">
+                    <h3 class="settings-card-title">Operator Profile & Role</h3>
+                    <p class="settings-card-desc">Operator credentials and session author permissions.</p>
+                    <div class="form-group">
+                      <label for="setting-user-name" class="control-label">Operator Display Name</label>
+                      <input type="text" id="setting-user-name" value="AEGIS Operator" class="aegis-input">
+                    </div>
+                    <div class="form-group">
+                      <label for="setting-user-role" class="control-label">Assigned Security Role</label>
+                      <input type="text" id="setting-user-role" value="System Administrator" class="aegis-input" readonly>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+        </main>
       </div>
-    </aside>
 
+    </div>
   </div>
 
+  <!-- ====================================================================
+       GLOBAL MODALS & DIALOGS
+       ==================================================================== -->
+  <div class="aegis-modal-overlay" id="modal-add-capability">
+    <div class="aegis-modal-box">
+      <div class="modal-header">
+        <div class="modal-title-group">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <line x1="12" y1="5" x2="12" y2="19"></line>
+            <line x1="5" y1="12" x2="19" y2="12"></line>
+          </svg>
+          <span class="modal-filename" id="modal-capability-title">Add Capability</span>
+        </div>
+        <button class="btn-close-modal" id="btn-close-capability-modal">✕</button>
+      </div>
+      <div class="modal-body">
+        <p class="modal-sub-text" id="modal-capability-desc">Select an available capability from the sovereign module registry to enable in this workspace.</p>
+        <div class="capability-options-list" id="modal-capability-options"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="aegis-modal-overlay" id="modal-confirm">
+    <div class="aegis-modal-box modal-box-sm">
+      <div class="modal-header">
+        <div class="modal-title-group">
+          <span class="modal-icon-alert">⚠️</span>
+          <span class="modal-filename" id="confirm-modal-title">Confirm Action</span>
+        </div>
+        <button class="btn-close-modal" id="btn-close-confirm-modal">✕</button>
+      </div>
+      <div class="modal-body">
+        <p id="confirm-modal-message" class="confirm-modal-text">Are you sure you want to proceed?</p>
+        <div class="modal-actions-row">
+          <button class="btn-secondary-action" id="btn-confirm-cancel">Cancel</button>
+          <button class="btn-danger-solid" id="btn-confirm-proceed" style="width: auto; padding: 0 16px;">Proceed</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container" class="toast-stack"></div>
+
   <!-- AEGIS Modular Conversational AI Engines -->
-  <script src="modules/markdown.js?v=3.0.0"></script>
-  <script src="modules/charts.js?v=3.0.0"></script>
-  <script src="modules/tools.js?v=3.0.0"></script>
-  <script src="modules/components.js?v=3.0.0"></script>
-  <script src="modules/activity.js?v=3.0.0"></script>
-  <script src="app.js?v=3.0.0"></script>
+  <script src="modules/markdown.js?v=4.0.0"></script>
+  <script src="modules/charts.js?v=4.0.0"></script>
+  <script src="modules/tools.js?v=4.0.0"></script>
+  <script src="modules/components.js?v=4.0.0"></script>
+  <script src="modules/activity.js?v=4.0.0"></script>
+  <script src="app.js?v=4.0.0"></script>
 </body>
 
 </html>

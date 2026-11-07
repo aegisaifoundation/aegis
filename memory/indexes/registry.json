@@ -4,9 +4,11 @@
       "sessionId": "session_1783840491552",
       "tags": [],
       "createdAt": "2026-07-12T07:14:51.587Z",
-      "updatedAt": "2026-07-14T17:56:34.989Z",
-      "lastAccessedAt": "2026-07-14T18:24:14.006Z",
-      "lifecycleState": "ACTIVE"
+      "updatedAt": "2026-11-07T11:04:44.545Z",
+      "lastAccessedAt": "2026-11-07T11:04:44.545Z",
+      "lifecycleState": "ACTIVE",
+      "displayName": "rather section",
+      "description": ""
     },
     "default": {
       "sessionId": "default",

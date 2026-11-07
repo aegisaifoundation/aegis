@@ -2,9 +2,9 @@
   "sessionId": "session_1793199919465",
   "createdAt": "2026-10-28T15:05:19.499Z",
   "updatedAt": "2026-11-07T07:57:14.284Z",
-  "lastAccessedAt": "2026-11-07T07:57:14.284Z",
+  "lastAccessedAt": "2026-11-07T11:04:28.239Z",
   "memoryVersion": "1.0.0",
-  "lifecycleState": "ACTIVE",
+  "lifecycleState": "INACTIVE",
   "checksums": {
     "history": "d3452cbcbabbe34440a91d31990af58c5ce8e38855a9d453b228192025b20984",
     "sessionMemory": "b7ececc5aed2532d12e29560b5a555c547442fac7f608b2ef6b4a0eed8d2eafb",

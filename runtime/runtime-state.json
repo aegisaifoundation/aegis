@@ -2,20 +2,20 @@
   "runtimeId": "8688df74-8a80-4e18-8ac3-95cb3e3fe56d",
   "runtimeClusterId": "cluster-default",
   "runtimeEpoch": 1,
-  "activeSessionId": "session_1793199919465",
-  "mountedSessionId": "session_1793199919465",
+  "activeSessionId": "session_1783840491552",
+  "mountedSessionId": "session_1783840491552",
   "runtimeState": "ACTIVE",
   "bootMode": "RESTORE_PREVIOUS",
   "lastBootAt": "2026-07-12T07:14:41.554Z",
   "lastShutdownAt": "",
   "runtimeVersion": "1.0.0",
-  "lastSessionSwitchAt": "2026-10-28T15:05:19.674Z",
+  "lastSessionSwitchAt": "2026-11-07T11:04:28.264Z",
   "recoveryRequired": false,
   "recoveryReason": "",
   "recoveryAttempts": 0,
   "runtimeLockState": "IDLE",
-  "mountGeneration": 53,
-  "mountToken": "d71801ed-4f2f-4fe8-b5d6-fdafa5adacc4",
+  "mountGeneration": 54,
+  "mountToken": "0d32f359-e754-4ee0-a6f4-f8973fd49f2a",
   "lastShutdownClean": true,
   "lastHeartbeatAt": "2026-07-12T07:14:41.554Z",
   "activeCapabilities": {
@@ -28,10 +28,10 @@
   "runtimeContextVersion": "1.0.0",
   "runtimeMode": "NORMAL",
   "checkoutStage": "FINALIZING",
-  "lastRecoveryCheckpoint": "C:\\aegis\\runtime\\checkpoints\\pre-mutation-checkpoint.json",
+  "lastRecoveryCheckpoint": "C:\\aegis\\runtime\\checkpoints\\pre-switch-checkpoint.json",
   "mountLease": {
     "ownerRuntimeId": "8688df74-8a80-4e18-8ac3-95cb3e3fe56d",
-    "acquiredAt": "2026-10-28T15:05:19.674Z",
-    "expiresAt": "2026-10-28T15:15:19.674Z"
+    "acquiredAt": "2026-11-07T11:04:28.264Z",
+    "expiresAt": "2026-11-07T11:14:28.264Z"
   }
 }
