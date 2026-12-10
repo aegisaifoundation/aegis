@@ -1,5 +1,5 @@
 # AEGIS
-### Advanced Enterprise General Intelligence System
+### Autonomous Emergent General Intelligence System
 
 > **Building Intelligence Through Connection.**  
 > *A High-Assurance Distributed Intelligent Infrastructure connected and orchestrated by an OS-like kernel layer.*  
@@ -15,7 +15,7 @@
 
 ## What is AEGIS?
 
-**AEGIS** (**A**dvanced **E**nterprise **G**eneral **I**ntelligence **S**ystem) is a **High-Assurance Distributed Intelligent Infrastructure** designed for sovereign compute, privacy-preserving multi-node intelligence, federated model training, and peer-to-peer mesh execution.
+**AEGIS** (**A**utonomous **E**mergent **G**eneral **I**ntelligence **S**ystem) is a **High-Assurance Distributed Intelligent Infrastructure** designed for sovereign compute, privacy-preserving multi-node intelligence, federated model training, and peer-to-peer mesh execution.
 
 AEGIS is not just a single AI model or a simple cloud API wrapper. It is a distributed intelligent infrastructure connected, orchestrated, and governed by an **OS-like Microkernel Runtime & Native C++ Engine**. This OS connection layer provides the operating environment where:
 
@@ -210,24 +210,22 @@ Swarm Learning removes the single-point-of-failure Coordinator. Instead, nodes p
 
 ## How to Run AEGIS
 
-Follow the [AEGIS operator guide](docs/guide_operations.md#1-install-the-windows-command-on-path) to put `aegis` on PATH.
-
 1. **Start the Daemon (Core Runtime)**:
    You can start the background runtime daemon using the official AEGIS CLI:
    ```bash
-   aegis runtime start
+   node .\apps\aegis-cli\dist\index.js runtime start
    ```
    *This initializes the bootloader, audits available package dependencies, and starts the background runtime daemon.*
 
 2. **Verify Engine Health**:
    Query active engine statuses to verify all modules loaded successfully:
    ```bash
-   aegis engine list
+   node .\apps\aegis-cli\dist\index.js engine list
    ```
 
 3. **Start the Desktop Application UI**:
    ```bash
-   aegis agent start
+   python apps/desktop/main.py
    ```
    *Navigate your browser to **`http://localhost:5001`** to open the user interface console.*
 
