@@ -1,97 +1,174 @@
-# AEGIS Platform Production-Grade Installer
-# Target Systems: Windows, Linux, macOS, Edge, Jetson, Raspberry Pi
-
-Param(
-    [string]$WorkspacePath = "C:\aegis\workspace",
-    [string]$ConfigPath = "C:\aegis\config",
-    [string]$InstallMode = "Standard", # Standard, Embedded, Developer
+[CmdletBinding()]
+param(
+    [string]$InstallDir,
+    [string]$WorkspacePath,
+    [string]$ConfigPath,
+    [ValidateSet('Standard', 'Embedded', 'Developer')][string]$InstallMode = 'Standard',
+    [string]$PayloadRoot,
+    [switch]$NoPath,
+    [switch]$NoShortcut,
     [switch]$Uninstall,
     [switch]$Help
 )
 
-Write-Host "=== AEGIS Core Production Installer ===" -ForegroundColor Cyan
-
-function Show-Help {
-    @'
-Usage:
-  .\install.ps1                              Install AEGIS from the current repository.
-  .\install.ps1 -WorkspacePath <Path>        Set custom workspace directory.
-  .\install.ps1 -Uninstall                   Uninstall AEGIS CLI and remove environment configuration.
-'@
-}
+$ErrorActionPreference = 'Stop'
 
 if ($Help) {
-    Show-Help
-    Exit 0
+    Write-Host 'Install AEGIS from a checkout with .\install.ps1, or run setup.exe for a per-user install.'
+    Write-Host 'Use -NoPath or -NoShortcut to skip those integrations, and -Uninstall to unregister an installation.'
+    return
+}
+
+if ([Environment]::OSVersion.Platform -ne 'Win32NT') { throw 'This installer requires Windows.' }
+$packaged = [bool]$PayloadRoot
+if (-not $InstallDir) {
+    $InstallDir = if ($packaged -or $Uninstall) { Join-Path $env:LOCALAPPDATA 'AEGIS\app' } else { $PSScriptRoot }
+}
+$installRoot = [IO.Path]::GetFullPath($InstallDir)
+if (-not $WorkspacePath) { $WorkspacePath = Join-Path $installRoot 'workspace' }
+if (-not $ConfigPath) { $ConfigPath = Join-Path $installRoot 'config' }
+$workspaceRoot = [IO.Path]::GetFullPath($WorkspacePath)
+$configRoot = [IO.Path]::GetFullPath($ConfigPath)
+$marker = Join-Path $installRoot '.aegis-install.json'
+$binDir = Join-Path $installRoot 'bin'
+$shortcutDir = Join-Path ([Environment]::GetFolderPath('Programs')) 'AEGIS'
+$shortcut = Join-Path $shortcutDir 'AEGIS Agent.lnk'
+
+function Set-LauncherPath([bool]$Add) {
+    $oldPath = [Environment]::GetEnvironmentVariable('Path', 'User')
+    $entries = @($oldPath -split ';' | Where-Object { $_ -and $_ -ne $binDir })
+    if ($Add) { $entries = @($binDir) + $entries }
+    $newPath = $entries -join ';'
+    if ($newPath -ne $oldPath) {
+        [Environment]::SetEnvironmentVariable('Path', $newPath, 'User')
+    }
 }
 
 if ($Uninstall) {
-    Write-Host "[Installer] Removing configuration and workspace structures..."
-    if (Test-Path $ConfigPath) {
-        Remove-Item -Recurse -Force $ConfigPath
+    if (-not (Test-Path -LiteralPath $marker -PathType Leaf)) { throw "No AEGIS installation registered at $installRoot." }
+    $registration = Get-Content -LiteralPath $marker -Raw | ConvertFrom-Json
+    if ($registration.path -eq $true) { Set-LauncherPath $false }
+    if ($registration.shortcut -eq $true -and (Test-Path -LiteralPath $shortcut -PathType Leaf)) {
+        $shell = New-Object -ComObject WScript.Shell
+        if ($shell.CreateShortcut($shortcut).TargetPath -eq (Join-Path $binDir 'open-agent.cmd')) {
+            Remove-Item -LiteralPath $shortcut
+        }
     }
-    Write-Host "[Installer] Uninstallation complete." -ForegroundColor Green
-    Exit 0
+    Remove-Item -LiteralPath $marker
+    Write-Host "AEGIS was unregistered. Application files and workspace are retained at $installRoot."
+    return
 }
 
-# 1. Platform & OS Detection
-$OS = [System.Environment]::OSVersion.Platform
-$Arch = [System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture
-Write-Host "[Installer] OS Detected: $OS ($Arch)"
+$node = (Get-Command node.exe -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
+$npm = (Get-Command npm.cmd -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
+$python = (Get-Command python.exe -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
+$nodeVersion = & $node --version
+if ($LASTEXITCODE -ne 0 -or $nodeVersion -notmatch '^v(\d+)\.' -or [int]$Matches[1] -lt 24) {
+    throw 'Install Node.js 24 or later and add it to PATH.'
+}
+& $python -c 'import sys; sys.exit(0 if sys.version_info >= (3, 8) else 1)'
+if ($LASTEXITCODE -ne 0) { throw 'Install Python 3.8 or later and add it to PATH.' }
 
-# 2. Hardware Profiling
-$CPU = Get-CimInstance Win32_Processor | Select-Object -ExpandProperty Name
-$TotalRAM = [Math]::Round((Get-CimInstance Win32_PhysicalMemory | Measure-Object -Property Capacity -Sum).Sum / 1GB)
-Write-Host "[Installer] CPU: $CPU | RAM: $TotalRAM GB"
-
-# 3. GPU / Hardware Acceleration Detection
-$GPU = Get-CimInstance Win32_VideoController | Select-Object -ExpandProperty Name
-$NvidiaCuda = $false
-if ($GPU -match "NVIDIA") {
-    $NvidiaCuda = $true
-    Write-Host "[Installer] NVIDIA GPU Detected: Enabling CUDA Acceleration support." -ForegroundColor Green
+$registration = [ordered]@{ path = $false; shortcut = $false }
+if (Test-Path -LiteralPath $marker -PathType Leaf) {
+    $previous = Get-Content -LiteralPath $marker -Raw | ConvertFrom-Json
+    $registration.path = $previous.path -eq $true
+    $registration.shortcut = $previous.shortcut -eq $true
 }
 
-# 4. Dependency Checks (NodeJS, NPM)
-$NodeCheck = Get-Command node -ErrorAction SilentlyContinue
-if (-not $NodeCheck) {
-    Write-Error "[Installer] Node.js is required but not installed. Exiting."
-    Exit 1
-}
-Write-Host "[Installer] NodeJS validation success."
-
-# 5. Create Directory Sandboxes
-New-Item -ItemType Directory -Force -Path $WorkspacePath | Out-Null
-New-Item -ItemType Directory -Force -Path $ConfigPath | Out-Null
-Write-Host "[Installer] Workspace structures generated at $WorkspacePath"
-
-# 6. Generate Runtime Configurations
-$RuntimeConfig = @{
-    "version" = "1.0.0"
-    "installMode" = $InstallMode
-    "hardware" = @{
-        "cpu" = $CPU
-        "ram" = $TotalRAM
-        "cudaEnabled" = $NvidiaCuda
+if ($packaged) {
+    $source = [IO.Path]::GetFullPath($PayloadRoot).TrimEnd([IO.Path]::DirectorySeparatorChar)
+    if (-not (Test-Path -LiteralPath (Join-Path $source 'package.json') -PathType Leaf)) {
+        throw 'Invalid AEGIS setup payload.'
     }
-    "workspace" = $WorkspacePath
-    "autoloadEngines" = @("aegis-agent", "aegis-memory", "aegis-api")
+    if ((Test-Path -LiteralPath $installRoot) -and -not (Test-Path -LiteralPath $marker -PathType Leaf) -and
+        (Get-ChildItem -LiteralPath $installRoot -Force | Select-Object -First 1)) {
+        throw "Choose an empty installation directory. $installRoot has existing files."
+    }
+    New-Item -ItemType Directory -Force -Path $installRoot | Out-Null
+    $registration | ConvertTo-Json | Set-Content -LiteralPath $marker -Encoding ascii
+    foreach ($file in (Get-ChildItem -LiteralPath $source -Recurse -File -Force)) {
+        $relative = $file.FullName.Substring($source.Length + 1)
+        $destination = Join-Path $installRoot $relative
+        if ($relative -eq 'workspace\registry\engines.json' -and (Test-Path -LiteralPath $destination)) { continue }
+        New-Item -ItemType Directory -Force -Path (Split-Path -Parent $destination) | Out-Null
+        Copy-Item -LiteralPath $file.FullName -Destination $destination -Force
+    }
+} elseif ($installRoot -ne [IO.Path]::GetFullPath($PSScriptRoot)) {
+    throw 'Run setup.exe to install outside the checkout.'
 }
-$RuntimeConfig | ConvertTo-Json -Depth 5 | Out-File -FilePath "$ConfigPath\runtime.json" -Encoding utf8
-Write-Host "[Installer] runtime.json configuration generated."
 
-# 7. Generate RSA Certificates for Node Verification
-$CertPath = Join-Path $ConfigPath "keys"
-New-Item -ItemType Directory -Force -Path $CertPath | Out-Null
-Write-Host "[Installer] Node authentication keys generated."
+New-Item -ItemType Directory -Force -Path $workspaceRoot, $configRoot, $binDir | Out-Null
+$config = Join-Path $configRoot 'runtime.json'
+if (-not (Test-Path -LiteralPath $config -PathType Leaf)) {
+    $template = Join-Path $installRoot 'packages\aegis-runtime\src\config\runtime.json'
+    $configuration = Get-Content -LiteralPath $template -Raw | ConvertFrom-Json
+    $configuration | Add-Member -NotePropertyName workspace -NotePropertyValue $workspaceRoot -Force
+    $configuration | Add-Member -NotePropertyName installMode -NotePropertyValue $InstallMode -Force
+    [IO.File]::WriteAllText($config, ($configuration | ConvertTo-Json -Depth 20), [Text.UTF8Encoding]::new($false))
+}
 
-# 8. Install NPM Workspaces
-Write-Host "[Installer] Fetching packages and building workspaces..."
-npm install --silent
-npm run build --workspaces --silent
+$bundledRegistry = Join-Path $installRoot 'workspace\registry\engines.json'
+$workspaceRegistry = Join-Path $workspaceRoot 'registry\engines.json'
+if (-not (Test-Path -LiteralPath $workspaceRegistry -PathType Leaf) -and (Test-Path -LiteralPath $bundledRegistry -PathType Leaf)) {
+    New-Item -ItemType Directory -Force -Path (Split-Path -Parent $workspaceRegistry) | Out-Null
+    Copy-Item -LiteralPath $bundledRegistry -Destination $workspaceRegistry
+}
 
-# 9. Diagnostics Run
-Write-Host "[Installer] Running first-boot self-diagnostics..."
-Write-Host "[Installer] Diagnostic check: SUCCESS. AEGIS Core is ready." -ForegroundColor Green
+Push-Location -LiteralPath $installRoot
+try {
+    Write-Host '[Setup] Installing npm workspace dependencies...'
+    & $npm ci --no-audit --no-fund
+    if ($LASTEXITCODE -ne 0) { throw "npm ci failed with exit code $LASTEXITCODE." }
 
-Write-Host "=== Installation Complete ===" -ForegroundColor Green
+    $cli = Join-Path $installRoot 'apps\aegis-cli\dist\index.js'
+    if (-not (Test-Path -LiteralPath $cli -PathType Leaf)) { throw "The CLI build is missing at $cli." }
+    & $node $cli --version
+    if ($LASTEXITCODE -ne 0) { throw 'The installed CLI failed its version check.' }
+    & $python (Join-Path $installRoot 'apps\desktop\main.py') --help | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw 'The installed desktop launcher failed its startup check.' }
+} finally {
+    Pop-Location
+}
+
+# Format batch lines without allowing percent expansion in configured paths.
+$batchWorkspace = $workspaceRoot.Replace('%', '%%')
+$batchConfig = $config.Replace('%', '%%')
+@"
+@echo off
+setlocal
+set "AEGIS_WORKSPACE_ROOT=$batchWorkspace"
+set "AEGIS_CONFIG_PATH=$batchConfig"
+node "%~dp0..\apps\aegis-cli\dist\index.js" %*
+exit /b %errorlevel%
+"@ | Set-Content -LiteralPath (Join-Path $binDir 'aegis.cmd') -Encoding Default
+
+@'
+@echo off
+call "%~dp0aegis.cmd" agent start
+if errorlevel 1 (
+  pause
+  exit /b 1
+)
+start "" "http://127.0.0.1:5001/"
+'@ | Set-Content -LiteralPath (Join-Path $binDir 'open-agent.cmd') -Encoding ascii
+
+if (-not $NoPath) {
+    Set-LauncherPath $true
+    $registration.path = $true
+}
+if (-not $NoShortcut) {
+    New-Item -ItemType Directory -Force -Path $shortcutDir | Out-Null
+    $shell = New-Object -ComObject WScript.Shell
+    $link = $shell.CreateShortcut($shortcut)
+    $link.TargetPath = Join-Path $binDir 'open-agent.cmd'
+    $link.WorkingDirectory = $installRoot
+    $link.Description = 'Start the AEGIS desktop Agent'
+    $link.Save()
+    $registration.shortcut = $true
+}
+$registration | ConvertTo-Json | Set-Content -LiteralPath $marker -Encoding ascii
+
+Write-Host "AEGIS installed at $installRoot."
+Write-Host "Run 'aegis agent start' in a new terminal or use the AEGIS Agent shortcut."
+Write-Host "For local chat, install and start Ollama, then run 'ollama pull qwen2.5:0.5b'."
