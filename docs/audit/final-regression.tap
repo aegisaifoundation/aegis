@@ -1,0 +1,876 @@
+TAP version 13
+# [ServiceRegistry] Registering service: runtimeStateManager
+# ============================================================
+#   AEGIS Canonical Node Identity System — Verification Test Suite
+# ============================================================
+# [Test 1] First Startup — Identity Generation & Disk Storage
+# [TransactionManager] Running first-boot transaction recovery check...
+# [NodeManager] Node aegis://841ab40b-a69c-4a00-b489-6aaaf407c748 initialized successfully.
+#   ✔ Generated and persisted canonical nodeId: aegis://841ab40b-a69c-4a00-b489-6aaaf407c748
+# [Test 2] Restart Invariance — Identity Reload Persistence
+# [TransactionManager] Running first-boot transaction recovery check...
+# [NodeManager] Node aegis://841ab40b-a69c-4a00-b489-6aaaf407c748 initialized successfully.
+#   ✔ Reloaded identical nodeId across restart: aegis://841ab40b-a69c-4a00-b489-6aaaf407c748
+# [Test 3] Display Name Independence
+#   ✔ Node display name changed without mutating canonical nodeId
+# [Test 4] Cross-Engine Identity Consistency
+# [AegisMessageBus] Engine registered on local bus: "distributed-coordination"
+# [AEGIS Transport] NodeTcpTransportAdapter listening on 0.0.0.0:9901
+# [ServiceRegistry] Registering service: distributed-intelligence
+# [ServiceRegistry] Registering service: distributed-intelligence:discovery
+# [ServiceRegistry] Registering service: distributed-intelligence:messaging
+# [ServiceRegistry] Registering service: distributed-intelligence:execution
+# [ServiceRegistry] Registering service: distributed-intelligence:trust
+# [DistributedLearningEngine] Initializing...
+# [ServiceRegistry] Getting service: distributed-intelligence. Available: [runtimeStateManager, distributed-intelligence, distributed-intelligence:discovery, distributed-intelligence:messaging, distributed-intelligence:execution, distributed-intelligence:trust]
+# [LearningManager] Initialized. Node: aegis://841ab40b-a69c-4a00-b489-6aaaf407c748. DI: connected
+# [FederatedStrategy] Initialized. Registering peer weight listener...
+# [SwarmStrategy] Initialized. Peer listeners active.
+# [HierarchicalStrategy] Architecture placeholder. Not yet implemented.
+# [LearningManager] Strategy registered: federated
+# [LearningManager] Strategy registered: swarm
+# [LearningManager] Strategy registered: hierarchical
+# [LearningManager] Strategy registered: gossip
+# [ServiceRegistry] Registering service: distributed-learning
+# [ServiceRegistry] Registering service: distributed-learning:lora
+# [ServiceRegistry] Registering service: distributed-learning:trainer
+# [ServiceRegistry] Registering service: distributed-learning:profiles
+# [ServiceRegistry] Registering service: distributed-learning:validation
+# [DistributedLearningEngine] Initialized in 9ms.
+# [DistributedLearningEngine] DI Engine: ✔ connected
+# [ServiceRegistry] Registering service: federated-learning
+# [ServiceRegistry] Registering service: swarm-learning
+# [SwarmLearningEngine] Initialized with nodeId aegis://841ab40b-a69c-4a00-b489-6aaaf407c748. Registered in service registry.
+# [CollaborationEngine] Initializing sub-managers...
+# [GossipStrategy] Architecture placeholder. Not yet implemented.
+# [ServiceRegistry] Registering service: collaboration
+# [ServiceRegistry] Registering service: collaboration:discovery
+# [ServiceRegistry] Registering service: collaboration:reputation
+# [ServiceRegistry] Registering service: collaboration:policy
+# [ServiceRegistry] Registering service: collaboration:aon
+# [CollectiveIntelligenceEngine] Initializing sub-managers...
+# [ServiceRegistry] Registering service: collective-intelligence
+# [ServiceRegistry] Registering service: collective-intelligence:memory
+# [ServiceRegistry] Registering service: collective-intelligence:expertise
+# [CollectiveIntelligenceEngine] Sub-managers initialized successfully.
+# [BackendManager] Registered AI backend: llama.cpp
+# [BackendManager] Registered AI backend: ollama
+# [BackendManager] Registered AI backend: openai
+# [BackendManager] Registered AI backend: vllm
+# [BackendManager] Registered AI backend: tensorrt
+# [BackendManager] Registered AI backend: onnx
+# [BackendManager] Registered AI backend: huggingface
+# [ServiceRegistry] Registering service: distributed-inference
+# [ServiceRegistry] Registering service: ai-runtime
+# [DistributedInferenceEngine] AI Runtime v2 (AIR v2) initialized successfully.
+#   ✔ All 7 distributed engines receive and validate the exact same canonical nodeId
+# [Test 5] Strict Initialization Failure on Missing Identity
+# [DistributedLearningEngine] Initializing...
+# [ServiceRegistry] Getting service: distributed-intelligence. Available: [runtimeStateManager, distributed-intelligence, distributed-intelligence:discovery, distributed-intelligence:messaging, distributed-intelligence:execution, distributed-intelligence:trust, distributed-learning, distributed-learning:lora, distributed-learning:trainer, distributed-learning:profiles, distributed-learning:validation, federated-learning, swarm-learning, collaboration, collaboration:discovery, collaboration:reputation, collaboration:policy, collaboration:aon, collective-intelligence, collective-intelligence:memory, collective-intelligence:expertise, distributed-inference, ai-runtime]
+#   ✔ Every distributed engine throws a fatal error if nodeId is missing/empty
+# [Test 6] Identity Uniqueness and Runtime Ownership Validation
+# [TransactionManager] Running first-boot transaction recovery check...
+# [NodeManager] Node aegis://495c69fc-d0eb-4d5a-b10a-73eb0b1db618 initialized successfully.
+# [TransactionManager] Running first-boot transaction recovery check...
+# [NodeManager] Node aegis://42d4455b-8056-4a14-9ca3-2f264cbbaf6c initialized successfully.
+#   ✔ Node A (aegis://495c69fc-d0eb-4d5a-b10a-73eb0b1db618) and Node B (aegis://42d4455b-8056-4a14-9ca3-2f264cbbaf6c) generated unique canonical nodeIds
+# [Test 7] Logical Identifier vs Network Endpoint Separation
+# [AEGIS Registry] Registered peer aegis://42d4455b-8056-4a14-9ca3-2f264cbbaf6c in PeerRegistry
+# [DiscoveryService] Native IPC register_node timed out: IPCManager: No transport configured. Registered 'aegis://42d4455b-8056-4a14-9ca3-2f264cbbaf6c' at 192.168.1.100:9900 in JS transport fallback.
+#   ✔ Canonical nodeId (key) successfully maps to dynamic reachability endpoint
+# ============================================================
+#   ✔ ALL CANONICAL NODE IDENTITY TESTS PASSED SUCCESSFULLY!
+# ============================================================
+# [AEGIS Discovery] LAN Discovery Provider stopped.
+# [AEGIS Discovery] LAN Discovery Provider bound to UDP port 9888
+# Subtest: C:\\aegis\\tests\\CanonicalNodeIdentity.test.ts
+ok 1 - C:\\aegis\\tests\\CanonicalNodeIdentity.test.ts
+  ---
+  duration_ms: 2648.3931
+  type: 'test'
+  ...
+# [ServiceRegistry] Registering service: runtimeStateManager
+# [ServiceRegistry] Registering service: runtimeStateManager
+# [Bootloader] Initiating Phase 1: Environment & Platform Detection...
+# [Bootloader] CPU: 13th Gen Intel(R) Core(TM) i5-13420H | Cores: 12 | RAM: 16GB | CUDA: false
+# [Bootloader] Platform: win32 | Arch: x64
+# [TransactionManager] Running first-boot transaction recovery check...
+# [NodeManager] Node aegis://c90ea0b5-5595-4ed9-a847-11c3b68d9bda initialized successfully.
+# [Bootloader] Canonical Node Identity initialized: aegis://c90ea0b5-5595-4ed9-a847-11c3b68d9bda
+# [Bootloader] Initiating Phase 2: Configuration & Logging...
+# [Bootloader] Initiating Phase 3: Dependency Injection Services...
+# [ServiceRegistry] Registering service: eventBus
+# [ServiceRegistry] Registering service: workspaceManager
+# [ServiceRegistry] Registering service: config
+# [ServiceRegistry] Registering service: kernelAPI
+# [ServiceRegistry] Registering service: engineManager
+# [ServiceRegistry] Registering service: nodeId
+# [ServiceRegistry] Registering service: nodeIdentity
+# [ServiceRegistry] Registering service: conversationContext
+# [Bootloader] Initiating Phase 4: Session & Storage Recovery...
+# [Bootloader] Initiating Phase 5: Ready State & Engine Loading...
+# [Bootloader] Initiating Phase 1: Environment & Platform Detection...
+# [Bootloader] CPU: 13th Gen Intel(R) Core(TM) i5-13420H | Cores: 12 | RAM: 16GB | CUDA: false
+# [Bootloader] Platform: win32 | Arch: x64
+# [TransactionManager] Running first-boot transaction recovery check...
+# [NodeManager] Node aegis://c90ea0b5-5595-4ed9-a847-11c3b68d9bda initialized successfully.
+# [Bootloader] Canonical Node Identity initialized: aegis://c90ea0b5-5595-4ed9-a847-11c3b68d9bda
+# [Bootloader] Initiating Phase 2: Configuration & Logging...
+# [Bootloader] Initiating Phase 3: Dependency Injection Services...
+# [ServiceRegistry] Registering service: eventBus
+# [ServiceRegistry] Registering service: workspaceManager
+# [ServiceRegistry] Registering service: config
+# [ServiceRegistry] Registering service: kernelAPI
+# [ServiceRegistry] Registering service: engineManager
+# [ServiceRegistry] Registering service: nodeId
+# [ServiceRegistry] Registering service: nodeIdentity
+# [ServiceRegistry] Registering service: conversationContext
+# [Bootloader] Initiating Phase 4: Session & Storage Recovery...
+# [Bootloader] Initiating Phase 5: Ready State & Engine Loading...
+# Subtest: headless kernel starts without application engines and preserves node identity on restart
+ok 2 - headless kernel starts without application engines and preserves node identity on restart
+  ---
+  duration_ms: 1208.0204
+  type: 'test'
+  ...
+# [ServiceRegistry] Registering service: runtimeStateManager
+# [AegisMessageRouter] Send attempt 1/1 failed for message aegis-msg://ee73e5c3-b29f-419d-bf05-4605c64f018e: Transport unavailable
+# [AegisMessageRouter] Send attempt 1/1 failed for message aegis-msg://f5ad706c-ec1c-4b29-95a1-ca55170c3050: Transport unavailable
+# Subtest: transport failure settles acknowledgement and releases its pending slot
+ok 3 - transport failure settles acknowledgement and releases its pending slot
+  ---
+  duration_ms: 3.5404
+  type: 'test'
+  ...
+# Subtest: transport failure releases pending request correlation immediately
+ok 4 - transport failure releases pending request correlation immediately
+  ---
+  duration_ms: 1.2762
+  type: 'test'
+  ...
+# Subtest: message delivery diagnostics retain a bounded recent history
+ok 5 - message delivery diagnostics retain a bounded recent history
+  ---
+  duration_ms: 30.0262
+  type: 'test'
+  ...
+# Subtest: node restart preserves identity and rejects incomplete identity material
+ok 6 - node restart preserves identity and rejects incomplete identity material
+  ---
+  duration_ms: 123.5824
+  type: 'test'
+  ...
+# [ServiceRegistry] Registering service: runtimeStateManager
+# ============================================================
+#   AEGIS Phase 2 Networking & Peer Communication Test Suite
+# ============================================================
+# [Test 1] Independent Node Startup & Identity Loading
+# [TransactionManager] Running first-boot transaction recovery check...
+# [NodeManager] Node aegis://e1d9d06c-7661-4bc7-8fb7-b5f6f3b00270 initialized successfully.
+# [TransactionManager] Running first-boot transaction recovery check...
+# [NodeManager] Node aegis://f44ddc6b-37c6-48a0-9107-2962c5a8ca73 initialized successfully.
+#   ✔ Node A canonical nodeId: aegis://e1d9d06c-7661-4bc7-8fb7-b5f6f3b00270
+#   ✔ Node B canonical nodeId: aegis://f44ddc6b-37c6-48a0-9107-2962c5a8ca73
+# [Test 2] Engine Initialization & Network Listening
+# [AegisMessageBus] Engine registered on local bus: "distributed-coordination"
+# [AEGIS Transport] NodeTcpTransportAdapter listening on 0.0.0.0:19911
+# [ServiceRegistry] Registering service: distributed-intelligence
+# [ServiceRegistry] Registering service: distributed-intelligence:discovery
+# [ServiceRegistry] Registering service: distributed-intelligence:messaging
+# [ServiceRegistry] Registering service: distributed-intelligence:execution
+# [ServiceRegistry] Registering service: distributed-intelligence:trust
+# [AegisMessageBus] Engine registered on local bus: "distributed-coordination"
+# [AEGIS Discovery] LAN Discovery Provider bound to UDP port 9888
+# [AEGIS Transport] NodeTcpTransportAdapter listening on 0.0.0.0:19921
+# [ServiceRegistry] Registering service: distributed-intelligence
+# [ServiceRegistry] Registering service: distributed-intelligence:discovery
+# [ServiceRegistry] Registering service: distributed-intelligence:messaging
+# [ServiceRegistry] Registering service: distributed-intelligence:execution
+# [ServiceRegistry] Registering service: distributed-intelligence:trust
+#   ✔ Engine A and Engine B initialized networking cores cleanly
+# [Test 3 & 4] Peer Discovery & Peer Registry Resolution
+# [AEGIS Registry] Registered peer aegis://f44ddc6b-37c6-48a0-9107-2962c5a8ca73 in PeerRegistry
+# [DiscoveryService] Native IPC register_node timed out: IPCManager: No transport configured. Registered 'aegis://f44ddc6b-37c6-48a0-9107-2962c5a8ca73' at 127.0.0.1:19921 in JS transport fallback.
+# [AEGIS Registry] Registered peer aegis://e1d9d06c-7661-4bc7-8fb7-b5f6f3b00270 in PeerRegistry
+# [DiscoveryService] Native IPC register_node timed out: IPCManager: No transport configured. Registered 'aegis://e1d9d06c-7661-4bc7-8fb7-b5f6f3b00270' at 127.0.0.1:19911 in JS transport fallback.
+#   ✔ Node A resolved Node B endpoint: 127.0.0.1:19921
+# [Test 5 & 6] Connection Establishment & Mutual Identity Handshake
+# [AEGIS Connection] Target=aegis://f44ddc6b-37c6-48a0-9107-2962c5a8ca73 SelectedTransport=tcp Endpoint=127.0.0.1:19921 Reason="Highest-priority mutually compatible endpoint (tcp:127.0.0.1:19921)"
+# [AEGIS Discovery] LAN Discovery Provider bound to UDP port 9888
+# [AEGIS Connection] FAILED Target=aegis://f44ddc6b-37c6-48a0-9107-2962c5a8ca73 Endpoint=127.0.0.1:19921 Error=connect EACCES 127.0.0.1:19921
+# [AEGIS Connection] Scheduling reconnect for aegis://f44ddc6b-37c6-48a0-9107-2962c5a8ca73 in 1000ms (attempt 1)
+# ❌ Peer Networking Phase 2 Test Suite Failed: Error: connect EACCES 127.0.0.1:19921
+#     at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1637:16) {
+#   errno: -4092,
+#   code: 'EACCES',
+#   syscall: 'connect',
+#   address: '127.0.0.1',
+#   port: 19921
+# }
+# Subtest: C:\\aegis\\tests\\PeerNetworkingPhase2.test.ts
+not ok 5 - C:\\aegis\\tests\\PeerNetworkingPhase2.test.ts
+  ---
+  duration_ms: 1445.4391
+  type: 'test'
+  location: 'C:\\aegis\\tests\\PeerNetworkingPhase2.test.ts:1:1'
+  failureType: 'testCodeFailure'
+  exitCode: 1
+  signal: ~
+  error: 'test failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# [ServiceRegistry] Registering service: runtimeStateManager
+# ============================================================
+#   AEGIS Phase 3 Message Protocol & Routing Verification Test
+# ============================================================
+# [Test 1] Message Envelope Creation & Defaults
+#   ✔ Envelope created cleanly: aegis-msg://16adc26c-6a16-4eb0-ad42-74f754f0ca32 (TTL 5000ms)
+# [Test 2] Strict Identity Validation
+#   ✔ Rejected invalid sender identity: [AEGIS Communication] INVALID_NODE_ID: MessageFactory requires a valid canonical senderNodeId starting with "aegis://". Received: "invalid-node-id"
+#   ✔ Rejected nodeName fallback identity: [AEGIS Communication] INVALID_NODE_ID: Invalid senderNodeId: "nodeName". Must be a canonical identity starting with "aegis://".
+# [Test 3] Local Message Routing (no network call)
+# [AegisMessageBus] Engine registered on local bus: "test-engine"
+#   ✔ Message delivered locally to test-engine (State: COMPLETED)
+# [Test 4] Remote Message Routing & ConnectionManager Delegation
+#   ✔ Delegated remote delivery to ConnectionManager for aegis://22222222-2222-4222-a222-222222222222
+# [Test 5] Engine-Targeted Routing & Missing Engine Error
+# [AegisMessageBus] Engine registered on local bus: "engine-alpha"
+#   ✔ Caught expected missing engine error: [AEGIS Communication] ENGINE_NOT_FOUND: No registered engine handler found for targetEngine "engine-beta".
+# [Test 6] Scoped Message Deduplication
+#   ✔ Recognized duplicate for aegis://11111111-1111-4111-a111-111111111111:aegis-msg://test-dedup-x
+#   ✔ Same messageId from different senderNodeId correctly isolated
+# [Test 7] TTL Expiration Validation
+#   ✔ Rejected expired message: [AEGIS Communication] MESSAGE_EXPIRED: Message "aegis-msg://9098a27a-f8de-400d-a9d7-ec70cdea28d9" expired at 2026-12-10T07:27:32.615Z (Current: 2026-12-10T07:27:32.632Z).
+# [Test 8 & 9] Request / Response Correlation & Request Timeout
+#   ✔ Resolved request correlation aegis-msg://req-1 -> Response answer 42
+#   ✔ Request timeout enforced: [AEGIS Communication] REQUEST_TIMEOUT: Request correlation timeout after 100ms for correlationId "aegis-msg://req-timeout".
+# [Test 10] ACK Protocol & AckManager
+#   ✔ AckManager resolved acknowledgedMessageId: aegis-msg://ack-target
+# [Test 11] Lost ACK Duplicate Recovery
+# [AegisMessageBus] Engine registered on local bus: "service-x"
+# [AegisMessageRouter] Recognized duplicate message aegis-msg://0ee823d5-fbeb-4f09-ac82-d176d4f20da5 from aegis://11111111-1111-4111-a111-111111111111
+#   ✔ Duplicate message payload executed exactly ONCE, ACK re-sent TWICE for lost ACK recovery
+# [Test 12] ACK vs RESPONSE Separation
+#   ✔ ACK frame does NOT resolve pending request correlation expecting RESPONSE
+# [Test 13] Queue Capacity Protection
+#   ✔ Enforced queue capacity limit: [AEGIS Communication] COMMUNICATION_CAPACITY_EXCEEDED: AckManager exceeded maximum capacity of 2 pending ACKs.
+# [Test 14] Invalid Routing Semantics Rejection
+#   ✔ Rejected invalid message envelope semantics: [AEGIS Communication] INVALID_MESSAGE: Message envelope missing valid messageType string.
+# [Test 15] Engine Handler Isolation
+# [AegisMessageBus] Engine registered on local bus: "buggy-engine"
+# [AegisMessageBus] Exception in engine handler "buggy-engine": Error: Buggy engine crash simulation
+#     at <anonymous> (C:\\aegis\\tests\\Phase3MessageProtocol.test.ts:319:11)
+#     at AegisMessageBus.dispatch (file:///C:/aegis/packages/aegis-runtime/dist/communication/AegisMessageBus.js:39:39)
+#     at runPhase3TestSuite (C:\\aegis\\tests\\Phase3MessageProtocol.test.ts:323:22)
+#   ✔ Caught engine handler exception safely without crashing runtime: [AEGIS Communication] ENGINE_HANDLER_FAILED: Engine handler "buggy-engine" failed processing message aegis-msg://977fe73f-a7a8-4ceb-a608-b0be91bc561b: Buggy engine crash simulation
+# [Test 16] Message Delivery Lifecycle States
+#   ✔ Verified message lifecycle state transition -> COMPLETED
+# [Test 17] Full Multi-Node Phase 3 Integration Flow
+# [AegisMessageBus] Engine registered on local bus: "target-service"
+#   ✔ Full Phase 3 end-to-end multi-node routing (Node A Router -> Remote Delivery -> Node B Ingress -> Local Bus -> Target Engine) succeeded
+# ============================================================
+#   ✔ ALL PHASE 3 MESSAGE PROTOCOL & ROUTING TESTS PASSED!
+# ============================================================
+# Subtest: C:\\aegis\\tests\\Phase3MessageProtocol.test.ts
+ok 6 - C:\\aegis\\tests\\Phase3MessageProtocol.test.ts
+  ---
+  duration_ms: 1062.8079
+  type: 'test'
+  ...
+# [ServiceRegistry] Registering service: runtimeStateManager
+# ============================================================
+#   AEGIS Phase 4 Distributed Coordination & Execution Test
+# ============================================================
+# [Test 1] Task Creation & Canonical Identity
+# [AegisMessageBus] Engine registered on local bus: "distributed-coordination"
+#   ✔ Task created cleanly: aegis-task://003ee8ad-5dd7-42c3-81ff-c91d3ebc4f70 (Creator: aegis://11111111-1111-4111-a111-111111111111)
+# [Test 2] Task Identity Persistence Across Retries/Reassignment
+#   ✔ Reassigned task preserved exact taskId (aegis-task://003ee8ad-5dd7-42c3-81ff-c91d3ebc4f70) while incrementing attempt to 2
+# [Test 3 & 4] Task State Machine Validation
+#   ✔ Valid transition CREATED -> QUEUED permitted
+#   ✔ Rejected invalid state transition COMPLETED -> RUNNING: [AEGIS Coordination] INVALID_TASK_STATE: Invalid task state transition for "aegis-task://003ee8ad-5dd7-42c3-81ff-c91d3ebc4f70": Cannot transition from COMPLETED to RUNNING.
+# [Test 5 & 6] Capability Advertisement & Matching
+#   ✔ Node B matched GPU requirements; Node C correctly disqualified
+# [Test 7 & 8] Local Preferred vs Remote Scheduling
+#   ✔ Selected local node (aegis://11111111-1111-4111-a111-111111111111) for local-capable task, remote node (aegis://22222222-2222-4222-a222-222222222222) for GPU task
+# [Test 9] Explicit Task Acceptance Requirement
+#   ✔ Worker explicitly rejected unhandled task type (TASK_ASSIGN does not equal ACCEPTED)
+# [Test 10 & 19] Worker Capacity Protection
+# [TaskWorkerRuntime] Task handler registered for type "slow-task".
+#   ✔ Worker rejected second task when maxConcurrentTasks (1) exceeded
+# [Test 11 & 13] Local Task Execution & Result Collection
+# [TaskWorkerRuntime] Task handler registered for type "math-task".
+#   ✔ Task executed successfully to COMPLETED state. Result sum: 42
+# [Test 12] Progress Reporting
+# [TaskWorkerRuntime] Task handler registered for type "progress-task".
+#   ✔ Received progress updates: 0.25, 0.75, 1
+# [Test 14 & 15] Lease Expiration & Reassignment Identity Preservation
+#   ✔ Worker lease detected as EXPIRED after timeout
+#   ✔ Task reassigned for Attempt 2 maintaining identical taskId (aegis-task://003ee8ad-5dd7-42c3-81ff-c91d3ebc4f70)
+# [Test 16] Duplicate Execution Protection
+#   ✔ Intercepted duplicate execution attempt: [AEGIS Coordination] TASK_DUPLICATE_EXECUTION: Execution attempt 1 for task "aegis-task://dup-check" is already recorded on this node.
+# [Test 17] Task Cancellation
+#   ✔ Task state updated to CANCELLED cleanly
+# [Test 18] Deadline Expiration
+#   ✔ Rejected expired task and set state to EXPIRED
+# [Test 20] Priority Scheduling Order
+#   ✔ Tasks correctly sorted by priority: CRITICAL (0) -> HIGH (1) -> LOW (3)
+# ============================================================
+#   ✔ ALL PHASE 4 DISTRIBUTED COORDINATION TESTS PASSED!
+# ============================================================
+# Subtest: C:\\aegis\\tests\\Phase4DistributedCoordination.test.ts
+ok 7 - C:\\aegis\\tests\\Phase4DistributedCoordination.test.ts
+  ---
+  duration_ms: 1151.7666
+  type: 'test'
+  ...
+# [ServiceRegistry] Registering service: runtimeStateManager
+# ============================================================
+#   AEGIS Phase 5 Distributed State & Persistence Test Suite
+# ============================================================
+# [Test 1] State Creation & Mutation Identity
+# [AegisMessageBus] Engine registered on local bus: "aegis-state-sync"
+#   ✔ State record created cleanly: engine/di/config (Version: 1)
+# [Test 2] Persistent Restart Recovery (FileStorageAdapter)
+# [AegisMessageBus] Overwriting handler for registered engine "aegis-state-sync".
+# [AegisMessageBus] Engine registered on local bus: "aegis-state-sync"
+# [AegisMessageBus] Overwriting handler for registered engine "aegis-state-sync".
+# [AegisMessageBus] Engine registered on local bus: "aegis-state-sync"
+# [AEGIS State] Restored 1 state record(s) from C:\\Users\\gokul_oae3l3i\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\AC\\\#!sandbox.{aedbd361-9bc0-4769-9e7b-e29ef608e810}\\Temp\\aegis-regression-133ac42d-e3a5-4528-95d1-64a183b3ba8d\\.aegis\\test-state-phase5\\state.json
+#   ✔ State record successfully restored after persistent file restart (node/config/port)
+# [Test 3] Deterministic 4-Step Version Ordering
+#   ✔ Deterministic version ordering: Higher version wins first; Node ID tie-breaks equal version/timestamp
+# [Test 4] State Mutation Deduplication
+#   ✔ Mutation deduplication registry correctly identified duplicate aegis-state-mutation://test-dedup-1
+# [Test 5] Tombstone Deletion Protection
+#   ✔ Distributed deletion created versioned tombstone (Version 2, deleted: true)
+# [Test 6] Optimistic Concurrency Control (expectedVersion)
+#   ✔ Rejected update with mismatched expectedVersion (Current is 2, expected 1): [AEGIS State] STATE_VERSION_CONFLICT: Version conflict on update for key "engine/opt/key". Expected version 1, current version is 2.
+# [Test 7 & 8] Scope Isolation
+#   ✔ Scopes correctly isolated: LOCAL runtime cache vs NODE persistent configuration
+# [Test 9] Namespace Key Validation
+#   ✔ Rejected invalid key without namespace: [AEGIS State] INVALID_STATE_KEY: Invalid state key "invalidKeyWithoutNamespace". Must use namespaced format e.g. "aegis/task/123" or "engine/di/foo".
+# [Test 10] Conflict Detection & Resolution Strategy
+#   ✔ Intercepted conflict and rejected under REJECT strategy: [AEGIS State] STATE_CONFLICT: State conflict detected for key "distributed/conflict/item" between local version 1 (aegis://11111111-1111-4111-a111-111111111111) and remote mutation aegis-state-mutation://remote-mut (aegis://22222222-2222-4222-a222-222222222222). Strategy REJECT in effect.
+#   ✔ LAST_WRITE_WINS strategy deterministically selected remote value
+# [Test 11] Anti-Entropy Manifest Reconnection Sync
+# [AEGIS Registry] Registered peer aegis://11111111-1111-4111-a111-111111111111 in PeerRegistry
+# [AegisMessageBus] Engine registered on local bus: "aegis-state-sync"
+#   ✔ Anti-entropy reconciliation initiated; sync status for aegis://11111111-1111-4111-a111-111111111111 updated to SYNCING
+# [Test 12] Replication Consistency (REQUIRE_TARGET_ACK)
+# [AEGIS Registry] Registered peer aegis://22222222-2222-4222-a222-222222222222 in PeerRegistry
+#   ✔ REQUIRE_TARGET_ACK replication succeeded after target node confirmed receipt
+# [Test 13] Crash-Safe File Recovery
+# [AEGIS State] Cleaning up interrupted temporary file on startup: C:\\Users\\gokul_oae3l3i\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\AC\\\#!sandbox.{aedbd361-9bc0-4769-9e7b-e29ef608e810}\\Temp\\aegis-regression-133ac42d-e3a5-4528-95d1-64a183b3ba8d\\.aegis\\test-crash-recovery\\state.tmp
+# [AEGIS State] Restored 1 state record(s) from C:\\Users\\gokul_oae3l3i\\AppData\\Local\\Packages\\OpenAI.Codex_2p2nqsd0c76g0\\AC\\\#!sandbox.{aedbd361-9bc0-4769-9e7b-e29ef608e810}\\Temp\\aegis-regression-133ac42d-e3a5-4528-95d1-64a183b3ba8d\\.aegis\\test-crash-recovery\\state.json
+#   ✔ Interrupted .tmp file isolated on startup; prior valid state record successfully restored
+# [Test 14] Phase 4 Task Persistence Integration & Recovery
+# [AegisMessageBus] Engine registered on local bus: "distributed-coordination"
+# [DistributedTaskManager] Restored 0 durable task record(s) from persistent state.
+#   ✔ Phase 4 task metadata persisted to StateManager and restored cleanly (aegis-task://f1d4bcdf-aab4-49d1-ad34-dc2ba5270906)
+# [Test 15] State Value Size Limits
+#   ✔ Rejected oversized payload exceeding 1MB limit: [AEGIS State] STATE_SIZE_EXCEEDED: State record value size (2097154 bytes) exceeds max limit of 1048576 bytes.
+# ============================================================
+#   ✔ ALL PHASE 5 DISTRIBUTED STATE TESTS PASSED!
+# ============================================================
+# [AEGIS State] Anti-entropy sync failed with aegis://11111111-1111-4111-a111-111111111111: [AEGIS Communication] REQUEST_TIMEOUT: Request correlation timeout after 10000ms for correlationId "aegis-msg://bc3647b3-84fe-42a3-bb53-5d16daacb2a2".
+# Subtest: C:\\aegis\\tests\\Phase5DistributedState.test.ts
+ok 8 - C:\\aegis\\tests\\Phase5DistributedState.test.ts
+  ---
+  duration_ms: 11000.4766
+  type: 'test'
+  ...
+# [ServiceRegistry] Registering service: runtimeStateManager
+# ============================================================
+#   AEGIS Phase 7 — LAN Discovery & Announcement Test Suite
+# ============================================================
+# [Test 1] Provider Binding & Announcement Broadcast
+#   ✔ Both LAN discovery providers bound to UDP port 9889
+# [Test 2] Mutual Announcement Reception & Parsing
+# [AEGIS Discovery] LAN Discovery Provider bound to UDP port 9889
+# [AEGIS Discovery] LAN Discovery Provider bound to UDP port 9889
+# [AEGIS Discovery] LAN Discovery Provider stopped.
+# [AEGIS Discovery] LAN Discovery Provider stopped.
+# ❌ LAN Discovery Test Suite Failed: AssertionError [ERR_ASSERTION]: Node A must discover Node B via LAN announcements
+#     at runLanDiscoveryTests (C:\\aegis\\tests\\integration\\LanDiscovery.test.ts:70:12) {
+#   generatedMessage: false,
+#   code: 'ERR_ASSERTION',
+#   actual: false,
+#   expected: true,
+#   operator: '==',
+#   diff: 'simple'
+# }
+# Subtest: C:\\aegis\\tests\\integration\\LanDiscovery.test.ts
+not ok 9 - C:\\aegis\\tests\\integration\\LanDiscovery.test.ts
+  ---
+  duration_ms: 5019.9314
+  type: 'test'
+  location: 'C:\\aegis\\tests\\integration\\LanDiscovery.test.ts:1:1'
+  failureType: 'testCodeFailure'
+  exitCode: 1
+  signal: ~
+  error: 'test failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# ============================================================
+#   AEGIS Multi-Process Cross-Process P2P Integration Test
+# ============================================================
+# [Step 1] Spawning Independent OS Processes for Node A and Node B
+# [NodeProcessA] [ServiceRegistry] Registering service: runtimeStateManager
+# [NodeProcessB] [ServiceRegistry] Registering service: runtimeStateManager
+# [NodeProcessA] [TransactionManager] Running first-boot transaction recovery check...
+# [NodeProcessA] [NodeManager] Node aegis://561076cb-69cf-4aaa-9b78-e8312ebad215 initialized successfully.
+# [NodeProcessA] [AegisMessageBus] Engine registered on local bus: "distributed-coordination"
+# [NodeProcessB] [TransactionManager] Running first-boot transaction recovery check...
+# [NodeProcessB] [NodeManager] Node aegis://c4441520-8a6f-4c7d-b31a-6edfbbc142ac initialized successfully.
+# [NodeProcessB] [AegisMessageBus] Engine registered on local bus: "distributed-coordination"
+# [NodeProcessA] [AEGIS Transport] NodeTcpTransportAdapter listening on 0.0.0.0:20111
+# [NodeProcessA] [ServiceRegistry] Registering service: distributed-intelligence
+# [NodeProcessA] [ServiceRegistry] Registering service: distributed-intelligence:discovery
+# [ServiceRegistry] Registering service: distributed-intelligence:messaging
+# [ServiceRegistry] Registering service: distributed-intelligence:execution
+# [ServiceRegistry] Registering service: distributed-intelligence:trust
+# [NodeProcessA] [AEGIS Discovery] LAN Discovery Provider bound to UDP port 9888
+# [NodeProcessB] [AEGIS Transport] NodeTcpTransportAdapter listening on 0.0.0.0:20121
+# [NodeProcessB] [ServiceRegistry] Registering service: distributed-intelligence
+# [NodeProcessB] [ServiceRegistry] Registering service: distributed-intelligence:discovery
+# [ServiceRegistry] Registering service: distributed-intelligence:messaging
+# [ServiceRegistry] Registering service: distributed-intelligence:execution
+# [ServiceRegistry] Registering service: distributed-intelligence:trust
+#   ✔ Child Process A initialized (PID: 24368, NodeId: aegis://561076cb-69cf-4aaa-9b78-e8312ebad215)
+#   ✔ Child Process B initialized (PID: 3268, NodeId: aegis://c4441520-8a6f-4c7d-b31a-6edfbbc142ac)
+# [Step 2] Cross-Process Peer Registration & Handshake
+# [NodeProcessB] [AEGIS Discovery] LAN Discovery Provider bound to UDP port 9888
+# [NodeProcessA] [AEGIS Registry] Registered peer aegis://c4441520-8a6f-4c7d-b31a-6edfbbc142ac in PeerRegistry
+# [NodeProcessA] [DiscoveryService] Native IPC register_node timed out: IPCManager: No transport configured. Registered 'aegis://c4441520-8a6f-4c7d-b31a-6edfbbc142ac' at 127.0.0.1:20121 in JS transport fallback.
+# [NodeProcessB] [AEGIS Registry] Registered peer aegis://561076cb-69cf-4aaa-9b78-e8312ebad215 in PeerRegistry
+# [NodeProcessB] [DiscoveryService] Native IPC register_node timed out: IPCManager: No transport configured. Registered 'aegis://561076cb-69cf-4aaa-9b78-e8312ebad215' at 127.0.0.1:20111 in JS transport fallback.
+# [NodeProcessA] [AEGIS Connection] Target=aegis://c4441520-8a6f-4c7d-b31a-6edfbbc142ac SelectedTransport=tcp Endpoint=127.0.0.1:20121 Reason="Highest-priority mutually compatible endpoint (tcp:127.0.0.1:20121)"
+# [NodeProcessA ERR] [AEGIS Connection] FAILED Target=aegis://c4441520-8a6f-4c7d-b31a-6edfbbc142ac Endpoint=127.0.0.1:20121 Error=connect EACCES 127.0.0.1:20121
+# [NodeProcessA] [AEGIS Connection] Scheduling reconnect for aegis://c4441520-8a6f-4c7d-b31a-6edfbbc142ac in 1000ms (attempt 1)
+# [NodeProcessA] [AEGIS Connection] Target=aegis://c4441520-8a6f-4c7d-b31a-6edfbbc142ac SelectedTransport=tcp Endpoint=127.0.0.1:20121 Reason="Highest-priority mutually compatible endpoint (tcp:127.0.0.1:20121)"
+# [NodeProcessA ERR] [AEGIS Connection] FAILED Target=aegis://c4441520-8a6f-4c7d-b31a-6edfbbc142ac Endpoint=127.0.0.1:20121 Error=connect EACCES 127.0.0.1:20121
+# [NodeProcessA] [AEGIS Connection] Scheduling reconnect for aegis://c4441520-8a6f-4c7d-b31a-6edfbbc142ac in 1500ms (attempt 2)
+# [NodeProcessA] [AEGIS Connection] Target=aegis://c4441520-8a6f-4c7d-b31a-6edfbbc142ac SelectedTransport=tcp Endpoint=127.0.0.1:20121 Reason="Highest-priority mutually compatible endpoint (tcp:127.0.0.1:20121)"
+# [NodeProcessA ERR] [AEGIS Connection] FAILED Target=aegis://c4441520-8a6f-4c7d-b31a-6edfbbc142ac Endpoint=127.0.0.1:20121 Error=connect EACCES 127.0.0.1:20121
+# [NodeProcessA] [AEGIS Connection] Scheduling reconnect for aegis://c4441520-8a6f-4c7d-b31a-6edfbbc142ac in 2250ms (attempt 3)
+# [NodeProcessA] [AEGIS Connection] Target=aegis://c4441520-8a6f-4c7d-b31a-6edfbbc142ac SelectedTransport=tcp Endpoint=127.0.0.1:20121 Reason="Highest-priority mutually compatible endpoint (tcp:127.0.0.1:20121)"
+# [NodeProcessA ERR] [AEGIS Connection] FAILED Target=aegis://c4441520-8a6f-4c7d-b31a-6edfbbc142ac Endpoint=127.0.0.1:20121 Error=connect EACCES 127.0.0.1:20121
+# [NodeProcessA] [AEGIS Connection] Scheduling reconnect for aegis://c4441520-8a6f-4c7d-b31a-6edfbbc142ac in 3375ms (attempt 4)
+# ❌ Multi-Process Integration Test Failed: Error: Timeout (8000ms) waiting for child NodeProcessA event: "connected"
+#     at Timeout._onTimeout (C:\\aegis\\tests\\integration\\MultiProcessPeerNetworking.test.ts:57:16)
+#     at listOnTimeout (node:internal/timers:605:17)
+#     at process.processTimers (node:internal/timers:541:7)
+# Subtest: C:\\aegis\\tests\\integration\\MultiProcessPeerNetworking.test.ts
+not ok 10 - C:\\aegis\\tests\\integration\\MultiProcessPeerNetworking.test.ts
+  ---
+  duration_ms: 9968.8365
+  type: 'test'
+  location: 'C:\\aegis\\tests\\integration\\MultiProcessPeerNetworking.test.ts:1:1'
+  failureType: 'testCodeFailure'
+  exitCode: 1
+  signal: ~
+  error: 'test failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# node:internal/modules/esm/resolve:274
+#     throw new ERR_MODULE_NOT_FOUND(
+#           ^
+# Error [ERR_MODULE_NOT_FOUND]: Cannot find module 'C:\\aegis\\aegis-core\\src\\runtime\\RuntimeSessionManager.js' imported from C:\\aegis\\tests\\integration\\SessionSwitching.test.ts
+#     at finalizeResolution (node:internal/modules/esm/resolve:274:11)
+#     at moduleResolve (node:internal/modules/esm/resolve:864:10)
+#     at defaultResolve (node:internal/modules/esm/resolve:990:11)
+#     at \#cachedDefaultResolve (node:internal/modules/esm/loader:718:20)
+#     at \#resolveAndMaybeBlockOnLoaderThread (node:internal/modules/esm/loader:735:38)
+#     at nextStep (node:internal/modules/customization_hooks:189:26)
+#     at resolveBaseSync (file:///C:/aegis/node_modules/tsx/dist/register-D_B8UL5H.mjs:2:8642)
+#     at resolveDirectorySync (file:///C:/aegis/node_modules/tsx/dist/register-D_B8UL5H.mjs:2:9781)
+#     at resolveTsPathsSync (file:///C:/aegis/node_modules/tsx/dist/register-D_B8UL5H.mjs:2:11014)
+#     at resolve2 (file:///C:/aegis/node_modules/tsx/dist/register-D_B8UL5H.mjs:2:12901) {
+#   code: 'ERR_MODULE_NOT_FOUND',
+#   url: 'file:///C:/aegis/aegis-core/src/runtime/RuntimeSessionManager.js'
+# }
+# Node.js v24.13.0
+# Subtest: C:\\aegis\\tests\\integration\\SessionSwitching.test.ts
+not ok 11 - C:\\aegis\\tests\\integration\\SessionSwitching.test.ts
+  ---
+  duration_ms: 366.5007
+  type: 'test'
+  location: 'C:\\aegis\\tests\\integration\\SessionSwitching.test.ts:1:1'
+  failureType: 'testCodeFailure'
+  exitCode: 1
+  signal: ~
+  error: 'test failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# [ServiceRegistry] Registering service: runtimeStateManager
+# ============================================================
+#   AEGIS Networking Failure & Recovery Verification Tests
+# ============================================================
+# [TransactionManager] Running first-boot transaction recovery check...
+# [NodeManager] Node aegis://3eff152e-3b65-4b90-8830-f9d8671cdc40 initialized successfully.
+# [TransactionManager] Running first-boot transaction recovery check...
+# [NodeManager] Node aegis://94f19d78-8a9e-41ae-afb1-09639cccfde4 initialized successfully.
+# [Scenario 1] Peer Offline at Startup & Deferred Connection Recovery
+# [AegisMessageBus] Engine registered on local bus: "distributed-coordination"
+# [AEGIS Transport] NodeTcpTransportAdapter listening on 0.0.0.0:21111
+# [ServiceRegistry] Registering service: distributed-intelligence
+# [ServiceRegistry] Registering service: distributed-intelligence:discovery
+# [ServiceRegistry] Registering service: distributed-intelligence:messaging
+# [ServiceRegistry] Registering service: distributed-intelligence:execution
+# [ServiceRegistry] Registering service: distributed-intelligence:trust
+# [AEGIS Registry] Registered peer aegis://94f19d78-8a9e-41ae-afb1-09639cccfde4 in PeerRegistry
+# [DiscoveryService] Native IPC register_node timed out: IPCManager: No transport configured. Registered 'aegis://94f19d78-8a9e-41ae-afb1-09639cccfde4' at 127.0.0.1:21121 in JS transport fallback.
+#   Attempting connection to offline Node B...
+# [AEGIS Connection] Target=aegis://94f19d78-8a9e-41ae-afb1-09639cccfde4 SelectedTransport=tcp Endpoint=127.0.0.1:21121 Reason="Highest-priority mutually compatible endpoint (tcp:127.0.0.1:21121)"
+# [AEGIS Discovery] LAN Discovery Provider bound to UDP port 9888
+# [AEGIS Connection] FAILED Target=aegis://94f19d78-8a9e-41ae-afb1-09639cccfde4 Endpoint=127.0.0.1:21121 Error=connect EACCES 127.0.0.1:21121
+# [AEGIS Connection] Scheduling reconnect for aegis://94f19d78-8a9e-41ae-afb1-09639cccfde4 in 1000ms (attempt 1)
+#   ✔ Expected failure caught when peer offline: connect EACCES 127.0.0.1:21121
+#   ✔ Node A scheduled backoff reconnection for offline peer
+# [Scenario 2] Peer Starts Later -> Automatic Reconnection to ACTIVE
+#   Now starting Node B...
+# [AegisMessageBus] Engine registered on local bus: "distributed-coordination"
+# [AEGIS Transport] NodeTcpTransportAdapter listening on 0.0.0.0:21121
+# [ServiceRegistry] Registering service: distributed-intelligence
+# [ServiceRegistry] Registering service: distributed-intelligence:discovery
+# [ServiceRegistry] Registering service: distributed-intelligence:messaging
+# [ServiceRegistry] Registering service: distributed-intelligence:execution
+# [ServiceRegistry] Registering service: distributed-intelligence:trust
+# [AEGIS Registry] Registered peer aegis://3eff152e-3b65-4b90-8830-f9d8671cdc40 in PeerRegistry
+# [DiscoveryService] Native IPC register_node timed out: IPCManager: No transport configured. Registered 'aegis://3eff152e-3b65-4b90-8830-f9d8671cdc40' at 127.0.0.1:21111 in JS transport fallback.
+#   Waiting for Node A reconnect backoff timer...
+# [AEGIS Discovery] LAN Discovery Provider bound to UDP port 9888
+# [AEGIS Connection] Target=aegis://94f19d78-8a9e-41ae-afb1-09639cccfde4 SelectedTransport=tcp Endpoint=127.0.0.1:21121 Reason="Highest-priority mutually compatible endpoint (tcp:127.0.0.1:21121)"
+# [AEGIS Connection] FAILED Target=aegis://94f19d78-8a9e-41ae-afb1-09639cccfde4 Endpoint=127.0.0.1:21121 Error=connect EACCES 127.0.0.1:21121
+# [AEGIS Connection] Scheduling reconnect for aegis://94f19d78-8a9e-41ae-afb1-09639cccfde4 in 1500ms (attempt 2)
+# [AEGIS Connection] Target=aegis://94f19d78-8a9e-41ae-afb1-09639cccfde4 SelectedTransport=tcp Endpoint=127.0.0.1:21121 Reason="Highest-priority mutually compatible endpoint (tcp:127.0.0.1:21121)"
+# [AEGIS Connection] FAILED Target=aegis://94f19d78-8a9e-41ae-afb1-09639cccfde4 Endpoint=127.0.0.1:21121 Error=connect EACCES 127.0.0.1:21121
+# [AEGIS Connection] Scheduling reconnect for aegis://94f19d78-8a9e-41ae-afb1-09639cccfde4 in 2250ms (attempt 3)
+# [AEGIS Discovery] LAN Discovery Provider stopped.
+# [AEGIS Discovery] LAN Discovery Provider stopped.
+# ❌ Failure Recovery Test Suite Failed: AssertionError [ERR_ASSERTION]: Node A must automatically connect to Node B once Node B is online
+#     at runNetworkingFailureRecoveryTests (C:\\aegis\\tests\\recovery\\NetworkingFailureRecovery.test.ts:118:12) {
+#   generatedMessage: false,
+#   code: 'ERR_ASSERTION',
+#   actual: false,
+#   expected: true,
+#   operator: '==',
+#   diff: 'simple'
+# }
+# Subtest: C:\\aegis\\tests\\recovery\\NetworkingFailureRecovery.test.ts
+not ok 12 - C:\\aegis\\tests\\recovery\\NetworkingFailureRecovery.test.ts
+  ---
+  duration_ms: 5558.9843
+  type: 'test'
+  location: 'C:\\aegis\\tests\\recovery\\NetworkingFailureRecovery.test.ts:1:1'
+  failureType: 'testCodeFailure'
+  exitCode: 1
+  signal: ~
+  error: 'test failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# node:internal/modules/esm/resolve:274
+#     throw new ERR_MODULE_NOT_FOUND(
+#           ^
+# Error [ERR_MODULE_NOT_FOUND]: Cannot find module 'C:\\aegis\\aegis-core\\src\\runtime\\RuntimeSessionManager.js' imported from C:\\aegis\\tests\\recovery\\RecoveryTests.test.ts
+#     at finalizeResolution (node:internal/modules/esm/resolve:274:11)
+#     at moduleResolve (node:internal/modules/esm/resolve:864:10)
+#     at defaultResolve (node:internal/modules/esm/resolve:990:11)
+#     at \#cachedDefaultResolve (node:internal/modules/esm/loader:718:20)
+#     at \#resolveAndMaybeBlockOnLoaderThread (node:internal/modules/esm/loader:735:38)
+#     at nextStep (node:internal/modules/customization_hooks:189:26)
+#     at resolveBaseSync (file:///C:/aegis/node_modules/tsx/dist/register-D_B8UL5H.mjs:2:8642)
+#     at resolveDirectorySync (file:///C:/aegis/node_modules/tsx/dist/register-D_B8UL5H.mjs:2:9781)
+#     at resolveTsPathsSync (file:///C:/aegis/node_modules/tsx/dist/register-D_B8UL5H.mjs:2:11014)
+#     at resolve2 (file:///C:/aegis/node_modules/tsx/dist/register-D_B8UL5H.mjs:2:12901) {
+#   code: 'ERR_MODULE_NOT_FOUND',
+#   url: 'file:///C:/aegis/aegis-core/src/runtime/RuntimeSessionManager.js'
+# }
+# Node.js v24.13.0
+# Subtest: C:\\aegis\\tests\\recovery\\RecoveryTests.test.ts
+not ok 13 - C:\\aegis\\tests\\recovery\\RecoveryTests.test.ts
+  ---
+  duration_ms: 377.1417
+  type: 'test'
+  location: 'C:\\aegis\\tests\\recovery\\RecoveryTests.test.ts:1:1'
+  failureType: 'testCodeFailure'
+  exitCode: 1
+  signal: ~
+  error: 'test failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# node:internal/modules/esm/resolve:274
+#     throw new ERR_MODULE_NOT_FOUND(
+#           ^
+# Error [ERR_MODULE_NOT_FOUND]: Cannot find module 'C:\\aegis\\aegis-core\\src\\runtime\\RuntimeSessionManager.js' imported from C:\\aegis\\tests\\stress\\StressTests.test.ts
+#     at finalizeResolution (node:internal/modules/esm/resolve:274:11)
+#     at moduleResolve (node:internal/modules/esm/resolve:864:10)
+#     at defaultResolve (node:internal/modules/esm/resolve:990:11)
+#     at \#cachedDefaultResolve (node:internal/modules/esm/loader:718:20)
+#     at \#resolveAndMaybeBlockOnLoaderThread (node:internal/modules/esm/loader:735:38)
+#     at nextStep (node:internal/modules/customization_hooks:189:26)
+#     at resolveBaseSync (file:///C:/aegis/node_modules/tsx/dist/register-D_B8UL5H.mjs:2:8642)
+#     at resolveDirectorySync (file:///C:/aegis/node_modules/tsx/dist/register-D_B8UL5H.mjs:2:9781)
+#     at resolveTsPathsSync (file:///C:/aegis/node_modules/tsx/dist/register-D_B8UL5H.mjs:2:11014)
+#     at resolve2 (file:///C:/aegis/node_modules/tsx/dist/register-D_B8UL5H.mjs:2:12901) {
+#   code: 'ERR_MODULE_NOT_FOUND',
+#   url: 'file:///C:/aegis/aegis-core/src/runtime/RuntimeSessionManager.js'
+# }
+# Node.js v24.13.0
+# Subtest: C:\\aegis\\tests\\stress\\StressTests.test.ts
+not ok 14 - C:\\aegis\\tests\\stress\\StressTests.test.ts
+  ---
+  duration_ms: 375.7651
+  type: 'test'
+  location: 'C:\\aegis\\tests\\stress\\StressTests.test.ts:1:1'
+  failureType: 'testCodeFailure'
+  exitCode: 1
+  signal: ~
+  error: 'test failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# node:internal/modules/esm/resolve:274
+#     throw new ERR_MODULE_NOT_FOUND(
+#           ^
+# Error [ERR_MODULE_NOT_FOUND]: Cannot find module 'C:\\aegis\\aegis-core\\src\\runtime\\CheckpointManager.js' imported from C:\\aegis\\tests\\unit\\CheckpointManager.test.ts
+#     at finalizeResolution (node:internal/modules/esm/resolve:274:11)
+#     at moduleResolve (node:internal/modules/esm/resolve:864:10)
+#     at defaultResolve (node:internal/modules/esm/resolve:990:11)
+#     at \#cachedDefaultResolve (node:internal/modules/esm/loader:718:20)
+#     at \#resolveAndMaybeBlockOnLoaderThread (node:internal/modules/esm/loader:735:38)
+#     at nextStep (node:internal/modules/customization_hooks:189:26)
+#     at resolveBaseSync (file:///C:/aegis/node_modules/tsx/dist/register-D_B8UL5H.mjs:2:8642)
+#     at resolveDirectorySync (file:///C:/aegis/node_modules/tsx/dist/register-D_B8UL5H.mjs:2:9781)
+#     at resolveTsPathsSync (file:///C:/aegis/node_modules/tsx/dist/register-D_B8UL5H.mjs:2:11014)
+#     at resolve2 (file:///C:/aegis/node_modules/tsx/dist/register-D_B8UL5H.mjs:2:12901) {
+#   code: 'ERR_MODULE_NOT_FOUND',
+#   url: 'file:///C:/aegis/aegis-core/src/runtime/CheckpointManager.js'
+# }
+# Node.js v24.13.0
+# Subtest: C:\\aegis\\tests\\unit\\CheckpointManager.test.ts
+not ok 15 - C:\\aegis\\tests\\unit\\CheckpointManager.test.ts
+  ---
+  duration_ms: 404.9292
+  type: 'test'
+  location: 'C:\\aegis\\tests\\unit\\CheckpointManager.test.ts:1:1'
+  failureType: 'testCodeFailure'
+  exitCode: 1
+  signal: ~
+  error: 'test failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# [ServiceRegistry] Registering service: eventBus
+# [ServiceRegistry] Getting service: eventBus. Available: [eventBus]
+# [EventBus] Sync listener error on event 'test.sync.fail': Error: Intentional listener crash
+#     at brokenListener (C:\\aegis\\tests\\unit\\EventBus.test.ts:36:11)
+#     at EventBus.emit (C:\\aegis\\packages\\aegis-runtime\\src\\eventbus\\EventBus.ts:59:26)
+#     at TestContext.<anonymous> (C:\\aegis\\tests\\unit\\EventBus.test.ts:47:12)
+#     at Test.runInAsyncScope (node:async_hooks:214:14)
+#     at Test.run (node:internal/test_runner/test:1106:25)
+#     at Test.processPendingSubtests (node:internal/test_runner/test:788:18)
+#     at Test.postRun (node:internal/test_runner/test:1235:19)
+#     at Test.run (node:internal/test_runner/test:1163:12)
+#     at async Test.processPendingSubtests (node:internal/test_runner/test:788:7)
+# [EventBus] Async listener error on event 'test.async.fail': Error: Intentional async failure
+#     at asyncBrokenListener (C:\\aegis\\tests\\unit\\EventBus.test.ts:62:11)
+#     at EventBus.emit (C:\\aegis\\packages\\aegis-runtime\\src\\eventbus\\EventBus.ts:59:26)
+#     at TestContext.<anonymous> (C:\\aegis\\tests\\unit\\EventBus.test.ts:72:12)
+#     at Test.runInAsyncScope (node:async_hooks:214:14)
+#     at Test.run (node:internal/test_runner/test:1106:25)
+#     at Test.processPendingSubtests (node:internal/test_runner/test:788:18)
+#     at Test.postRun (node:internal/test_runner/test:1235:19)
+#     at Test.run (node:internal/test_runner/test:1163:12)
+#     at async Test.processPendingSubtests (node:internal/test_runner/test:788:7)
+# Subtest: EventBus - service registry lookup
+ok 18 - EventBus - service registry lookup
+  ---
+  duration_ms: 2.2855
+  type: 'test'
+  ...
+# Subtest: EventBus - event envelope validation
+ok 19 - EventBus - event envelope validation
+  ---
+  duration_ms: 0.4625
+  type: 'test'
+  ...
+# Subtest: EventBus - sync failure isolation
+ok 20 - EventBus - sync failure isolation
+  ---
+  duration_ms: 2.5791
+  type: 'test'
+  ...
+# Subtest: EventBus - async failure isolation
+ok 21 - EventBus - async failure isolation
+  ---
+  duration_ms: 0.8892
+  type: 'test'
+  ...
+# Subtest: EventBus - once() listener execution
+ok 22 - EventBus - once() listener execution
+  ---
+  duration_ms: 0.2603
+  type: 'test'
+  ...
+# Subtest: EventBus - custom namespaced event validation
+ok 23 - EventBus - custom namespaced event validation
+  ---
+  duration_ms: 0.173
+  type: 'test'
+  ...
+# Subtest: EventBus - 1000 listeners receive events and can be removed
+ok 24 - EventBus - 1000 listeners receive events and can be removed
+  ---
+  duration_ms: 2.9161
+  type: 'test'
+  ...
+# [ServiceRegistry] Registering service: runtimeStateManager
+# [ServiceRegistry] Registering service: eventBus
+# [ServiceRegistry] Registering service: workspaceManager
+# [ServiceRegistry] Getting service: runtimeStateManager. Available: [runtimeStateManager, eventBus, workspaceManager]
+# [MemoryManager] Running recovery pipeline for session test-validation-session...
+# Subtest: MemoryManager - full lifecycle and validation suite
+ok 25 - MemoryManager - full lifecycle and validation suite
+  ---
+  duration_ms: 243.7016
+  type: 'test'
+  ...
+# [ServiceRegistry] Registering service: runtimeStateManager
+# ============================================================
+#   AEGIS Peer Networking — Comprehensive Unit Test Suite
+# ============================================================
+# [Test 1] Canonical Identity Validation in PeerRegistry
+# [AEGIS Registry] Registered peer aegis://11111111-1111-4111-a111-111111111111 in PeerRegistry
+#   ✔ PeerRegistry strictly validates identity and resolves endpoints by priority
+# [Test 2] Stale Peer Pruning in PeerRegistry
+# [AEGIS Registry] Registered peer aegis://22222222-2222-4222-a222-222222222222 in PeerRegistry
+# [AEGIS Registry] Rejected registration for invalid nodeId: invalid-id-without-schema
+# [AEGIS Registry] All endpoints rejected for aegis://11111111-1111-4111-a111-111111111111 due to loopback/invalid host restrictions.
+# [AEGIS Registry] All endpoints rejected for aegis://11111111-1111-4111-a111-111111111111 due to loopback/invalid host restrictions.
+# [AEGIS Registry] Pruned stale peer aegis://22222222-2222-4222-a222-222222222222 (inactive for 70s)
+#   ✔ Pruned stale discovered peers exceeding TTL
+# [Test 3] TCP Framing, Chunk Reassembly & Multiple Messages in Single Chunk
+# [AEGIS Transport] NodeTcpTransportAdapter listening on 127.0.0.1:47529
+# node:events:486
+#       throw er; // Unhandled 'error' event
+#       ^
+# Error: connect EACCES 127.0.0.1:47529
+#     at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1637:16)
+# Emitted 'error' event on Socket instance at:
+#     at emitErrorNT (node:internal/streams/destroy:170:8)
+#     at emitErrorCloseNT (node:internal/streams/destroy:129:3)
+#     at process.processTicksAndRejections (node:internal/process/task_queues:89:21) {
+#   errno: -4092,
+#   code: 'EACCES',
+#   syscall: 'connect',
+#   address: '127.0.0.1',
+#   port: 47529
+# }
+# Node.js v24.13.0
+# Subtest: C:\\aegis\\tests\\unit\\PeerNetworkingUnit.test.ts
+not ok 18 - C:\\aegis\\tests\\unit\\PeerNetworkingUnit.test.ts
+  ---
+  duration_ms: 1058.3798
+  type: 'test'
+  location: 'C:\\aegis\\tests\\unit\\PeerNetworkingUnit.test.ts:1:1'
+  failureType: 'testCodeFailure'
+  exitCode: 1
+  signal: ~
+  error: 'test failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# [ServiceRegistry] Registering service: runtimeStateManager
+# Subtest: ProjectionConsistencyValidator - working-memory verification
+ok 27 - ProjectionConsistencyValidator - working-memory verification
+  ---
+  duration_ms: 2.9635
+  type: 'test'
+  ...
+# [ServiceRegistry] Registering service: runtimeStateManager
+# Subtest: ProjectionGenerator - generateWorkingMemoryProjection
+ok 28 - ProjectionGenerator - generateWorkingMemoryProjection
+  ---
+  duration_ms: 2.079
+  type: 'test'
+  ...
+# Subtest: ProjectionGenerator - generateSessionMemoryProjection
+ok 29 - ProjectionGenerator - generateSessionMemoryProjection
+  ---
+  duration_ms: 0.535
+  type: 'test'
+  ...
+# Subtest: ProjectionGenerator - token budget limits
+ok 30 - ProjectionGenerator - token budget limits
+  ---
+  duration_ms: 0.9808
+  type: 'test'
+  ...
+# node:internal/modules/esm/resolve:274
+#     throw new ERR_MODULE_NOT_FOUND(
+#           ^
+# Error [ERR_MODULE_NOT_FOUND]: Cannot find module 'C:\\aegis\\aegis-core\\src\\runtime\\RuntimeHealthValidator.js' imported from C:\\aegis\\tests\\unit\\RuntimeHealthValidator.test.ts
+#     at finalizeResolution (node:internal/modules/esm/resolve:274:11)
+#     at moduleResolve (node:internal/modules/esm/resolve:864:10)
+#     at defaultResolve (node:internal/modules/esm/resolve:990:11)
+#     at \#cachedDefaultResolve (node:internal/modules/esm/loader:718:20)
+#     at \#resolveAndMaybeBlockOnLoaderThread (node:internal/modules/esm/loader:735:38)
+#     at nextStep (node:internal/modules/customization_hooks:189:26)
+#     at resolveBaseSync (file:///C:/aegis/node_modules/tsx/dist/register-D_B8UL5H.mjs:2:8642)
+#     at resolveDirectorySync (file:///C:/aegis/node_modules/tsx/dist/register-D_B8UL5H.mjs:2:9781)
+#     at resolveTsPathsSync (file:///C:/aegis/node_modules/tsx/dist/register-D_B8UL5H.mjs:2:11014)
+#     at resolve2 (file:///C:/aegis/node_modules/tsx/dist/register-D_B8UL5H.mjs:2:12901) {
+#   code: 'ERR_MODULE_NOT_FOUND',
+#   url: 'file:///C:/aegis/aegis-core/src/runtime/RuntimeHealthValidator.js'
+# }
+# Node.js v24.13.0
+# Subtest: C:\\aegis\\tests\\unit\\RuntimeHealthValidator.test.ts
+not ok 21 - C:\\aegis\\tests\\unit\\RuntimeHealthValidator.test.ts
+  ---
+  duration_ms: 371.8342
+  type: 'test'
+  location: 'C:\\aegis\\tests\\unit\\RuntimeHealthValidator.test.ts:1:1'
+  failureType: 'testCodeFailure'
+  exitCode: 1
+  signal: ~
+  error: 'test failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# node:internal/modules/esm/resolve:274
+#     throw new ERR_MODULE_NOT_FOUND(
+#           ^
+# Error [ERR_MODULE_NOT_FOUND]: Cannot find module 'C:\\aegis\\aegis-core\\src\\runtime\\SessionStateManager.js' imported from C:\\aegis\\tests\\unit\\SessionStateManager.test.ts
+#     at finalizeResolution (node:internal/modules/esm/resolve:274:11)
+#     at moduleResolve (node:internal/modules/esm/resolve:864:10)
+#     at defaultResolve (node:internal/modules/esm/resolve:990:11)
+#     at \#cachedDefaultResolve (node:internal/modules/esm/loader:718:20)
+#     at \#resolveAndMaybeBlockOnLoaderThread (node:internal/modules/esm/loader:735:38)
+#     at nextStep (node:internal/modules/customization_hooks:189:26)
+#     at resolveBaseSync (file:///C:/aegis/node_modules/tsx/dist/register-D_B8UL5H.mjs:2:8642)
+#     at resolveDirectorySync (file:///C:/aegis/node_modules/tsx/dist/register-D_B8UL5H.mjs:2:9781)
+#     at resolveTsPathsSync (file:///C:/aegis/node_modules/tsx/dist/register-D_B8UL5H.mjs:2:11014)
+#     at resolve2 (file:///C:/aegis/node_modules/tsx/dist/register-D_B8UL5H.mjs:2:12901) {
+#   code: 'ERR_MODULE_NOT_FOUND',
+#   url: 'file:///C:/aegis/aegis-core/src/runtime/SessionStateManager.js'
+# }
+# Node.js v24.13.0
+# Subtest: C:\\aegis\\tests\\unit\\SessionStateManager.test.ts
+not ok 22 - C:\\aegis\\tests\\unit\\SessionStateManager.test.ts
+  ---
+  duration_ms: 395.4513
+  type: 'test'
+  location: 'C:\\aegis\\tests\\unit\\SessionStateManager.test.ts:1:1'
+  failureType: 'testCodeFailure'
+  exitCode: 1
+  signal: ~
+  error: 'test failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+1..32
+# tests 32
+# suites 0
+# pass 21
+# fail 11
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 48839.0305

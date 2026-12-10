@@ -5,8 +5,11 @@ import { config, eventBus, configurationManager } from '@aegis/runtime';
 export class ProviderManager {
     activeProviderName = 'local/ollama';
     fallbackProviderName = 'local/ollama';
+    allowProviderFallback = true;
     _providerInstanceOverride = null;
     async initialize() {
+        const runtimeConfig = configurationManager.getRuntimeConfig();
+        this.allowProviderFallback = runtimeConfig.allowProviderFallback !== false;
         // 1. Discover all providers
         const discovered = await providerLoader.discoverProviders();
         console.log(`[ProviderManager] Discovered providers: ${discovered.join(', ')}`);
@@ -23,13 +26,8 @@ export class ProviderManager {
         }
         // 2.5. Load any explicit autoload providers from runtime config
         let autoloadProviders = [];
-        try {
-            const runtimeConfig = configurationManager.getRuntimeConfig();
-            if (Array.isArray(runtimeConfig.autoloadProviders)) {
-                autoloadProviders = runtimeConfig.autoloadProviders;
-            }
-        }
-        catch (e) { }
+        if (Array.isArray(runtimeConfig.autoloadProviders))
+            autoloadProviders = runtimeConfig.autoloadProviders;
         for (const providerPath of autoloadProviders) {
             if (!discovered.includes(providerPath)) {
                 try {
@@ -43,24 +41,18 @@ export class ProviderManager {
             }
         }
         // 3. Resolve active provider from configuration manager
-        try {
-            const runtimeConfig = configurationManager.getRuntimeConfig();
-            this.activeProviderName = runtimeConfig.defaultProvider || config.MODEL_PROVIDER || 'local/ollama';
-        }
-        catch (e) {
-            this.activeProviderName = config.MODEL_PROVIDER || 'local/ollama';
-        }
+        this.activeProviderName = runtimeConfig.defaultProvider || config.MODEL_PROVIDER || 'local/ollama';
         // Verify active provider is ready, fallback if necessary
         const active = providerRegistry.get(this.activeProviderName);
         if (!active || providerRegistry.getProviderState(this.activeProviderName) !== ProviderState.READY) {
             console.warn(`[ProviderManager] Configured provider '${this.activeProviderName}' is not READY. Checking fallbacks...`);
             const readyProviders = providerRegistry.listNames().filter(name => providerRegistry.getProviderState(name) === ProviderState.READY);
-            if (readyProviders.length > 0) {
+            if (this.allowProviderFallback && readyProviders.length > 0) {
                 this.activeProviderName = readyProviders[0];
                 console.log(`[ProviderManager] Fallback active provider set to: ${this.activeProviderName}`);
             }
             else {
-                console.error('[ProviderManager] No providers are in READY state.');
+                console.error('[ProviderManager] No active or permitted fallback provider is ready.');
             }
         }
         else {
@@ -68,7 +60,7 @@ export class ProviderManager {
         }
         // Set fallback provider to a different ready provider if available
         const otherReadyProviders = providerRegistry.listNames().filter(name => name !== this.activeProviderName && providerRegistry.getProviderState(name) === ProviderState.READY);
-        if (otherReadyProviders.length > 0) {
+        if (this.allowProviderFallback && otherReadyProviders.length > 0) {
             this.fallbackProviderName = otherReadyProviders[0];
         }
         else {
@@ -83,7 +75,7 @@ export class ProviderManager {
         return this.activeProviderName;
     }
     getFallbackProviderName() {
-        return this.fallbackProviderName;
+        return this.allowProviderFallback ? this.fallbackProviderName : this.activeProviderName;
     }
     setProvider(provider) {
         if (typeof provider === 'string') {
@@ -157,7 +149,7 @@ export class ProviderManager {
         catch (err) {
             eventBus.emit('inference_completed', { provider: providerName, success: false, error: err.message });
             // Fallback routing
-            if (this.fallbackProviderName && this.fallbackProviderName !== this.activeProviderName) {
+            if (this.allowProviderFallback && this.fallbackProviderName !== this.activeProviderName) {
                 const fallback = providerRegistry.get(this.fallbackProviderName);
                 if (fallback && providerRegistry.getProviderState(this.fallbackProviderName) === ProviderState.READY) {
                     console.warn(`[ProviderManager] Active provider '${providerName}' failed. Falling back to stream from '${this.fallbackProviderName}'...`);
@@ -194,7 +186,7 @@ export class ProviderManager {
         catch (err) {
             eventBus.emit('inference_completed', { provider: providerName, success: false, error: err.message });
             // Fallback routing
-            if (this.fallbackProviderName && this.fallbackProviderName !== this.activeProviderName) {
+            if (this.allowProviderFallback && this.fallbackProviderName !== this.activeProviderName) {
                 const fallback = providerRegistry.get(this.fallbackProviderName);
                 if (fallback && providerRegistry.getProviderState(this.fallbackProviderName) === ProviderState.READY) {
                     console.warn(`[ProviderManager] Active provider '${providerName}' failed. Falling back to '${this.fallbackProviderName}'...`);

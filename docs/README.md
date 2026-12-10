@@ -6,6 +6,8 @@ This documentation covers the implemented features of all nine core phases, the 
 
 ## Documentation Index
 
+[AEGIS operator guide](guide_operations.md) — Windows PATH setup, runtime and engine commands, node connections, and learning workflows.
+
 ### 1. Architectural Phases
 - [Phase 1: AEGIS Kernel & Runtime](file:///c:/aegis/docs/phase1_kernel_runtime.md) - Core bootstrap, registry systems, and IPC structures.
 - [Phase 2: Node Platform & Package Manager](file:///c:/aegis/docs/phase2_node_package_manager.md) - Package installation sandboxes and signed `.aeg` metadata.

@@ -1,5 +1,3 @@
-import fs from 'fs';
-import path from 'path';
 export class ApiEngine {
     metadata = {
         id: "aegis-api",
@@ -13,30 +11,7 @@ export class ApiEngine {
         permissions: ["net:listen", "fs:read"]
     };
     context;
-    serverActive = false;
-    getRepositoryRoot(startDir) {
-        let current = path.resolve(startDir);
-        const seen = new Set();
-        while (true) {
-            const packageJson = path.join(current, 'package.json');
-            if (fs.existsSync(packageJson)) {
-                try {
-                    const pkg = JSON.parse(fs.readFileSync(packageJson, 'utf8'));
-                    if (pkg.name === 'aegis-monorepo') {
-                        return current;
-                    }
-                }
-                catch (e) { }
-            }
-            const parent = path.dirname(current);
-            if (parent === current || seen.has(parent)) {
-                break;
-            }
-            seen.add(current);
-            current = parent;
-        }
-        return process.cwd();
-    }
+    server;
     async initialize(context) {
         this.context = context;
         context.getLogger().info('ApiEngine initialized successfully.', 'api');
@@ -46,8 +21,11 @@ export class ApiEngine {
         this.context.getLogger().info('Starting REST API Server...', 'api');
         try {
             const { startApiServer } = await import('./ApiServer.js');
-            await startApiServer();
-            this.serverActive = true;
+            const kernel = this.context.getService('kernelAPI');
+            this.server = await startApiServer({
+                getStatus: () => kernel.status,
+                requestShutdown: this.context.getService('requestShutdown')
+            });
             this.context.getLogger().info('[ApiEngine] REST API Server successfully started.', 'api');
         }
         catch (err) {
@@ -59,13 +37,21 @@ export class ApiEngine {
     async resume() { }
     async health() {
         return {
-            status: this.serverActive ? 'HEALTHY' : 'DEGRADED',
+            status: this.server?.listening ? 'HEALTHY' : 'DEGRADED',
             latencyMs: 0
         };
     }
     async reload() { }
     async shutdown() {
         this.context.getLogger().info('[ApiEngine] Shutting down REST API Server.', 'api');
+        const server = this.server;
+        if (!server)
+            return;
+        this.server = undefined;
+        await new Promise((resolve, reject) => {
+            server.close(error => error ? reject(error) : resolve());
+            server.closeIdleConnections();
+        });
     }
     async dispose() { }
 }

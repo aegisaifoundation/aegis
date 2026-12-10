@@ -1,0 +1,54 @@
+TAP version 13
+# [ServiceRegistry] Registering service: runtimeStateManager
+# [ServiceRegistry] Registering service: runtimeStateManager
+# [Bootloader] Initiating Phase 1: Environment & Platform Detection...
+# [Bootloader] CPU: 13th Gen Intel(R) Core(TM) i5-13420H | Cores: 12 | RAM: 16GB | CUDA: false
+# [Bootloader] Platform: win32 | Arch: x64
+# [TransactionManager] Running first-boot transaction recovery check...
+# [NodeManager] Node aegis://df230b9d-a8ad-4b1b-87bd-c72e1e6bf5fa initialized successfully.
+# [Bootloader] Canonical Node Identity initialized: aegis://df230b9d-a8ad-4b1b-87bd-c72e1e6bf5fa
+# [Bootloader] Initiating Phase 2: Configuration & Logging...
+# [Bootloader] Initiating Phase 3: Dependency Injection Services...
+# [ServiceRegistry] Registering service: eventBus
+# [ServiceRegistry] Registering service: workspaceManager
+# [ServiceRegistry] Registering service: config
+# [ServiceRegistry] Registering service: kernelAPI
+# [ServiceRegistry] Registering service: engineManager
+# [ServiceRegistry] Registering service: nodeId
+# [ServiceRegistry] Registering service: nodeIdentity
+# [ServiceRegistry] Registering service: conversationContext
+# [Bootloader] Initiating Phase 4: Session & Storage Recovery...
+# [Bootloader] Initiating Phase 5: Ready State & Engine Loading...
+# [Bootloader] Initiating Phase 1: Environment & Platform Detection...
+# [Bootloader] CPU: 13th Gen Intel(R) Core(TM) i5-13420H | Cores: 12 | RAM: 16GB | CUDA: false
+# [Bootloader] Platform: win32 | Arch: x64
+# [TransactionManager] Running first-boot transaction recovery check...
+# [NodeManager] Node aegis://df230b9d-a8ad-4b1b-87bd-c72e1e6bf5fa initialized successfully.
+# [Bootloader] Canonical Node Identity initialized: aegis://df230b9d-a8ad-4b1b-87bd-c72e1e6bf5fa
+# [Bootloader] Initiating Phase 2: Configuration & Logging...
+# [Bootloader] Initiating Phase 3: Dependency Injection Services...
+# [ServiceRegistry] Registering service: eventBus
+# [ServiceRegistry] Registering service: workspaceManager
+# [ServiceRegistry] Registering service: config
+# [ServiceRegistry] Registering service: kernelAPI
+# [ServiceRegistry] Registering service: engineManager
+# [ServiceRegistry] Registering service: nodeId
+# [ServiceRegistry] Registering service: nodeIdentity
+# [ServiceRegistry] Registering service: conversationContext
+# [Bootloader] Initiating Phase 4: Session & Storage Recovery...
+# [Bootloader] Initiating Phase 5: Ready State & Engine Loading...
+# Subtest: headless kernel starts without application engines and preserves node identity on restart
+ok 1 - headless kernel starts without application engines and preserves node identity on restart
+  ---
+  duration_ms: 1017.6809
+  type: 'test'
+  ...
+1..1
+# tests 1
+# suites 0
+# pass 1
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 1373.0123

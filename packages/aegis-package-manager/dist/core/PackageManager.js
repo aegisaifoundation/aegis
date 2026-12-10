@@ -26,8 +26,11 @@ export class PackageManager {
         // 3. Populate default repositories from database
         this.loadRepositoriesFromDb();
         // 4. Run startup crash-recovery of orphaned transactions
-        this.txManager.recoverOrphanedTransactions(configPath).then(async () => {
-            await this.syncRegistry();
+        this.txManager.recoverOrphanedTransactions(configPath).then(async (recovered) => {
+            const registryPath = path.join(this.getWorkspacePath(), 'registry', 'engines.json');
+            // A recovery check alone must not replace a workspace's configured registry.
+            if (recovered || !fs.existsSync(registryPath))
+                await this.syncRegistry();
         }).catch(err => {
             console.error('[PackageManager] Transaction recovery failed:', err.message);
         });

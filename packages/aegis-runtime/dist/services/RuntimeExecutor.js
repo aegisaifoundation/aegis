@@ -52,6 +52,9 @@ export class RuntimeExecutor {
         this.status = status;
     }
     async execute(userInput) {
+        if (serviceRegistry.has('engineManager') && !serviceRegistry.get('engineManager').isStarted('aegis-agent')) {
+            throw new Error('Agent engine is stopped. Run aegis agent start.');
+        }
         if (this.status !== 'IDLE') {
             throw new Error(`Cannot execute input; current state is ${this.status}`);
         }
@@ -66,11 +69,11 @@ export class RuntimeExecutor {
                 eventBus.emit('execution_started', { input: userInput });
                 eventBus.emit('message_received', { role: 'user', content: userInput });
                 eventBus.emit('thinking_started');
-                await getConversationContext().addMessage('user', userInput);
-                const messages = await getConversationContext().getMessages();
+                await getConversationContext().addMessage('user', userInput, undefined, sessionId);
+                const messages = await getConversationContext().getMessages(sessionId);
                 eventBus.emit('response_started');
                 assistantContent = '';
-                const stream = getAgent().streamChat(messages);
+                const stream = getAgent().streamChat(messages, sessionId);
                 for await (const chunk of stream) {
                     assistantContent += chunk;
                     eventBus.emit('response_chunk', chunk);
@@ -78,7 +81,7 @@ export class RuntimeExecutor {
                 eventBus.emit('response_finished', assistantContent);
                 eventBus.emit('message_received', { role: 'assistant', content: assistantContent });
                 eventBus.emit('thinking_finished');
-                await getConversationContext().addMessage('assistant', assistantContent);
+                await getConversationContext().addMessage('assistant', assistantContent, undefined, sessionId);
                 // Flush buffered history to disk at turn boundary
                 await getMemoryGateway().flushHistory(sessionId);
                 this.status = 'COMPLETED';
@@ -152,19 +155,19 @@ User Message: "${userInput}"
                 }
             }
             // Add user message to context
-            await getConversationContext().addMessage('user', userInput);
+            await getConversationContext().addMessage('user', userInput, undefined, sessionId);
             let step = 0;
             let completed = false;
             while (step < this.maxSteps && !completed && this.status !== 'INTERRUPTED') {
                 step++;
                 eventBus.emit('loop_step', { step, maxSteps: this.maxSteps });
                 // Retrieve messages for model prompt
-                const messages = await getConversationContext().getMessages();
+                const messages = await getConversationContext().getMessages(sessionId);
                 this.status = 'THINKING';
                 eventBus.emit('response_started');
                 assistantContent = '';
                 try {
-                    const stream = getAgent().streamChat(messages);
+                    const stream = getAgent().streamChat(messages, sessionId);
                     for await (const chunk of stream) {
                         if (this.status === 'INTERRUPTED') {
                             break;
@@ -186,7 +189,7 @@ User Message: "${userInput}"
                 eventBus.emit('message_received', { role: 'assistant', content: assistantContent });
                 eventBus.emit('thinking_finished');
                 // Add assistant response to history
-                await getConversationContext().addMessage('assistant', assistantContent);
+                await getConversationContext().addMessage('assistant', assistantContent, undefined, sessionId);
                 // Parse tool calls from the assistant response
                 const toolCalls = toolParser.parse(assistantContent);
                 if (toolCalls.length > 0) {
@@ -223,7 +226,7 @@ User Message: "${userInput}"
                         eventBus.emit('tool_finished', { name: toolCall.name, output: observation });
                         executedActions.push({ toolName: toolCall.name, input: toolCall.input, output: observation });
                         // Add tool observation to context
-                        await getConversationContext().addMessage('tool', observation, { toolName: toolCall.name });
+                        await getConversationContext().addMessage('tool', observation, { toolName: toolCall.name }, sessionId);
                     }
                     // Loop continues to next iteration (thinking step) with tool observation in context
                 }

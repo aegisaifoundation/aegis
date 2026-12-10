@@ -1,9 +1,12 @@
 import { test } from 'node:test';
+import { setupMemoryEngine } from '../helpers/setupMemoryEngine.js';
+import { runtimeStateManager, serviceRegistry } from '@aegis/runtime';
 import assert from 'node:assert';
-import { sessionStateManager } from '../../aegis-core/src/runtime/SessionStateManager.js';
-import { runtimeStateManager } from '../../aegis-core/src/runtime/RuntimeStateManager.js';
-import { memoryGateway } from '../../aegis-core/src/memory/MemoryGateway.js';
+import { sessionStateManager } from '../../packages/aegis-runtime/dist/services/SessionStateManager.js';
+import { memoryGateway } from '@aegis/memory';
 import { cleanupTestEnvironment } from '../helpers/cleanup.js';
+
+setupMemoryEngine();
 
 test('SessionStateManager - transactional updates and rollbacks', async () => {
   await cleanupTestEnvironment();
@@ -35,8 +38,10 @@ test('SessionStateManager - transactional updates and rollbacks', async () => {
   const workingMemory = await memoryGateway.getWorkingMemory(testSessionId);
   assert.ok(workingMemory.includes('- current objective:'));
   assert.ok(workingMemory.includes('Stabilize Aegis Core'));
-  assert.ok(workingMemory.includes('- Task A'));
   assert.ok(workingMemory.includes('**user.name**: Gokul'));
+  const taskMemory = await memoryGateway.getTask(testSessionId);
+  assert.match(taskMemory, /^\[ \] Task A$/m);
+  assert.match(taskMemory, /^\[ \] Task B$/m);
 
   // 2. Test failed update triggering rollback
   let throwErrorOccurred = false;
@@ -63,7 +68,8 @@ test('SessionStateManager - transactional updates and rollbacks', async () => {
 });
 
 test('SessionStateManager - session memory refinement on limit exceeded', async () => {
-  const { providerManager } = await import('../../aegis-core/src/providers/index.js');
+  const { providerManager } = await import('@aegis/providers');
+  serviceRegistry.register('providerManager', providerManager);
   await cleanupTestEnvironment();
   const testSessionId = 'test-refine-session';
   try {
@@ -84,7 +90,7 @@ test('SessionStateManager - session memory refinement on limit exceeded', async 
     if (prompt.includes('Consolidate and refine')) {
       return JSON.stringify(['Refined Fact A', 'Refined Fact B']);
     }
-    return originalGenerate.call(providerManager, prompt);
+    throw new Error('Unexpected provider call in refinement test');
   };
 
   try {

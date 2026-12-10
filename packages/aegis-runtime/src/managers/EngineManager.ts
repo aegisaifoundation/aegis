@@ -1,13 +1,12 @@
-import fs from 'fs';
-import path from 'path';
 import { IEngine } from '@aegis/sdk';
 import { RegistryLoader } from '../registry/RegistryLoader.js';
 
 export class EngineManager {
   private engines = new Map<string, IEngine>();
+  private initializedEngines = new Set<string>();
   private startedEngines: string[] = [];
   private context: any = null;
-  private isSubscribed = false;
+  private unsubscribeRegistry?: () => void;
 
   public register(engine: IEngine): void {
     if (this.engines.has(engine.metadata.id)) {
@@ -20,6 +19,10 @@ export class EngineManager {
     return this.engines.get(id);
   }
 
+  public isStarted(id: string): boolean {
+    return this.startedEngines.includes(id);
+  }
+
   public list(): IEngine[] {
     return Array.from(this.engines.values());
   }
@@ -28,18 +31,19 @@ export class EngineManager {
     this.context = context;
 
     // 1. Subscribe to events on EventBus
-    if (!this.isSubscribed) {
+    if (!this.unsubscribeRegistry) {
       const bus = context.getEventBus();
       if (bus) {
-        bus.on('RuntimeRegistryUpdated', async (payload: any) => {
+        const reload = async (payload: any) => {
           console.log('[EngineManager] Registry change detected via EventBus payload:', payload);
           try {
             await this.reload();
           } catch (err: any) {
             console.error('[EngineManager] Auto-reload failed on RuntimeRegistryUpdated event:', err.message);
           }
-        });
-        this.isSubscribed = true;
+        };
+        bus.on('RuntimeRegistryUpdated', reload);
+        this.unsubscribeRegistry = () => bus.off('RuntimeRegistryUpdated', reload);
       }
     }
 
@@ -93,6 +97,7 @@ export class EngineManager {
 
     const inst = new target.classRef();
     this.register(inst);
+    this.initializedEngines.add(inst.metadata.id);
     await inst.initialize(this.context);
     
     if (inst.metadata.autoStart) {
@@ -117,6 +122,7 @@ export class EngineManager {
     }
 
     console.log(`[EngineManager] Starting engine "${engineId}"...`);
+    this.initializedEngines.add(engineId);
     await engine.initialize(this.context);
     await engine.start();
     this.startedEngines.push(engineId);
@@ -137,6 +143,7 @@ export class EngineManager {
     }
     
     this.startedEngines = this.startedEngines.filter(id => id !== engineId);
+    this.initializedEngines.delete(engineId);
     this.engines.delete(engineId);
   }
 
@@ -181,6 +188,7 @@ export class EngineManager {
       const engine = this.engines.get(id)!;
       try {
         console.log(`[EngineManager] Initializing engine: ${engine.metadata.displayName}...`);
+        this.initializedEngines.add(id);
         await engine.initialize(context);
       } catch (err: any) {
         throw new Error(`ENGN-4003: Failed to initialize engine ${id}: ${err.message || err}`);
@@ -205,7 +213,8 @@ export class EngineManager {
   }
 
   public async shutdownAll(): Promise<void> {
-    const order = [...this.startedEngines].reverse();
+    const order = [...this.initializedEngines].reverse();
+    const errors: unknown[] = [];
     for (const id of order) {
       const engine = this.engines.get(id);
       if (engine) {
@@ -214,10 +223,24 @@ export class EngineManager {
           await engine.shutdown();
         } catch (err) {
           console.error(`[EngineManager] Error shutting down engine ${id}:`, err);
+          errors.push(err);
         }
       }
     }
     this.startedEngines = [];
+    this.initializedEngines.clear();
+    if (errors.length) throw new AggregateError(errors, 'Engine shutdown failed');
+  }
+
+  public async shutdown(): Promise<void> {
+    this.unsubscribeRegistry?.();
+    this.unsubscribeRegistry = undefined;
+    try {
+      await this.shutdownAll();
+    } finally {
+      this.engines.clear();
+      this.context = null;
+    }
   }
 }
 

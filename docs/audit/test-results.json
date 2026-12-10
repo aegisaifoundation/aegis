@@ -1,0 +1,1970 @@
+{
+  "baselineCommit": "abfd3e3",
+  "tests": [
+    {
+      "testId": "TS-001",
+      "category": "TypeScript regression",
+      "objective": "tests/CanonicalNodeIdentity.test.ts",
+      "environment": {
+        "node": "v24.13.0",
+        "os": "Windows 11 Home Single Language",
+        "arch": "x64",
+        "cpu": "13th Gen Intel(R) Core(TM) i5-13420H",
+        "logicalProcessors": 12,
+        "memoryBytes": 16869351424
+      },
+      "nodeCount": null,
+      "workload": "Isolated workspace with the test inputs in TAP and source",
+      "expected": "All assertions pass",
+      "observed": "Assertions passed",
+      "status": "pass",
+      "metrics": {
+        "durationMs": 5362.0078
+      },
+      "error": null,
+      "command": "pwsh -NoProfile -File tests/audit/run-regression.ps1 -ReportPath docs/audit/lifecycle-regression.tap",
+      "corrections": [],
+      "evidence": "lifecycle-regression.tap"
+    },
+    {
+      "testId": "TS-002",
+      "category": "daemon lifecycle",
+      "objective": "headless kernel starts without application engines and preserves node identity on restart",
+      "environment": {
+        "node": "v24.13.0",
+        "os": "Windows 11 Home Single Language",
+        "arch": "x64",
+        "cpu": "13th Gen Intel(R) Core(TM) i5-13420H",
+        "logicalProcessors": 12,
+        "memoryBytes": 16869351424
+      },
+      "nodeCount": 1,
+      "workload": "Isolated workspace with the test inputs in TAP and source",
+      "expected": "All assertions pass",
+      "observed": "Assertions passed",
+      "status": "pass",
+      "metrics": {
+        "durationMs": 4028.3074
+      },
+      "error": null,
+      "command": "pwsh -NoProfile -File tests/audit/run-regression.ps1 -ReportPath docs/audit/lifecycle-regression.tap",
+      "corrections": [
+        "BOOT-01",
+        "BOOT-02"
+      ],
+      "evidence": "lifecycle-regression.tap"
+    },
+    {
+      "testId": "TS-003",
+      "category": "TypeScript regression",
+      "objective": "transport failure settles acknowledgement and releases its pending slot",
+      "environment": {
+        "node": "v24.13.0",
+        "os": "Windows 11 Home Single Language",
+        "arch": "x64",
+        "cpu": "13th Gen Intel(R) Core(TM) i5-13420H",
+        "logicalProcessors": 12,
+        "memoryBytes": 16869351424
+      },
+      "nodeCount": null,
+      "workload": "Isolated workspace with the test inputs in TAP and source",
+      "expected": "All assertions pass",
+      "observed": "Assertions passed",
+      "status": "pass",
+      "metrics": {
+        "durationMs": 4.8238
+      },
+      "error": null,
+      "command": "pwsh -NoProfile -File tests/audit/run-regression.ps1 -ReportPath docs/audit/lifecycle-regression.tap",
+      "corrections": [
+        "MSG-01"
+      ],
+      "evidence": "lifecycle-regression.tap"
+    },
+    {
+      "testId": "TS-004",
+      "category": "TypeScript regression",
+      "objective": "transport failure releases pending request correlation immediately",
+      "environment": {
+        "node": "v24.13.0",
+        "os": "Windows 11 Home Single Language",
+        "arch": "x64",
+        "cpu": "13th Gen Intel(R) Core(TM) i5-13420H",
+        "logicalProcessors": 12,
+        "memoryBytes": 16869351424
+      },
+      "nodeCount": null,
+      "workload": "Isolated workspace with the test inputs in TAP and source",
+      "expected": "All assertions pass",
+      "observed": "Assertions passed",
+      "status": "pass",
+      "metrics": {
+        "durationMs": 1.5968
+      },
+      "error": null,
+      "command": "pwsh -NoProfile -File tests/audit/run-regression.ps1 -ReportPath docs/audit/lifecycle-regression.tap",
+      "corrections": [
+        "MSG-01"
+      ],
+      "evidence": "lifecycle-regression.tap"
+    },
+    {
+      "testId": "TS-005",
+      "category": "TypeScript regression",
+      "objective": "message delivery diagnostics retain a bounded recent history",
+      "environment": {
+        "node": "v24.13.0",
+        "os": "Windows 11 Home Single Language",
+        "arch": "x64",
+        "cpu": "13th Gen Intel(R) Core(TM) i5-13420H",
+        "logicalProcessors": 12,
+        "memoryBytes": 16869351424
+      },
+      "nodeCount": null,
+      "workload": "Isolated workspace with the test inputs in TAP and source",
+      "expected": "All assertions pass",
+      "observed": "Assertions passed",
+      "status": "pass",
+      "metrics": {
+        "durationMs": 89.3735
+      },
+      "error": null,
+      "command": "pwsh -NoProfile -File tests/audit/run-regression.ps1 -ReportPath docs/audit/lifecycle-regression.tap",
+      "corrections": [
+        "MSG-02"
+      ],
+      "evidence": "lifecycle-regression.tap"
+    },
+    {
+      "testId": "TS-006",
+      "category": "TypeScript regression",
+      "objective": "node restart preserves identity and rejects incomplete identity material",
+      "environment": {
+        "node": "v24.13.0",
+        "os": "Windows 11 Home Single Language",
+        "arch": "x64",
+        "cpu": "13th Gen Intel(R) Core(TM) i5-13420H",
+        "logicalProcessors": 12,
+        "memoryBytes": 16869351424
+      },
+      "nodeCount": null,
+      "workload": "Isolated workspace with the test inputs in TAP and source",
+      "expected": "All assertions pass",
+      "observed": "Assertions passed",
+      "status": "pass",
+      "metrics": {
+        "durationMs": 338.6649
+      },
+      "error": null,
+      "command": "pwsh -NoProfile -File tests/audit/run-regression.ps1 -ReportPath docs/audit/lifecycle-regression.tap",
+      "corrections": [
+        "ID-01"
+      ],
+      "evidence": "lifecycle-regression.tap"
+    },
+    {
+      "testId": "TS-007",
+      "category": "network integration",
+      "objective": "tests/PeerNetworkingPhase2.test.ts",
+      "environment": {
+        "node": "v24.13.0",
+        "os": "Windows 11 Home Single Language",
+        "arch": "x64",
+        "cpu": "13th Gen Intel(R) Core(TM) i5-13420H",
+        "logicalProcessors": 12,
+        "memoryBytes": 16869351424
+      },
+      "nodeCount": 2,
+      "workload": "Isolated workspace with the test inputs in TAP and source",
+      "expected": "All assertions pass",
+      "observed": "Loopback connect EACCES or recovery/connection timeout after denial",
+      "status": "fail",
+      "metrics": {
+        "durationMs": 3322.4509
+      },
+      "error": "Loopback connect EACCES or recovery/connection timeout after denial",
+      "command": "pwsh -NoProfile -File tests/audit/run-regression.ps1 -ReportPath docs/audit/lifecycle-regression.tap",
+      "corrections": [],
+      "evidence": "lifecycle-regression.tap"
+    },
+    {
+      "testId": "TS-008",
+      "category": "TypeScript regression",
+      "objective": "tests/Phase3MessageProtocol.test.ts",
+      "environment": {
+        "node": "v24.13.0",
+        "os": "Windows 11 Home Single Language",
+        "arch": "x64",
+        "cpu": "13th Gen Intel(R) Core(TM) i5-13420H",
+        "logicalProcessors": 12,
+        "memoryBytes": 16869351424
+      },
+      "nodeCount": null,
+      "workload": "Isolated workspace with the test inputs in TAP and source",
+      "expected": "All assertions pass",
+      "observed": "Assertions passed",
+      "status": "pass",
+      "metrics": {
+        "durationMs": 2255.194
+      },
+      "error": null,
+      "command": "pwsh -NoProfile -File tests/audit/run-regression.ps1 -ReportPath docs/audit/lifecycle-regression.tap",
+      "corrections": [],
+      "evidence": "lifecycle-regression.tap"
+    },
+    {
+      "testId": "TS-009",
+      "category": "TypeScript regression",
+      "objective": "tests/Phase4DistributedCoordination.test.ts",
+      "environment": {
+        "node": "v24.13.0",
+        "os": "Windows 11 Home Single Language",
+        "arch": "x64",
+        "cpu": "13th Gen Intel(R) Core(TM) i5-13420H",
+        "logicalProcessors": 12,
+        "memoryBytes": 16869351424
+      },
+      "nodeCount": null,
+      "workload": "Isolated workspace with the test inputs in TAP and source",
+      "expected": "All assertions pass",
+      "observed": "Assertions passed",
+      "status": "pass",
+      "metrics": {
+        "durationMs": 1739.9829
+      },
+      "error": null,
+      "command": "pwsh -NoProfile -File tests/audit/run-regression.ps1 -ReportPath docs/audit/lifecycle-regression.tap",
+      "corrections": [],
+      "evidence": "lifecycle-regression.tap"
+    },
+    {
+      "testId": "TS-010",
+      "category": "TypeScript regression",
+      "objective": "tests/Phase5DistributedState.test.ts",
+      "environment": {
+        "node": "v24.13.0",
+        "os": "Windows 11 Home Single Language",
+        "arch": "x64",
+        "cpu": "13th Gen Intel(R) Core(TM) i5-13420H",
+        "logicalProcessors": 12,
+        "memoryBytes": 16869351424
+      },
+      "nodeCount": null,
+      "workload": "Isolated workspace with the test inputs in TAP and source",
+      "expected": "All assertions pass",
+      "observed": "Assertions passed",
+      "status": "pass",
+      "metrics": {
+        "durationMs": 11767.7283
+      },
+      "error": null,
+      "command": "pwsh -NoProfile -File tests/audit/run-regression.ps1 -ReportPath docs/audit/lifecycle-regression.tap",
+      "corrections": [],
+      "evidence": "lifecycle-regression.tap"
+    },
+    {
+      "testId": "TS-011",
+      "category": "daemon lifecycle",
+      "objective": "API bind errors reject startup and health and shutdown follow kernel lifecycle",
+      "environment": {
+        "node": "v24.13.0",
+        "os": "Windows 11 Home Single Language",
+        "arch": "x64",
+        "cpu": "13th Gen Intel(R) Core(TM) i5-13420H",
+        "logicalProcessors": 12,
+        "memoryBytes": 16869351424
+      },
+      "nodeCount": 1,
+      "workload": "Isolated workspace with the test inputs in TAP and source",
+      "expected": "All assertions pass",
+      "observed": "Assertions passed",
+      "status": "pass",
+      "metrics": {
+        "durationMs": 31.4979
+      },
+      "error": null,
+      "command": "pwsh -NoProfile -File tests/audit/run-regression.ps1 -ReportPath docs/audit/lifecycle-regression.tap",
+      "corrections": [
+        "BOOT-01",
+        "BOOT-02"
+      ],
+      "evidence": "lifecycle-regression.tap"
+    },
+    {
+      "testId": "TS-012",
+      "category": "daemon lifecycle",
+      "objective": "launcher confirms IPC readiness without an API engine and detects the running daemon",
+      "environment": {
+        "node": "v24.13.0",
+        "os": "Windows 11 Home Single Language",
+        "arch": "x64",
+        "cpu": "13th Gen Intel(R) Core(TM) i5-13420H",
+        "logicalProcessors": 12,
+        "memoryBytes": 16869351424
+      },
+      "nodeCount": 1,
+      "workload": "Isolated workspace with the test inputs in TAP and source",
+      "expected": "All assertions pass",
+      "observed": "Assertions passed",
+      "status": "pass",
+      "metrics": {
+        "durationMs": 8364.3809
+      },
+      "error": null,
+      "command": "pwsh -NoProfile -File tests/audit/run-regression.ps1 -ReportPath docs/audit/lifecycle-regression.tap",
+      "corrections": [
+        "BOOT-01",
+        "BOOT-02"
+      ],
+      "evidence": "lifecycle-regression.tap"
+    },
+    {
+      "testId": "TS-013",
+      "category": "daemon lifecycle",
+      "objective": "daemon awaits IPC shutdown of an initialized engine with auto-start disabled",
+      "environment": {
+        "node": "v24.13.0",
+        "os": "Windows 11 Home Single Language",
+        "arch": "x64",
+        "cpu": "13th Gen Intel(R) Core(TM) i5-13420H",
+        "logicalProcessors": 12,
+        "memoryBytes": 16869351424
+      },
+      "nodeCount": 1,
+      "workload": "Isolated workspace with the test inputs in TAP and source",
+      "expected": "All assertions pass",
+      "observed": "Assertions passed",
+      "status": "pass",
+      "metrics": {
+        "durationMs": 1852.1425
+      },
+      "error": null,
+      "command": "pwsh -NoProfile -File tests/audit/run-regression.ps1 -ReportPath docs/audit/lifecycle-regression.tap",
+      "corrections": [
+        "BOOT-01",
+        "BOOT-02"
+      ],
+      "evidence": "lifecycle-regression.tap"
+    },
+    {
+      "testId": "TS-014",
+      "category": "daemon lifecycle",
+      "objective": "failed engine startup rolls back and the launcher rejects readiness",
+      "environment": {
+        "node": "v24.13.0",
+        "os": "Windows 11 Home Single Language",
+        "arch": "x64",
+        "cpu": "13th Gen Intel(R) Core(TM) i5-13420H",
+        "logicalProcessors": 12,
+        "memoryBytes": 16869351424
+      },
+      "nodeCount": 1,
+      "workload": "Isolated workspace with the test inputs in TAP and source",
+      "expected": "All assertions pass",
+      "observed": "Assertions passed",
+      "status": "pass",
+      "metrics": {
+        "durationMs": 3486.0039
+      },
+      "error": null,
+      "command": "pwsh -NoProfile -File tests/audit/run-regression.ps1 -ReportPath docs/audit/lifecycle-regression.tap",
+      "corrections": [
+        "BOOT-01",
+        "BOOT-02"
+      ],
+      "evidence": "lifecycle-regression.tap"
+    },
+    {
+      "testId": "TS-015",
+      "category": "network integration",
+      "objective": "tests/integration/LanDiscovery.test.ts",
+      "environment": {
+        "node": "v24.13.0",
+        "os": "Windows 11 Home Single Language",
+        "arch": "x64",
+        "cpu": "13th Gen Intel(R) Core(TM) i5-13420H",
+        "logicalProcessors": 12,
+        "memoryBytes": 16869351424
+      },
+      "nodeCount": 2,
+      "workload": "Isolated workspace with the test inputs in TAP and source",
+      "expected": "All assertions pass",
+      "observed": "LAN peer discovery assertion failed",
+      "status": "fail",
+      "metrics": {
+        "durationMs": 5486.2223
+      },
+      "error": "LAN peer discovery assertion failed",
+      "command": "pwsh -NoProfile -File tests/audit/run-regression.ps1 -ReportPath docs/audit/lifecycle-regression.tap",
+      "corrections": [],
+      "evidence": "lifecycle-regression.tap"
+    },
+    {
+      "testId": "TS-016",
+      "category": "network integration",
+      "objective": "tests/integration/MultiProcessPeerNetworking.test.ts",
+      "environment": {
+        "node": "v24.13.0",
+        "os": "Windows 11 Home Single Language",
+        "arch": "x64",
+        "cpu": "13th Gen Intel(R) Core(TM) i5-13420H",
+        "logicalProcessors": 12,
+        "memoryBytes": 16869351424
+      },
+      "nodeCount": 2,
+      "workload": "Isolated workspace with the test inputs in TAP and source",
+      "expected": "All assertions pass",
+      "observed": "Loopback connect EACCES or recovery/connection timeout after denial",
+      "status": "fail",
+      "metrics": {
+        "durationMs": 11158.3043
+      },
+      "error": "Loopback connect EACCES or recovery/connection timeout after denial",
+      "command": "pwsh -NoProfile -File tests/audit/run-regression.ps1 -ReportPath docs/audit/lifecycle-regression.tap",
+      "corrections": [
+        "QA-02"
+      ],
+      "evidence": "lifecycle-regression.tap"
+    },
+    {
+      "testId": "TS-017",
+      "category": "legacy suite",
+      "objective": "Integration - Session Switching and Prompt Injection",
+      "environment": {
+        "node": "v24.13.0",
+        "os": "Windows 11 Home Single Language",
+        "arch": "x64",
+        "cpu": "13th Gen Intel(R) Core(TM) i5-13420H",
+        "logicalProcessors": 12,
+        "memoryBytes": 16869351424
+      },
+      "nodeCount": 1,
+      "workload": "Isolated workspace with the test inputs in TAP and source",
+      "expected": "All assertions pass",
+      "observed": "Assertions passed",
+      "status": "pass",
+      "metrics": {
+        "durationMs": 806.6043
+      },
+      "error": null,
+      "command": "pwsh -NoProfile -File tests/audit/run-regression.ps1 -ReportPath docs/audit/lifecycle-regression.tap",
+      "corrections": [
+        "QA-03"
+      ],
+      "evidence": "lifecycle-regression.tap"
+    },
+    {
+      "testId": "TS-018",
+      "category": "network integration",
+      "objective": "tests/recovery/NetworkingFailureRecovery.test.ts",
+      "environment": {
+        "node": "v24.13.0",
+        "os": "Windows 11 Home Single Language",
+        "arch": "x64",
+        "cpu": "13th Gen Intel(R) Core(TM) i5-13420H",
+        "logicalProcessors": 12,
+        "memoryBytes": 16869351424
+      },
+      "nodeCount": 2,
+      "workload": "Isolated workspace with the test inputs in TAP and source",
+      "expected": "All assertions pass",
+      "observed": "Loopback connect EACCES or recovery/connection timeout after denial",
+      "status": "fail",
+      "metrics": {
+        "durationMs": 6197.7335
+      },
+      "error": "Loopback connect EACCES or recovery/connection timeout after denial",
+      "command": "pwsh -NoProfile -File tests/audit/run-regression.ps1 -ReportPath docs/audit/lifecycle-regression.tap",
+      "corrections": [],
+      "evidence": "lifecycle-regression.tap"
+    },
+    {
+      "testId": "TS-019",
+      "category": "legacy suite",
+      "objective": "Recovery - Unclean Shutdown (Process Kill) Simulation",
+      "environment": {
+        "node": "v24.13.0",
+        "os": "Windows 11 Home Single Language",
+        "arch": "x64",
+        "cpu": "13th Gen Intel(R) Core(TM) i5-13420H",
+        "logicalProcessors": 12,
+        "memoryBytes": 16869351424
+      },
+      "nodeCount": 1,
+      "workload": "Isolated workspace with the test inputs in TAP and source",
+      "expected": "All assertions pass",
+      "observed": "Assertions passed",
+      "status": "pass",
+      "metrics": {
+        "durationMs": 227.5775
+      },
+      "error": null,
+      "command": "pwsh -NoProfile -File tests/audit/run-regression.ps1 -ReportPath docs/audit/lifecycle-regression.tap",
+      "corrections": [
+        "QA-03"
+      ],
+      "evidence": "lifecycle-regression.tap"
+    },
+    {
+      "testId": "TS-020",
+      "category": "legacy suite",
+      "objective": "Recovery - Double Corruption Fallback",
+      "environment": {
+        "node": "v24.13.0",
+        "os": "Windows 11 Home Single Language",
+        "arch": "x64",
+        "cpu": "13th Gen Intel(R) Core(TM) i5-13420H",
+        "logicalProcessors": 12,
+        "memoryBytes": 16869351424
+      },
+      "nodeCount": 1,
+      "workload": "Isolated workspace with the test inputs in TAP and source",
+      "expected": "All assertions pass",
+      "observed": "Assertions passed",
+      "status": "pass",
+      "metrics": {
+        "durationMs": 296.1305
+      },
+      "error": null,
+      "command": "pwsh -NoProfile -File tests/audit/run-regression.ps1 -ReportPath docs/audit/lifecycle-regression.tap",
+      "corrections": [
+        "QA-03"
+      ],
+      "evidence": "lifecycle-regression.tap"
+    },
+    {
+      "testId": "TS-021",
+      "category": "legacy suite",
+      "objective": "Stress - Switching Flood",
+      "environment": {
+        "node": "v24.13.0",
+        "os": "Windows 11 Home Single Language",
+        "arch": "x64",
+        "cpu": "13th Gen Intel(R) Core(TM) i5-13420H",
+        "logicalProcessors": 12,
+        "memoryBytes": 16869351424
+      },
+      "nodeCount": 1,
+      "workload": "Isolated workspace with the test inputs in TAP and source",
+      "expected": "All assertions pass",
+      "observed": "Assertions passed",
+      "status": "pass",
+      "metrics": {
+        "durationMs": 2240.7692
+      },
+      "error": null,
+      "command": "pwsh -NoProfile -File tests/audit/run-regression.ps1 -ReportPath docs/audit/lifecycle-regression.tap",
+      "corrections": [
+        "QA-03"
+      ],
+      "evidence": "lifecycle-regression.tap"
+    },
+    {
+      "testId": "TS-022",
+      "category": "legacy suite",
+      "objective": "Stress - Corrupted State Restoration",
+      "environment": {
+        "node": "v24.13.0",
+        "os": "Windows 11 Home Single Language",
+        "arch": "x64",
+        "cpu": "13th Gen Intel(R) Core(TM) i5-13420H",
+        "logicalProcessors": 12,
+        "memoryBytes": 16869351424
+      },
+      "nodeCount": 1,
+      "workload": "Isolated workspace with the test inputs in TAP and source",
+      "expected": "All assertions pass",
+      "observed": "Assertions passed",
+      "status": "pass",
+      "metrics": {
+        "durationMs": 323.4795
+      },
+      "error": null,
+      "command": "pwsh -NoProfile -File tests/audit/run-regression.ps1 -ReportPath docs/audit/lifecycle-regression.tap",
+      "corrections": [
+        "QA-03"
+      ],
+      "evidence": "lifecycle-regression.tap"
+    },
+    {
+      "testId": "TS-023",
+      "category": "legacy suite",
+      "objective": "CheckpointManager - create and restore checkpoints",
+      "environment": {
+        "node": "v24.13.0",
+        "os": "Windows 11 Home Single Language",
+        "arch": "x64",
+        "cpu": "13th Gen Intel(R) Core(TM) i5-13420H",
+        "logicalProcessors": 12,
+        "memoryBytes": 16869351424
+      },
+      "nodeCount": 1,
+      "workload": "Isolated workspace with the test inputs in TAP and source",
+      "expected": "All assertions pass",
+      "observed": "Assertions passed",
+      "status": "pass",
+      "metrics": {
+        "durationMs": 206.1224
+      },
+      "error": null,
+      "command": "pwsh -NoProfile -File tests/audit/run-regression.ps1 -ReportPath docs/audit/lifecycle-regression.tap",
+      "corrections": [
+        "QA-03"
+      ],
+      "evidence": "lifecycle-regression.tap"
+    },
+    {
+      "testId": "TS-024",
+      "category": "TypeScript regression",
+      "objective": "EventBus - service registry lookup",
+      "environment": {
+        "node": "v24.13.0",
+        "os": "Windows 11 Home Single Language",
+        "arch": "x64",
+        "cpu": "13th Gen Intel(R) Core(TM) i5-13420H",
+        "logicalProcessors": 12,
+        "memoryBytes": 16869351424
+      },
+      "nodeCount": null,
+      "workload": "Isolated workspace with the test inputs in TAP and source",
+      "expected": "All assertions pass",
+      "observed": "Assertions passed",
+      "status": "pass",
+      "metrics": {
+        "durationMs": 1.1418
+      },
+      "error": null,
+      "command": "pwsh -NoProfile -File tests/audit/run-regression.ps1 -ReportPath docs/audit/lifecycle-regression.tap",
+      "corrections": [
+        "QA-02"
+      ],
+      "evidence": "lifecycle-regression.tap"
+    },
+    {
+      "testId": "TS-025",
+      "category": "TypeScript regression",
+      "objective": "EventBus - event envelope validation",
+      "environment": {
+        "node": "v24.13.0",
+        "os": "Windows 11 Home Single Language",
+        "arch": "x64",
+        "cpu": "13th Gen Intel(R) Core(TM) i5-13420H",
+        "logicalProcessors": 12,
+        "memoryBytes": 16869351424
+      },
+      "nodeCount": null,
+      "workload": "Isolated workspace with the test inputs in TAP and source",
+      "expected": "All assertions pass",
+      "observed": "Assertions passed",
+      "status": "pass",
+      "metrics": {
+        "durationMs": 0.4415
+      },
+      "error": null,
+      "command": "pwsh -NoProfile -File tests/audit/run-regression.ps1 -ReportPath docs/audit/lifecycle-regression.tap",
+      "corrections": [
+        "QA-02"
+      ],
+      "evidence": "lifecycle-regression.tap"
+    },
+    {
+      "testId": "TS-026",
+      "category": "TypeScript regression",
+      "objective": "EventBus - sync failure isolation",
+      "environment": {
+        "node": "v24.13.0",
+        "os": "Windows 11 Home Single Language",
+        "arch": "x64",
+        "cpu": "13th Gen Intel(R) Core(TM) i5-13420H",
+        "logicalProcessors": 12,
+        "memoryBytes": 16869351424
+      },
+      "nodeCount": null,
+      "workload": "Isolated workspace with the test inputs in TAP and source",
+      "expected": "All assertions pass",
+      "observed": "Assertions passed",
+      "status": "pass",
+      "metrics": {
+        "durationMs": 2.487
+      },
+      "error": null,
+      "command": "pwsh -NoProfile -File tests/audit/run-regression.ps1 -ReportPath docs/audit/lifecycle-regression.tap",
+      "corrections": [
+        "QA-02"
+      ],
+      "evidence": "lifecycle-regression.tap"
+    },
+    {
+      "testId": "TS-027",
+      "category": "TypeScript regression",
+      "objective": "EventBus - async failure isolation",
+      "environment": {
+        "node": "v24.13.0",
+        "os": "Windows 11 Home Single Language",
+        "arch": "x64",
+        "cpu": "13th Gen Intel(R) Core(TM) i5-13420H",
+        "logicalProcessors": 12,
+        "memoryBytes": 16869351424
+      },
+      "nodeCount": null,
+      "workload": "Isolated workspace with the test inputs in TAP and source",
+      "expected": "All assertions pass",
+      "observed": "Assertions passed",
+      "status": "pass",
+      "metrics": {
+        "durationMs": 0.6365
+      },
+      "error": null,
+      "command": "pwsh -NoProfile -File tests/audit/run-regression.ps1 -ReportPath docs/audit/lifecycle-regression.tap",
+      "corrections": [
+        "QA-02"
+      ],
+      "evidence": "lifecycle-regression.tap"
+    },
+    {
+      "testId": "TS-028",
+      "category": "TypeScript regression",
+      "objective": "EventBus - once() listener execution",
+      "environment": {
+        "node": "v24.13.0",
+        "os": "Windows 11 Home Single Language",
+        "arch": "x64",
+        "cpu": "13th Gen Intel(R) Core(TM) i5-13420H",
+        "logicalProcessors": 12,
+        "memoryBytes": 16869351424
+      },
+      "nodeCount": null,
+      "workload": "Isolated workspace with the test inputs in TAP and source",
+      "expected": "All assertions pass",
+      "observed": "Assertions passed",
+      "status": "pass",
+      "metrics": {
+        "durationMs": 0.3094
+      },
+      "error": null,
+      "command": "pwsh -NoProfile -File tests/audit/run-regression.ps1 -ReportPath docs/audit/lifecycle-regression.tap",
+      "corrections": [
+        "QA-02"
+      ],
+      "evidence": "lifecycle-regression.tap"
+    },
+    {
+      "testId": "TS-029",
+      "category": "TypeScript regression",
+      "objective": "EventBus - custom namespaced event validation",
+      "environment": {
+        "node": "v24.13.0",
+        "os": "Windows 11 Home Single Language",
+        "arch": "x64",
+        "cpu": "13th Gen Intel(R) Core(TM) i5-13420H",
+        "logicalProcessors": 12,
+        "memoryBytes": 16869351424
+      },
+      "nodeCount": null,
+      "workload": "Isolated workspace with the test inputs in TAP and source",
+      "expected": "All assertions pass",
+      "observed": "Assertions passed",
+      "status": "pass",
+      "metrics": {
+        "durationMs": 0.2105
+      },
+      "error": null,
+      "command": "pwsh -NoProfile -File tests/audit/run-regression.ps1 -ReportPath docs/audit/lifecycle-regression.tap",
+      "corrections": [
+        "QA-02"
+      ],
+      "evidence": "lifecycle-regression.tap"
+    },
+    {
+      "testId": "TS-030",
+      "category": "TypeScript regression",
+      "objective": "EventBus - 1000 listeners receive events and can be removed",
+      "environment": {
+        "node": "v24.13.0",
+        "os": "Windows 11 Home Single Language",
+        "arch": "x64",
+        "cpu": "13th Gen Intel(R) Core(TM) i5-13420H",
+        "logicalProcessors": 12,
+        "memoryBytes": 16869351424
+      },
+      "nodeCount": null,
+      "workload": "Isolated workspace with the test inputs in TAP and source",
+      "expected": "All assertions pass",
+      "observed": "Assertions passed",
+      "status": "pass",
+      "metrics": {
+        "durationMs": 1.5294
+      },
+      "error": null,
+      "command": "pwsh -NoProfile -File tests/audit/run-regression.ps1 -ReportPath docs/audit/lifecycle-regression.tap",
+      "corrections": [
+        "QA-02"
+      ],
+      "evidence": "lifecycle-regression.tap"
+    },
+    {
+      "testId": "TS-031",
+      "category": "TypeScript regression",
+      "objective": "MemoryManager - full lifecycle and validation suite",
+      "environment": {
+        "node": "v24.13.0",
+        "os": "Windows 11 Home Single Language",
+        "arch": "x64",
+        "cpu": "13th Gen Intel(R) Core(TM) i5-13420H",
+        "logicalProcessors": 12,
+        "memoryBytes": 16869351424
+      },
+      "nodeCount": null,
+      "workload": "Isolated workspace with the test inputs in TAP and source",
+      "expected": "All assertions pass",
+      "observed": "Assertions passed",
+      "status": "pass",
+      "metrics": {
+        "durationMs": 270.587
+      },
+      "error": null,
+      "command": "pwsh -NoProfile -File tests/audit/run-regression.ps1 -ReportPath docs/audit/lifecycle-regression.tap",
+      "corrections": [
+        "QA-01"
+      ],
+      "evidence": "lifecycle-regression.tap"
+    },
+    {
+      "testId": "TS-032",
+      "category": "network integration",
+      "objective": "tests/unit/PeerNetworkingUnit.test.ts",
+      "environment": {
+        "node": "v24.13.0",
+        "os": "Windows 11 Home Single Language",
+        "arch": "x64",
+        "cpu": "13th Gen Intel(R) Core(TM) i5-13420H",
+        "logicalProcessors": 12,
+        "memoryBytes": 16869351424
+      },
+      "nodeCount": 2,
+      "workload": "Isolated workspace with the test inputs in TAP and source",
+      "expected": "All assertions pass",
+      "observed": "Loopback connect EACCES or recovery/connection timeout after denial",
+      "status": "fail",
+      "metrics": {
+        "durationMs": 1148.4682
+      },
+      "error": "Loopback connect EACCES or recovery/connection timeout after denial",
+      "command": "pwsh -NoProfile -File tests/audit/run-regression.ps1 -ReportPath docs/audit/lifecycle-regression.tap",
+      "corrections": [],
+      "evidence": "lifecycle-regression.tap"
+    },
+    {
+      "testId": "TS-033",
+      "category": "TypeScript regression",
+      "objective": "ProjectionConsistencyValidator - working-memory verification",
+      "environment": {
+        "node": "v24.13.0",
+        "os": "Windows 11 Home Single Language",
+        "arch": "x64",
+        "cpu": "13th Gen Intel(R) Core(TM) i5-13420H",
+        "logicalProcessors": 12,
+        "memoryBytes": 16869351424
+      },
+      "nodeCount": null,
+      "workload": "Isolated workspace with the test inputs in TAP and source",
+      "expected": "All assertions pass",
+      "observed": "Assertions passed",
+      "status": "pass",
+      "metrics": {
+        "durationMs": 2.7403
+      },
+      "error": null,
+      "command": "pwsh -NoProfile -File tests/audit/run-regression.ps1 -ReportPath docs/audit/lifecycle-regression.tap",
+      "corrections": [],
+      "evidence": "lifecycle-regression.tap"
+    },
+    {
+      "testId": "TS-034",
+      "category": "TypeScript regression",
+      "objective": "ProjectionGenerator - generateWorkingMemoryProjection",
+      "environment": {
+        "node": "v24.13.0",
+        "os": "Windows 11 Home Single Language",
+        "arch": "x64",
+        "cpu": "13th Gen Intel(R) Core(TM) i5-13420H",
+        "logicalProcessors": 12,
+        "memoryBytes": 16869351424
+      },
+      "nodeCount": null,
+      "workload": "Isolated workspace with the test inputs in TAP and source",
+      "expected": "All assertions pass",
+      "observed": "Assertions passed",
+      "status": "pass",
+      "metrics": {
+        "durationMs": 3.1451
+      },
+      "error": null,
+      "command": "pwsh -NoProfile -File tests/audit/run-regression.ps1 -ReportPath docs/audit/lifecycle-regression.tap",
+      "corrections": [],
+      "evidence": "lifecycle-regression.tap"
+    },
+    {
+      "testId": "TS-035",
+      "category": "TypeScript regression",
+      "objective": "ProjectionGenerator - generateSessionMemoryProjection",
+      "environment": {
+        "node": "v24.13.0",
+        "os": "Windows 11 Home Single Language",
+        "arch": "x64",
+        "cpu": "13th Gen Intel(R) Core(TM) i5-13420H",
+        "logicalProcessors": 12,
+        "memoryBytes": 16869351424
+      },
+      "nodeCount": null,
+      "workload": "Isolated workspace with the test inputs in TAP and source",
+      "expected": "All assertions pass",
+      "observed": "Assertions passed",
+      "status": "pass",
+      "metrics": {
+        "durationMs": 0.3811
+      },
+      "error": null,
+      "command": "pwsh -NoProfile -File tests/audit/run-regression.ps1 -ReportPath docs/audit/lifecycle-regression.tap",
+      "corrections": [],
+      "evidence": "lifecycle-regression.tap"
+    },
+    {
+      "testId": "TS-036",
+      "category": "TypeScript regression",
+      "objective": "ProjectionGenerator - token budget limits",
+      "environment": {
+        "node": "v24.13.0",
+        "os": "Windows 11 Home Single Language",
+        "arch": "x64",
+        "cpu": "13th Gen Intel(R) Core(TM) i5-13420H",
+        "logicalProcessors": 12,
+        "memoryBytes": 16869351424
+      },
+      "nodeCount": null,
+      "workload": "Isolated workspace with the test inputs in TAP and source",
+      "expected": "All assertions pass",
+      "observed": "Assertions passed",
+      "status": "pass",
+      "metrics": {
+        "durationMs": 0.5468
+      },
+      "error": null,
+      "command": "pwsh -NoProfile -File tests/audit/run-regression.ps1 -ReportPath docs/audit/lifecycle-regression.tap",
+      "corrections": [],
+      "evidence": "lifecycle-regression.tap"
+    },
+    {
+      "testId": "TS-037",
+      "category": "legacy suite",
+      "objective": "RuntimeHealthValidator - full validation suite",
+      "environment": {
+        "node": "v24.13.0",
+        "os": "Windows 11 Home Single Language",
+        "arch": "x64",
+        "cpu": "13th Gen Intel(R) Core(TM) i5-13420H",
+        "logicalProcessors": 12,
+        "memoryBytes": 16869351424
+      },
+      "nodeCount": 1,
+      "workload": "Isolated workspace with the test inputs in TAP and source",
+      "expected": "All assertions pass",
+      "observed": "Assertions passed",
+      "status": "pass",
+      "metrics": {
+        "durationMs": 99.1269
+      },
+      "error": null,
+      "command": "pwsh -NoProfile -File tests/audit/run-regression.ps1 -ReportPath docs/audit/lifecycle-regression.tap",
+      "corrections": [
+        "QA-03"
+      ],
+      "evidence": "lifecycle-regression.tap"
+    },
+    {
+      "testId": "TS-038",
+      "category": "legacy suite",
+      "objective": "SessionStateManager - transactional updates and rollbacks",
+      "environment": {
+        "node": "v24.13.0",
+        "os": "Windows 11 Home Single Language",
+        "arch": "x64",
+        "cpu": "13th Gen Intel(R) Core(TM) i5-13420H",
+        "logicalProcessors": 12,
+        "memoryBytes": 16869351424
+      },
+      "nodeCount": 1,
+      "workload": "Isolated workspace with the test inputs in TAP and source",
+      "expected": "All assertions pass",
+      "observed": "Assertions passed",
+      "status": "pass",
+      "metrics": {
+        "durationMs": 168.9106
+      },
+      "error": null,
+      "command": "pwsh -NoProfile -File tests/audit/run-regression.ps1 -ReportPath docs/audit/lifecycle-regression.tap",
+      "corrections": [
+        "QA-03"
+      ],
+      "evidence": "lifecycle-regression.tap"
+    },
+    {
+      "testId": "TS-039",
+      "category": "legacy suite",
+      "objective": "SessionStateManager - session memory refinement on limit exceeded",
+      "environment": {
+        "node": "v24.13.0",
+        "os": "Windows 11 Home Single Language",
+        "arch": "x64",
+        "cpu": "13th Gen Intel(R) Core(TM) i5-13420H",
+        "logicalProcessors": 12,
+        "memoryBytes": 16869351424
+      },
+      "nodeCount": 1,
+      "workload": "Isolated workspace with the test inputs in TAP and source",
+      "expected": "All assertions pass",
+      "observed": "Assertions passed",
+      "status": "pass",
+      "metrics": {
+        "durationMs": 107.7739
+      },
+      "error": null,
+      "command": "pwsh -NoProfile -File tests/audit/run-regression.ps1 -ReportPath docs/audit/lifecycle-regression.tap",
+      "corrections": [
+        "QA-03"
+      ],
+      "evidence": "lifecycle-regression.tap"
+    },
+    {
+      "testId": "REGISTRY-IPC",
+      "category": "package registry and IPC",
+      "objective": "Validate registry recovery, control protocol version check and status",
+      "environment": {
+        "node": "v24.13.0",
+        "os": "Windows 11 Home Single Language",
+        "arch": "x64",
+        "cpu": "13th Gen Intel(R) Core(TM) i5-13420H",
+        "logicalProcessors": 12,
+        "memoryBytes": 16869351424
+      },
+      "nodeCount": 1,
+      "workload": "One unique Windows named pipe and a temporary package registry",
+      "expected": "Registry recovers, mismatched protocol rejected, status accepted",
+      "observed": "All registry and IPC tests passed",
+      "status": "pass",
+      "metrics": {},
+      "error": null,
+      "command": "Run the isolated registry and IPC suite as documented in FINAL_SYSTEM_VALIDATION.md",
+      "corrections": [
+        "BOOT-01"
+      ],
+      "evidence": "engine-registry-ipc.log"
+    },
+    {
+      "testId": "NATIVE-001",
+      "category": "native regression",
+      "objective": "AEGIS_System_Performance_Benchmark",
+      "environment": {
+        "node": "v24.13.0",
+        "os": "Windows 11 Home Single Language",
+        "arch": "x64",
+        "cpu": "13th Gen Intel(R) Core(TM) i5-13420H",
+        "logicalProcessors": 12,
+        "memoryBytes": 16869351424
+      },
+      "nodeCount": null,
+      "workload": "Source-built C++ test fixture",
+      "expected": "All assertions pass",
+      "observed": "Assertions passed",
+      "status": "pass",
+      "metrics": {},
+      "error": null,
+      "command": "Run build-tests.ps1 from a fresh package copy as documented in FINAL_SYSTEM_VALIDATION.md",
+      "corrections": [],
+      "evidence": "native-build.log"
+    },
+    {
+      "testId": "NATIVE-002",
+      "category": "native regression",
+      "objective": "AIR_Runtime_Execution_Test",
+      "environment": {
+        "node": "v24.13.0",
+        "os": "Windows 11 Home Single Language",
+        "arch": "x64",
+        "cpu": "13th Gen Intel(R) Core(TM) i5-13420H",
+        "logicalProcessors": 12,
+        "memoryBytes": 16869351424
+      },
+      "nodeCount": null,
+      "workload": "Source-built C++ test fixture",
+      "expected": "All assertions pass",
+      "observed": "Assertions passed",
+      "status": "pass",
+      "metrics": {},
+      "error": null,
+      "command": "Run build-tests.ps1 from a fresh package copy as documented in FINAL_SYSTEM_VALIDATION.md",
+      "corrections": [],
+      "evidence": "native-build.log"
+    },
+    {
+      "testId": "NATIVE-003",
+      "category": "native regression",
+      "objective": "DIS_Inference_Execution_Test",
+      "environment": {
+        "node": "v24.13.0",
+        "os": "Windows 11 Home Single Language",
+        "arch": "x64",
+        "cpu": "13th Gen Intel(R) Core(TM) i5-13420H",
+        "logicalProcessors": 12,
+        "memoryBytes": 16869351424
+      },
+      "nodeCount": null,
+      "workload": "Source-built C++ test fixture",
+      "expected": "All assertions pass",
+      "observed": "Assertions passed",
+      "status": "pass",
+      "metrics": {},
+      "error": null,
+      "command": "Run build-tests.ps1 from a fresh package copy as documented in FINAL_SYSTEM_VALIDATION.md",
+      "corrections": [],
+      "evidence": "native-build.log"
+    },
+    {
+      "testId": "NATIVE-004",
+      "category": "native regression",
+      "objective": "ResourceSyncMultiRuntimeDemo",
+      "environment": {
+        "node": "v24.13.0",
+        "os": "Windows 11 Home Single Language",
+        "arch": "x64",
+        "cpu": "13th Gen Intel(R) Core(TM) i5-13420H",
+        "logicalProcessors": 12,
+        "memoryBytes": 16869351424
+      },
+      "nodeCount": null,
+      "workload": "Source-built C++ test fixture",
+      "expected": "All assertions pass",
+      "observed": "Assertion failed: latestForA != nullptr",
+      "status": "fail",
+      "metrics": {},
+      "error": "Assertion failed: latestForA != nullptr",
+      "command": "Run build-tests.ps1 from a fresh package copy as documented in FINAL_SYSTEM_VALIDATION.md",
+      "corrections": [],
+      "evidence": "native-build.log"
+    },
+    {
+      "testId": "NATIVE-005",
+      "category": "native regression",
+      "objective": "ResourceManagerCollectorAndCacheTest",
+      "environment": {
+        "node": "v24.13.0",
+        "os": "Windows 11 Home Single Language",
+        "arch": "x64",
+        "cpu": "13th Gen Intel(R) Core(TM) i5-13420H",
+        "logicalProcessors": 12,
+        "memoryBytes": 16869351424
+      },
+      "nodeCount": null,
+      "workload": "Source-built C++ test fixture",
+      "expected": "All assertions pass",
+      "observed": "Assertions passed",
+      "status": "pass",
+      "metrics": {},
+      "error": null,
+      "command": "Run build-tests.ps1 from a fresh package copy as documented in FINAL_SYSTEM_VALIDATION.md",
+      "corrections": [],
+      "evidence": "native-build.log"
+    },
+    {
+      "testId": "NATIVE-006",
+      "category": "native regression",
+      "objective": "ResourceSnapshotSerializationTest",
+      "environment": {
+        "node": "v24.13.0",
+        "os": "Windows 11 Home Single Language",
+        "arch": "x64",
+        "cpu": "13th Gen Intel(R) Core(TM) i5-13420H",
+        "logicalProcessors": 12,
+        "memoryBytes": 16869351424
+      },
+      "nodeCount": null,
+      "workload": "Source-built C++ test fixture",
+      "expected": "All assertions pass",
+      "observed": "Assertions passed",
+      "status": "pass",
+      "metrics": {},
+      "error": null,
+      "command": "Run build-tests.ps1 from a fresh package copy as documented in FINAL_SYSTEM_VALIDATION.md",
+      "corrections": [],
+      "evidence": "native-build.log"
+    },
+    {
+      "testId": "NATIVE-007",
+      "category": "native regression",
+      "objective": "LocalNetworkMultiRuntimeDemo",
+      "environment": {
+        "node": "v24.13.0",
+        "os": "Windows 11 Home Single Language",
+        "arch": "x64",
+        "cpu": "13th Gen Intel(R) Core(TM) i5-13420H",
+        "logicalProcessors": 12,
+        "memoryBytes": 16869351424
+      },
+      "nodeCount": null,
+      "workload": "Source-built C++ test fixture",
+      "expected": "All assertions pass",
+      "observed": "Assertion failed: receivedPayloadA == \"Greetings Runtime A, received your message.\"",
+      "status": "fail",
+      "metrics": {},
+      "error": "Assertion failed: receivedPayloadA == \"Greetings Runtime A, received your message.\"",
+      "command": "Run build-tests.ps1 from a fresh package copy as documented in FINAL_SYSTEM_VALIDATION.md",
+      "corrections": [],
+      "evidence": "native-build.log"
+    },
+    {
+      "testId": "NATIVE-008",
+      "category": "native regression",
+      "objective": "DistributedExecutionLayerTest",
+      "environment": {
+        "node": "v24.13.0",
+        "os": "Windows 11 Home Single Language",
+        "arch": "x64",
+        "cpu": "13th Gen Intel(R) Core(TM) i5-13420H",
+        "logicalProcessors": 12,
+        "memoryBytes": 16869351424
+      },
+      "nodeCount": null,
+      "workload": "Source-built C++ test fixture",
+      "expected": "All assertions pass",
+      "observed": "Assertion failed: hasResult",
+      "status": "fail",
+      "metrics": {},
+      "error": "Assertion failed: hasResult",
+      "command": "Run build-tests.ps1 from a fresh package copy as documented in FINAL_SYSTEM_VALIDATION.md",
+      "corrections": [],
+      "evidence": "native-build.log"
+    },
+    {
+      "testId": "NATIVE-009",
+      "category": "native regression",
+      "objective": "TcpTransportEchoTest",
+      "environment": {
+        "node": "v24.13.0",
+        "os": "Windows 11 Home Single Language",
+        "arch": "x64",
+        "cpu": "13th Gen Intel(R) Core(TM) i5-13420H",
+        "logicalProcessors": 12,
+        "memoryBytes": 16869351424
+      },
+      "nodeCount": null,
+      "workload": "Source-built C++ test fixture",
+      "expected": "All assertions pass",
+      "observed": "Assertion failed: receivedPayload == \"Hello Transport Echo\"",
+      "status": "fail",
+      "metrics": {},
+      "error": "Assertion failed: receivedPayload == \"Hello Transport Echo\"",
+      "command": "Run build-tests.ps1 from a fresh package copy as documented in FINAL_SYSTEM_VALIDATION.md",
+      "corrections": [],
+      "evidence": "native-build.log"
+    },
+    {
+      "testId": "NATIVE-010",
+      "category": "native regression",
+      "objective": "MessageBusRouteTest",
+      "environment": {
+        "node": "v24.13.0",
+        "os": "Windows 11 Home Single Language",
+        "arch": "x64",
+        "cpu": "13th Gen Intel(R) Core(TM) i5-13420H",
+        "logicalProcessors": 12,
+        "memoryBytes": 16869351424
+      },
+      "nodeCount": null,
+      "workload": "Source-built C++ test fixture",
+      "expected": "All assertions pass",
+      "observed": "Assertions passed",
+      "status": "pass",
+      "metrics": {},
+      "error": null,
+      "command": "Run build-tests.ps1 from a fresh package copy as documented in FINAL_SYSTEM_VALIDATION.md",
+      "corrections": [],
+      "evidence": "native-build.log"
+    },
+    {
+      "testId": "NATIVE-011",
+      "category": "native regression",
+      "objective": "RuntimeBootAndShutdownTest",
+      "environment": {
+        "node": "v24.13.0",
+        "os": "Windows 11 Home Single Language",
+        "arch": "x64",
+        "cpu": "13th Gen Intel(R) Core(TM) i5-13420H",
+        "logicalProcessors": 12,
+        "memoryBytes": 16869351424
+      },
+      "nodeCount": null,
+      "workload": "Source-built C++ test fixture",
+      "expected": "All assertions pass",
+      "observed": "Assertions passed",
+      "status": "pass",
+      "metrics": {},
+      "error": null,
+      "command": "Run build-tests.ps1 from a fresh package copy as documented in FINAL_SYSTEM_VALIDATION.md",
+      "corrections": [],
+      "evidence": "native-build.log"
+    },
+    {
+      "testId": "NATIVE-012",
+      "category": "native regression",
+      "objective": "ISerializableInterfaceTest",
+      "environment": {
+        "node": "v24.13.0",
+        "os": "Windows 11 Home Single Language",
+        "arch": "x64",
+        "cpu": "13th Gen Intel(R) Core(TM) i5-13420H",
+        "logicalProcessors": 12,
+        "memoryBytes": 16869351424
+      },
+      "nodeCount": null,
+      "workload": "Source-built C++ test fixture",
+      "expected": "All assertions pass",
+      "observed": "Assertions passed",
+      "status": "pass",
+      "metrics": {},
+      "error": null,
+      "command": "Run build-tests.ps1 from a fresh package copy as documented in FINAL_SYSTEM_VALIDATION.md",
+      "corrections": [],
+      "evidence": "native-build.log"
+    },
+    {
+      "testId": "NATIVE-013",
+      "category": "native regression",
+      "objective": "NodePolicyValuesTest",
+      "environment": {
+        "node": "v24.13.0",
+        "os": "Windows 11 Home Single Language",
+        "arch": "x64",
+        "cpu": "13th Gen Intel(R) Core(TM) i5-13420H",
+        "logicalProcessors": 12,
+        "memoryBytes": 16869351424
+      },
+      "nodeCount": null,
+      "workload": "Source-built C++ test fixture",
+      "expected": "All assertions pass",
+      "observed": "Assertions passed",
+      "status": "pass",
+      "metrics": {},
+      "error": null,
+      "command": "Run build-tests.ps1 from a fresh package copy as documented in FINAL_SYSTEM_VALIDATION.md",
+      "corrections": [],
+      "evidence": "native-build.log"
+    },
+    {
+      "testId": "NATIVE-014",
+      "category": "native regression",
+      "objective": "ClusterMembershipStateTest",
+      "environment": {
+        "node": "v24.13.0",
+        "os": "Windows 11 Home Single Language",
+        "arch": "x64",
+        "cpu": "13th Gen Intel(R) Core(TM) i5-13420H",
+        "logicalProcessors": 12,
+        "memoryBytes": 16869351424
+      },
+      "nodeCount": null,
+      "workload": "Source-built C++ test fixture",
+      "expected": "All assertions pass",
+      "observed": "Assertions passed",
+      "status": "pass",
+      "metrics": {},
+      "error": null,
+      "command": "Run build-tests.ps1 from a fresh package copy as documented in FINAL_SYSTEM_VALIDATION.md",
+      "corrections": [],
+      "evidence": "native-build.log"
+    },
+    {
+      "testId": "NATIVE-015",
+      "category": "native regression",
+      "objective": "LifecycleTransitionAndValidationTest",
+      "environment": {
+        "node": "v24.13.0",
+        "os": "Windows 11 Home Single Language",
+        "arch": "x64",
+        "cpu": "13th Gen Intel(R) Core(TM) i5-13420H",
+        "logicalProcessors": 12,
+        "memoryBytes": 16869351424
+      },
+      "nodeCount": null,
+      "workload": "Source-built C++ test fixture",
+      "expected": "All assertions pass",
+      "observed": "Assertions passed",
+      "status": "pass",
+      "metrics": {},
+      "error": null,
+      "command": "Run build-tests.ps1 from a fresh package copy as documented in FINAL_SYSTEM_VALIDATION.md",
+      "corrections": [],
+      "evidence": "native-build.log"
+    },
+    {
+      "testId": "NATIVE-016",
+      "category": "native regression",
+      "objective": "NodeStateEnumTest",
+      "environment": {
+        "node": "v24.13.0",
+        "os": "Windows 11 Home Single Language",
+        "arch": "x64",
+        "cpu": "13th Gen Intel(R) Core(TM) i5-13420H",
+        "logicalProcessors": 12,
+        "memoryBytes": 16869351424
+      },
+      "nodeCount": null,
+      "workload": "Source-built C++ test fixture",
+      "expected": "All assertions pass",
+      "observed": "Assertions passed",
+      "status": "pass",
+      "metrics": {},
+      "error": null,
+      "command": "Run build-tests.ps1 from a fresh package copy as documented in FINAL_SYSTEM_VALIDATION.md",
+      "corrections": [],
+      "evidence": "native-build.log"
+    },
+    {
+      "testId": "NATIVE-017",
+      "category": "native regression",
+      "objective": "NodeInitializationAndDescriptorTest",
+      "environment": {
+        "node": "v24.13.0",
+        "os": "Windows 11 Home Single Language",
+        "arch": "x64",
+        "cpu": "13th Gen Intel(R) Core(TM) i5-13420H",
+        "logicalProcessors": 12,
+        "memoryBytes": 16869351424
+      },
+      "nodeCount": null,
+      "workload": "Source-built C++ test fixture",
+      "expected": "All assertions pass",
+      "observed": "Assertions passed",
+      "status": "pass",
+      "metrics": {},
+      "error": null,
+      "command": "Run build-tests.ps1 from a fresh package copy as documented in FINAL_SYSTEM_VALIDATION.md",
+      "corrections": [],
+      "evidence": "native-build.log"
+    },
+    {
+      "testId": "NATIVE-018",
+      "category": "native regression",
+      "objective": "KernelContextAndConfigTest",
+      "environment": {
+        "node": "v24.13.0",
+        "os": "Windows 11 Home Single Language",
+        "arch": "x64",
+        "cpu": "13th Gen Intel(R) Core(TM) i5-13420H",
+        "logicalProcessors": 12,
+        "memoryBytes": 16869351424
+      },
+      "nodeCount": null,
+      "workload": "Source-built C++ test fixture",
+      "expected": "All assertions pass",
+      "observed": "Assertions passed",
+      "status": "pass",
+      "metrics": {},
+      "error": null,
+      "command": "Run build-tests.ps1 from a fresh package copy as documented in FINAL_SYSTEM_VALIDATION.md",
+      "corrections": [],
+      "evidence": "native-build.log"
+    },
+    {
+      "testId": "NATIVE-019",
+      "category": "native regression",
+      "objective": "TypesAndUUIDTest",
+      "environment": {
+        "node": "v24.13.0",
+        "os": "Windows 11 Home Single Language",
+        "arch": "x64",
+        "cpu": "13th Gen Intel(R) Core(TM) i5-13420H",
+        "logicalProcessors": 12,
+        "memoryBytes": 16869351424
+      },
+      "nodeCount": null,
+      "workload": "Source-built C++ test fixture",
+      "expected": "All assertions pass",
+      "observed": "Assertions passed",
+      "status": "pass",
+      "metrics": {},
+      "error": null,
+      "command": "Run build-tests.ps1 from a fresh package copy as documented in FINAL_SYSTEM_VALIDATION.md",
+      "corrections": [],
+      "evidence": "native-build.log"
+    },
+    {
+      "testId": "LOAD-1",
+      "category": "local load",
+      "objective": "Verify local message delivery count and measure dispatch",
+      "environment": {
+        "node": "v24.13.0",
+        "os": "Windows 11 Home Single Language",
+        "arch": "x64",
+        "cpu": "13th Gen Intel(R) Core(TM) i5-13420H",
+        "logicalProcessors": 12,
+        "memoryBytes": 16869351424
+      },
+      "nodeCount": 1,
+      "workload": "100000 dispatches of a shared 128-byte payload",
+      "expected": "Delivered count equals dispatch count",
+      "observed": "Assertions passed",
+      "status": "pass",
+      "metrics": {
+        "delivered": 100000,
+        "errors": 0,
+        "elapsedMs": 115.45799999999997,
+        "opsPerSecond": 866115.8170070504,
+        "latencyMs": {
+          "min": 0.0003999999998995918,
+          "max": 1.5598999999999705,
+          "mean": 0.0008637889999993582,
+          "standardDeviation": 0.00844381667633627,
+          "percentileSampleSize": 8192,
+          "median": 0.0005000000001018634,
+          "p95": 0.001199999999926149,
+          "p99": 0.003300000000081127
+        },
+        "initialRss": 52125696,
+        "peakRss": 60276736,
+        "finalRss": 58044416,
+        "cpuMicroseconds": {
+          "user": 79000,
+          "system": 63000
+        }
+      },
+      "error": null,
+      "command": "node tests/audit/local-message-load.mjs --nodes 1 --bytes 128 --messages 100000",
+      "corrections": [],
+      "evidence": "load-1.json"
+    },
+    {
+      "testId": "LOAD-100",
+      "category": "local load",
+      "objective": "Verify local message delivery count and measure dispatch",
+      "environment": {
+        "node": "v24.13.0",
+        "os": "Windows 11 Home Single Language",
+        "arch": "x64",
+        "cpu": "13th Gen Intel(R) Core(TM) i5-13420H",
+        "logicalProcessors": 12,
+        "memoryBytes": 16869351424
+      },
+      "nodeCount": 100,
+      "workload": "100000 dispatches of a shared 128-byte payload",
+      "expected": "Delivered count equals dispatch count",
+      "observed": "Assertions passed",
+      "status": "pass",
+      "metrics": {
+        "delivered": 100000,
+        "errors": 0,
+        "elapsedMs": 121.30149999999992,
+        "opsPerSecond": 824392.1138650393,
+        "latencyMs": {
+          "min": 0.00029999999992469384,
+          "max": 1.671199999999999,
+          "mean": 0.0009344089999997391,
+          "standardDeviation": 0.009399413817929456,
+          "percentileSampleSize": 8192,
+          "median": 0.0004000000000132786,
+          "p95": 0.0006000000000767614,
+          "p99": 0.0026000000000294676
+        },
+        "initialRss": 52600832,
+        "peakRss": 59985920,
+        "finalRss": 58167296,
+        "cpuMicroseconds": {
+          "user": 63000,
+          "system": 62000
+        }
+      },
+      "error": null,
+      "command": "node tests/audit/local-message-load.mjs --nodes 100 --bytes 128 --messages 100000",
+      "corrections": [],
+      "evidence": "load-100.json"
+    },
+    {
+      "testId": "LOAD-2",
+      "category": "local load",
+      "objective": "Verify local message delivery count and measure dispatch",
+      "environment": {
+        "node": "v24.13.0",
+        "os": "Windows 11 Home Single Language",
+        "arch": "x64",
+        "cpu": "13th Gen Intel(R) Core(TM) i5-13420H",
+        "logicalProcessors": 12,
+        "memoryBytes": 16869351424
+      },
+      "nodeCount": 2,
+      "workload": "100000 dispatches of a shared 128-byte payload",
+      "expected": "Delivered count equals dispatch count",
+      "observed": "Assertions passed",
+      "status": "pass",
+      "metrics": {
+        "delivered": 100000,
+        "errors": 0,
+        "elapsedMs": 97.11779999999999,
+        "opsPerSecond": 1029677.3608957371,
+        "latencyMs": {
+          "min": 0.00029999999992469384,
+          "max": 1.1112000000000535,
+          "mean": 0.0007389539999999147,
+          "standardDeviation": 0.0068148812451772345,
+          "percentileSampleSize": 8192,
+          "median": 0.0004000000000132786,
+          "p95": 0.0005000000001018634,
+          "p99": 0.002100000000041291
+        },
+        "initialRss": 52527104,
+        "peakRss": 60370944,
+        "finalRss": 58343424,
+        "cpuMicroseconds": {
+          "user": 47000,
+          "system": 79000
+        }
+      },
+      "error": null,
+      "command": "node tests/audit/local-message-load.mjs --nodes 2 --bytes 128 --messages 100000",
+      "corrections": [],
+      "evidence": "load-2.json"
+    },
+    {
+      "testId": "LOAD-20",
+      "category": "local load",
+      "objective": "Verify local message delivery count and measure dispatch",
+      "environment": {
+        "node": "v24.13.0",
+        "os": "Windows 11 Home Single Language",
+        "arch": "x64",
+        "cpu": "13th Gen Intel(R) Core(TM) i5-13420H",
+        "logicalProcessors": 12,
+        "memoryBytes": 16869351424
+      },
+      "nodeCount": 20,
+      "workload": "100000 dispatches of a shared 128-byte payload",
+      "expected": "Delivered count equals dispatch count",
+      "observed": "Assertions passed",
+      "status": "pass",
+      "metrics": {
+        "delivered": 100000,
+        "errors": 0,
+        "elapsedMs": 111.62839999999994,
+        "opsPerSecond": 895829.3767535865,
+        "latencyMs": {
+          "min": 0.00029999999992469384,
+          "max": 1.1862999999999602,
+          "mean": 0.0008645109999996373,
+          "standardDeviation": 0.009119768397879511,
+          "percentileSampleSize": 8192,
+          "median": 0.0004000000000132786,
+          "p95": 0.0009000000000014552,
+          "p99": 0.0036000000000058208
+        },
+        "initialRss": 52023296,
+        "peakRss": 60252160,
+        "finalRss": 58478592,
+        "cpuMicroseconds": {
+          "user": 78000,
+          "system": 46000
+        }
+      },
+      "error": null,
+      "command": "node tests/audit/local-message-load.mjs --nodes 20 --bytes 128 --messages 100000",
+      "corrections": [],
+      "evidence": "load-20.json"
+    },
+    {
+      "testId": "LOAD-5",
+      "category": "local load",
+      "objective": "Verify local message delivery count and measure dispatch",
+      "environment": {
+        "node": "v24.13.0",
+        "os": "Windows 11 Home Single Language",
+        "arch": "x64",
+        "cpu": "13th Gen Intel(R) Core(TM) i5-13420H",
+        "logicalProcessors": 12,
+        "memoryBytes": 16869351424
+      },
+      "nodeCount": 5,
+      "workload": "100000 dispatches of a shared 128-byte payload",
+      "expected": "Delivered count equals dispatch count",
+      "observed": "Assertions passed",
+      "status": "pass",
+      "metrics": {
+        "delivered": 100000,
+        "errors": 0,
+        "elapsedMs": 123.4171,
+        "opsPerSecond": 810260.4906451375,
+        "latencyMs": {
+          "min": 0.00029999999992469384,
+          "max": 3.1843000000000075,
+          "mean": 0.0009312250000000926,
+          "standardDeviation": 0.013440702939183003,
+          "percentileSampleSize": 8192,
+          "median": 0.0004000000000132786,
+          "p95": 0.001100000000064938,
+          "p99": 0.01089999999999236
+        },
+        "initialRss": 52072448,
+        "peakRss": 60207104,
+        "finalRss": 57880576,
+        "cpuMicroseconds": {
+          "user": 94000,
+          "system": 47000
+        }
+      },
+      "error": null,
+      "command": "node tests/audit/local-message-load.mjs --nodes 5 --bytes 128 --messages 100000",
+      "corrections": [],
+      "evidence": "load-5.json"
+    },
+    {
+      "testId": "LOAD-LARGE-PAYLOAD",
+      "category": "local load",
+      "objective": "Verify local message delivery count and measure dispatch",
+      "environment": {
+        "node": "v24.13.0",
+        "os": "Windows 11 Home Single Language",
+        "arch": "x64",
+        "cpu": "13th Gen Intel(R) Core(TM) i5-13420H",
+        "logicalProcessors": 12,
+        "memoryBytes": 16869351424
+      },
+      "nodeCount": 5,
+      "workload": "100000 dispatches of a shared 1048576-byte payload",
+      "expected": "Delivered count equals dispatch count",
+      "observed": "Assertions passed",
+      "status": "pass",
+      "metrics": {
+        "delivered": 100000,
+        "errors": 0,
+        "elapsedMs": 114.46600000000001,
+        "opsPerSecond": 873621.8615134625,
+        "latencyMs": {
+          "min": 0.00029999999992469384,
+          "max": 1.1517000000000053,
+          "mean": 0.00087691500000014,
+          "standardDeviation": 0.008288409737868145,
+          "percentileSampleSize": 8192,
+          "median": 0.0004999999999881766,
+          "p95": 0.0009000000000014552,
+          "p99": 0.004500000000007276
+        },
+        "initialRss": 52367360,
+        "peakRss": 60424192,
+        "finalRss": 58687488,
+        "cpuMicroseconds": {
+          "user": 78000,
+          "system": 109000
+        }
+      },
+      "error": null,
+      "command": "node tests/audit/local-message-load.mjs --nodes 5 --bytes 1048576 --messages 100000",
+      "corrections": [],
+      "evidence": "load-large-payload.json"
+    },
+    {
+      "testId": "SOAK-LOCAL",
+      "category": "local soak",
+      "objective": "Verify local message delivery count and measure dispatch",
+      "environment": {
+        "node": "v24.13.0",
+        "os": "Windows 11 Home Single Language",
+        "arch": "x64",
+        "cpu": "13th Gen Intel(R) Core(TM) i5-13420H",
+        "logicalProcessors": 12,
+        "memoryBytes": 16869351424
+      },
+      "nodeCount": 5,
+      "workload": "358227554 dispatches of a shared 1024-byte payload",
+      "expected": "Delivered count equals dispatch count",
+      "observed": "Assertions passed",
+      "status": "pass",
+      "metrics": {
+        "delivered": 358227554,
+        "errors": 0,
+        "elapsedMs": 300000.1023,
+        "opsPerSecond": 1194091.4394814856,
+        "latencyMs": {
+          "min": 0.00019999995129182935,
+          "max": 30.66270000001532,
+          "mean": 0.0006617125856265839,
+          "standardDeviation": 0.0060815900399831275,
+          "percentileSampleSize": 8192,
+          "median": 0.0005000000237487257,
+          "p95": 0.0011999999987892807,
+          "p99": 0.0039000000106170774
+        },
+        "initialRss": 51986432,
+        "peakRss": 81747968,
+        "finalRss": 81661952,
+        "cpuMicroseconds": {
+          "user": 269218000,
+          "system": 15687000
+        }
+      },
+      "error": null,
+      "command": "node tests/audit/local-message-load.mjs --nodes 5 --bytes 1024 --seconds 300",
+      "corrections": [],
+      "evidence": "soak-local.json"
+    },
+    {
+      "testId": "GAP-001",
+      "category": "unexecuted acceptance scope",
+      "objective": "Physical peers and topology matrix",
+      "environment": {
+        "node": "v24.13.0",
+        "os": "Windows 11 Home Single Language",
+        "arch": "x64",
+        "cpu": "13th Gen Intel(R) Core(TM) i5-13420H",
+        "logicalProcessors": 12,
+        "memoryBytes": 16869351424
+      },
+      "nodeCount": null,
+      "workload": null,
+      "expected": "All assertions pass",
+      "observed": "Requires isolated networking-capable hosts",
+      "status": "not-run",
+      "metrics": {},
+      "error": "Requires isolated networking-capable hosts",
+      "command": null,
+      "corrections": [],
+      "evidence": "FINAL_SYSTEM_VALIDATION.md"
+    },
+    {
+      "testId": "GAP-002",
+      "category": "unexecuted acceptance scope",
+      "objective": "Distributed chaos and saturation",
+      "environment": {
+        "node": "v24.13.0",
+        "os": "Windows 11 Home Single Language",
+        "arch": "x64",
+        "cpu": "13th Gen Intel(R) Core(TM) i5-13420H",
+        "logicalProcessors": 12,
+        "memoryBytes": 16869351424
+      },
+      "nodeCount": null,
+      "workload": null,
+      "expected": "All assertions pass",
+      "observed": "No isolated cluster with controllable transport",
+      "status": "not-run",
+      "metrics": {},
+      "error": "No isolated cluster with controllable transport",
+      "command": null,
+      "corrections": [],
+      "evidence": "FINAL_SYSTEM_VALIDATION.md"
+    },
+    {
+      "testId": "GAP-003",
+      "category": "unexecuted acceptance scope",
+      "objective": "15 minute through 72 hour soak",
+      "environment": {
+        "node": "v24.13.0",
+        "os": "Windows 11 Home Single Language",
+        "arch": "x64",
+        "cpu": "13th Gen Intel(R) Core(TM) i5-13420H",
+        "logicalProcessors": 12,
+        "memoryBytes": 16869351424
+      },
+      "nodeCount": null,
+      "workload": null,
+      "expected": "All assertions pass",
+      "observed": "Only five minute local dispatch workload executed",
+      "status": "not-run",
+      "metrics": {},
+      "error": "Only five minute local dispatch workload executed",
+      "command": null,
+      "corrections": [],
+      "evidence": "FINAL_SYSTEM_VALIDATION.md"
+    },
+    {
+      "testId": "GAP-004",
+      "category": "unexecuted acceptance scope",
+      "objective": "GPU, federation and AES invariants",
+      "environment": {
+        "node": "v24.13.0",
+        "os": "Windows 11 Home Single Language",
+        "arch": "x64",
+        "cpu": "13th Gen Intel(R) Core(TM) i5-13420H",
+        "logicalProcessors": 12,
+        "memoryBytes": 16869351424
+      },
+      "nodeCount": null,
+      "workload": null,
+      "expected": "All assertions pass",
+      "observed": "No configured GPU, federation or accounting deployment",
+      "status": "not-run",
+      "metrics": {},
+      "error": "No configured GPU, federation or accounting deployment",
+      "command": null,
+      "corrections": [],
+      "evidence": "FINAL_SYSTEM_VALIDATION.md"
+    },
+    {
+      "testId": "GAP-005",
+      "category": "unexecuted acceptance scope",
+      "objective": "Linux, macOS, containers and clean install",
+      "environment": {
+        "node": "v24.13.0",
+        "os": "Windows 11 Home Single Language",
+        "arch": "x64",
+        "cpu": "13th Gen Intel(R) Core(TM) i5-13420H",
+        "logicalProcessors": 12,
+        "memoryBytes": 16869351424
+      },
+      "nodeCount": null,
+      "workload": null,
+      "expected": "All assertions pass",
+      "observed": "Windows host validation only",
+      "status": "not-run",
+      "metrics": {},
+      "error": "Windows host validation only",
+      "command": null,
+      "corrections": [],
+      "evidence": "FINAL_SYSTEM_VALIDATION.md"
+    },
+    {
+      "testId": "GAP-006",
+      "category": "unexecuted acceptance scope",
+      "objective": "Authorization, advisories and API/CLI matrix",
+      "environment": {
+        "node": "v24.13.0",
+        "os": "Windows 11 Home Single Language",
+        "arch": "x64",
+        "cpu": "13th Gen Intel(R) Core(TM) i5-13420H",
+        "logicalProcessors": 12,
+        "memoryBytes": 16869351424
+      },
+      "nodeCount": null,
+      "workload": null,
+      "expected": "All assertions pass",
+      "observed": "Static review and limited regressions only",
+      "status": "not-run",
+      "metrics": {},
+      "error": "Static review and limited regressions only",
+      "command": null,
+      "corrections": [],
+      "evidence": "FINAL_SYSTEM_VALIDATION.md"
+    }
+  ],
+  "previousTypeScriptRun": {
+    "passed": 21,
+    "failed": 11,
+    "evidence": "final-regression.tap"
+  },
+  "currentTypeScriptRun": {
+    "passed": 34,
+    "failed": 5,
+    "evidence": "lifecycle-regression.tap"
+  },
+  "focusedLifecycleRun": {
+    "passed": 14,
+    "failed": 0,
+    "forceExit": false,
+    "evidence": "lifecycle-targeted.tap"
+  }
+}

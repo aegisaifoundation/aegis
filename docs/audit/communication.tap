@@ -1,0 +1,89 @@
+TAP version 13
+# [ServiceRegistry] Registering service: runtimeStateManager
+# [AegisMessageRouter] Send attempt 1/1 failed for message aegis-msg://e1eba62f-8528-4cec-b258-b2fc13ed0151: Transport unavailable
+# [AegisMessageRouter] Send attempt 1/1 failed for message aegis-msg://428804ca-4794-4b28-847c-ae4e7f478d1d: Transport unavailable
+# Subtest: transport failure settles acknowledgement and releases its pending slot
+ok 1 - transport failure settles acknowledgement and releases its pending slot
+  ---
+  duration_ms: 2.2643
+  type: 'test'
+  ...
+# Subtest: transport failure releases pending request correlation immediately
+ok 2 - transport failure releases pending request correlation immediately
+  ---
+  duration_ms: 0.688
+  type: 'test'
+  ...
+# Subtest: message delivery diagnostics retain a bounded recent history
+ok 3 - message delivery diagnostics retain a bounded recent history
+  ---
+  duration_ms: 39.2982
+  type: 'test'
+  ...
+# [ServiceRegistry] Registering service: runtimeStateManager
+# ============================================================
+#   AEGIS Phase 3 Message Protocol & Routing Verification Test
+# ============================================================
+# [Test 1] Message Envelope Creation & Defaults
+#   ✔ Envelope created cleanly: aegis-msg://d3219476-fa41-4b09-b4df-879b71237e35 (TTL 5000ms)
+# [Test 2] Strict Identity Validation
+#   ✔ Rejected invalid sender identity: [AEGIS Communication] INVALID_NODE_ID: MessageFactory requires a valid canonical senderNodeId starting with "aegis://". Received: "invalid-node-id"
+#   ✔ Rejected nodeName fallback identity: [AEGIS Communication] INVALID_NODE_ID: Invalid senderNodeId: "nodeName". Must be a canonical identity starting with "aegis://".
+# [Test 3] Local Message Routing (no network call)
+# [AegisMessageBus] Engine registered on local bus: "test-engine"
+#   ✔ Message delivered locally to test-engine (State: COMPLETED)
+# [Test 4] Remote Message Routing & ConnectionManager Delegation
+#   ✔ Delegated remote delivery to ConnectionManager for aegis://22222222-2222-4222-a222-222222222222
+# [Test 5] Engine-Targeted Routing & Missing Engine Error
+# [AegisMessageBus] Engine registered on local bus: "engine-alpha"
+#   ✔ Caught expected missing engine error: [AEGIS Communication] ENGINE_NOT_FOUND: No registered engine handler found for targetEngine "engine-beta".
+# [Test 6] Scoped Message Deduplication
+#   ✔ Recognized duplicate for aegis://11111111-1111-4111-a111-111111111111:aegis-msg://test-dedup-x
+#   ✔ Same messageId from different senderNodeId correctly isolated
+# [Test 7] TTL Expiration Validation
+#   ✔ Rejected expired message: [AEGIS Communication] MESSAGE_EXPIRED: Message "aegis-msg://5c152f63-1aca-41dd-96ef-a4a0c4438c3b" expired at 2026-12-10T07:23:25.291Z (Current: 2026-12-10T07:23:25.315Z).
+# [Test 8 & 9] Request / Response Correlation & Request Timeout
+#   ✔ Resolved request correlation aegis-msg://req-1 -> Response answer 42
+#   ✔ Request timeout enforced: [AEGIS Communication] REQUEST_TIMEOUT: Request correlation timeout after 100ms for correlationId "aegis-msg://req-timeout".
+# [Test 10] ACK Protocol & AckManager
+#   ✔ AckManager resolved acknowledgedMessageId: aegis-msg://ack-target
+# [Test 11] Lost ACK Duplicate Recovery
+# [AegisMessageBus] Engine registered on local bus: "service-x"
+# [AegisMessageRouter] Recognized duplicate message aegis-msg://d646403f-d9c1-4592-96b6-dd740f9b33e7 from aegis://11111111-1111-4111-a111-111111111111
+#   ✔ Duplicate message payload executed exactly ONCE, ACK re-sent TWICE for lost ACK recovery
+# [Test 12] ACK vs RESPONSE Separation
+#   ✔ ACK frame does NOT resolve pending request correlation expecting RESPONSE
+# [Test 13] Queue Capacity Protection
+#   ✔ Enforced queue capacity limit: [AEGIS Communication] COMMUNICATION_CAPACITY_EXCEEDED: AckManager exceeded maximum capacity of 2 pending ACKs.
+# [Test 14] Invalid Routing Semantics Rejection
+#   ✔ Rejected invalid message envelope semantics: [AEGIS Communication] INVALID_MESSAGE: Message envelope missing valid messageType string.
+# [Test 15] Engine Handler Isolation
+# [AegisMessageBus] Engine registered on local bus: "buggy-engine"
+# [AegisMessageBus] Exception in engine handler "buggy-engine": Error: Buggy engine crash simulation
+#     at <anonymous> (C:\\aegis\\tests\\Phase3MessageProtocol.test.ts:319:11)
+#     at AegisMessageBus.dispatch (file:///C:/aegis/packages/aegis-runtime/dist/communication/AegisMessageBus.js:39:39)
+#     at runPhase3TestSuite (C:\\aegis\\tests\\Phase3MessageProtocol.test.ts:323:22)
+#   ✔ Caught engine handler exception safely without crashing runtime: [AEGIS Communication] ENGINE_HANDLER_FAILED: Engine handler "buggy-engine" failed processing message aegis-msg://ffc70af6-dc7c-472e-8d85-c0679c36e3f3: Buggy engine crash simulation
+# [Test 16] Message Delivery Lifecycle States
+#   ✔ Verified message lifecycle state transition -> COMPLETED
+# [Test 17] Full Multi-Node Phase 3 Integration Flow
+# [AegisMessageBus] Engine registered on local bus: "target-service"
+#   ✔ Full Phase 3 end-to-end multi-node routing (Node A Router -> Remote Delivery -> Node B Ingress -> Local Bus -> Target Engine) succeeded
+# ============================================================
+#   ✔ ALL PHASE 3 MESSAGE PROTOCOL & ROUTING TESTS PASSED!
+# ============================================================
+# Subtest: tests\\Phase3MessageProtocol.test.ts
+ok 2 - tests\\Phase3MessageProtocol.test.ts
+  ---
+  duration_ms: 1100.1821
+  type: 'test'
+  ...
+1..4
+# tests 4
+# suites 0
+# pass 4
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 1136.8933

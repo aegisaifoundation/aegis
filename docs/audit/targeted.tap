@@ -1,0 +1,27 @@
+TAP version 13
+# Subtest: node restart preserves identity and rejects incomplete identity material
+ok 1 - node restart preserves identity and rejects incomplete identity material
+  ---
+  duration_ms: 78.7162
+  type: 'test'
+  ...
+# [ServiceRegistry] Registering service: runtimeStateManager
+# [ServiceRegistry] Registering service: eventBus
+# [ServiceRegistry] Registering service: workspaceManager
+# [ServiceRegistry] Getting service: runtimeStateManager. Available: [runtimeStateManager, eventBus, workspaceManager]
+# [MemoryManager] Running recovery pipeline for session test-validation-session...
+# Subtest: MemoryManager - full lifecycle and validation suite
+ok 2 - MemoryManager - full lifecycle and validation suite
+  ---
+  duration_ms: 324.6168
+  type: 'test'
+  ...
+1..2
+# tests 2
+# suites 0
+# pass 2
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 1509.6429

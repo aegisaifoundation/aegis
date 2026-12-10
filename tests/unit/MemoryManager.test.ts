@@ -2,24 +2,30 @@ import { test } from 'node:test';
 import assert from 'node:assert';
 import { memoryManager } from '../../packages/aegis-memory/src/MemoryManager.js';
 import { memoryGateway } from '../../packages/aegis-memory/src/MemoryGateway.js';
-import { serviceRegistry } from '../../packages/aegis-runtime/src/registry/ServiceRegistry.js';
-import { eventBus } from '../../packages/aegis-runtime/src/eventbus/EventBus.js';
-import { workspaceManager } from '../../packages/aegis-runtime/src/workspace/WorkspaceManager.js';
-import { loadEnvironment } from '../../packages/aegis-runtime/src/utils/environment.js';
+import { eventBus, serviceRegistry, workspaceManager } from '@aegis/runtime';
 import { readMemoryFile } from '../../packages/aegis-memory/src/utils/MemoryFileHelpers.js';
 import path from 'path';
+import os from 'node:os';
 import fs from 'fs/promises';
 import { existsSync } from 'fs';
-import { cleanupTestEnvironment } from '../helpers/cleanup.js';
 
-// Initialize core environment
-loadEnvironment();
-workspaceManager.initialize();
-serviceRegistry.register('eventBus', eventBus);
-serviceRegistry.register('workspaceManager', workspaceManager);
-
-test('MemoryManager - full lifecycle and validation suite', async () => {
-  await cleanupTestEnvironment();
+test('MemoryManager - full lifecycle and validation suite', async (t) => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'aegis-memory-test-'));
+  const previousWorkspaceRoot = process.env.AEGIS_WORKSPACE_ROOT;
+  process.env.AEGIS_WORKSPACE_ROOT = path.join(root, 'workspace');
+  t.after(async () => {
+    try {
+      await memoryManager.shutdown();
+    } finally {
+      if (previousWorkspaceRoot === undefined) delete process.env.AEGIS_WORKSPACE_ROOT;
+      else process.env.AEGIS_WORKSPACE_ROOT = previousWorkspaceRoot;
+      workspaceManager.initialize();
+      await fs.rm(root, { recursive: true, force: true });
+    }
+  });
+  workspaceManager.initialize();
+  serviceRegistry.register('eventBus', eventBus);
+  serviceRegistry.register('workspaceManager', workspaceManager);
 
   // 1. Initialize
   await memoryManager.initialize();
@@ -117,5 +123,4 @@ test('MemoryManager - full lifecycle and validation suite', async () => {
   await memoryManager.deleteSession(sessionId, 'system');
   assert.ok(!existsSync(sessionDir), "Session data deleted cleanly");
 
-  await memoryManager.shutdown();
 });

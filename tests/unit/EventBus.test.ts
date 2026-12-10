@@ -1,19 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert';
-import { serviceRegistry } from '../../aegis-core/src/runtime/ServiceRegistry.js';
-import { eventBus, EventBus } from '../../aegis-core/src/runtime/EventBus.js';
-import { loadEnvironment } from '../../aegis-core/src/utils/environment.js';
-import { workspaceManager } from '../../aegis-core/src/runtime/WorkspaceManager.js';
-import { providerManager } from '../../aegis-core/src/providers/index.js';
-import { configurationManager } from '../../aegis-core/src/config/index.js';
+import { serviceRegistry } from '../../packages/aegis-runtime/src/registry/ServiceRegistry.js';
+import { eventBus, EventBus } from '../../packages/aegis-runtime/src/eventbus/EventBus.js';
 
-// Ensure the registry is initialized before running the tests
-loadEnvironment();
-workspaceManager.initialize();
 serviceRegistry.register('eventBus', eventBus);
-serviceRegistry.register('providerManager', providerManager);
-serviceRegistry.register('config', configurationManager);
-serviceRegistry.register('workspaceManager', workspaceManager);
 
 test('EventBus - service registry lookup', () => {
   const regBus = serviceRegistry.get<EventBus>('eventBus');
@@ -115,28 +105,27 @@ test('EventBus - custom namespaced event validation', () => {
   eventBus.off('doctor.patient_registered', customListener);
 });
 
-test('EventBus - listener memory leak and stress test', () => {
+test('EventBus - 1000 listeners receive events and can be removed', () => {
   const eventName = 'stress.test';
-  const dummyListeners: any[] = [];
+  const listeners: Array<() => void> = [];
+  let calls = 0;
 
   // Register 1000 listeners
   for (let i = 0; i < 1000; i++) {
-    const listener = () => {};
-    dummyListeners.push(listener);
+    const listener = () => { calls++; };
+    listeners.push(listener);
     eventBus.on(eventName, listener);
   }
 
   // Emit to all 1000 listeners
-  const beforeEmit = process.memoryUsage().heapUsed;
   eventBus.emit(eventName, {});
-  const afterEmit = process.memoryUsage().heapUsed;
-
-  assert.ok(true, `Successfully registered and executed 1000 listeners. Memory delta: ${afterEmit - beforeEmit} bytes`);
+  assert.equal(calls, 1000);
 
   // Clean up
-  for (const listener of dummyListeners) {
+  for (const listener of listeners) {
     eventBus.off(eventName, listener);
   }
 
-  assert.ok(true, "Successfully cleaned up all 1000 stress test listeners");
+  eventBus.emit(eventName, {});
+  assert.equal(calls, 1000);
 });

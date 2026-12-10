@@ -1,0 +1,37 @@
+{
+  "testId": "LOCAL-MESSAGE-LOAD",
+  "status": "pass",
+  "mode": "in-process bus dispatch",
+  "nodes": 5,
+  "bytes": 1024,
+  "messages": 358227554,
+  "delivered": 358227554,
+  "errors": 0,
+  "elapsedMs": 300000.1023,
+  "opsPerSecond": 1194091.4394814856,
+  "latencyMs": {
+    "min": 0.00019999995129182935,
+    "max": 30.66270000001532,
+    "mean": 0.0006617125856265839,
+    "standardDeviation": 0.0060815900399831275,
+    "percentileSampleSize": 8192,
+    "median": 0.0005000000237487257,
+    "p95": 0.0011999999987892807,
+    "p99": 0.0039000000106170774
+  },
+  "initialRss": 51986432,
+  "peakRss": 81747968,
+  "finalRss": 81661952,
+  "cpuMicroseconds": {
+    "user": 269218000,
+    "system": 15687000
+  },
+  "environment": {
+    "node": "v24.13.0",
+    "os": "Windows 11 Home Single Language",
+    "arch": "x64",
+    "cpu": "13th Gen Intel(R) Core(TM) i5-13420H",
+    "logicalProcessors": 12,
+    "memoryBytes": 16869351424
+  }
+}

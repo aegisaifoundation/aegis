@@ -1,8 +1,8 @@
 import { providerManager } from '@aegis/providers';
 import { messageFormatter } from './MessageFormatter.js';
 export class Agent {
-    async *streamChat(messages) {
-        const chatMessages = await messageFormatter.formatMessages(messages);
+    async *streamChat(messages, sessionId) {
+        const chatMessages = await messageFormatter.formatMessages(messages, sessionId);
         yield* providerManager.streamChat(chatMessages);
     }
     async generate(prompt) {

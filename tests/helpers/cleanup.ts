@@ -1,12 +1,22 @@
 import fs from 'fs/promises';
 import { existsSync } from 'fs';
 import path from 'path';
-import { workspaceManager } from '../../packages/aegis-runtime/src/workspace/WorkspaceManager.js';
-import { runtimeStateManager } from '../../packages/aegis-runtime/src/services/RuntimeStateManager.js';
+import { runtimeStateManager, workspaceManager } from '@aegis/runtime';
+
+export function getIsolatedTestRoot(): string {
+  const wsRoot = path.dirname(workspaceManager.getWorkspacePath());
+  const configuredWorkspace = process.env.AEGIS_WORKSPACE_ROOT;
+  const repoRoot = path.resolve(import.meta.dirname, '../..');
+  if (!configuredWorkspace || path.resolve(configuredWorkspace) !== workspaceManager.getWorkspacePath() ||
+      path.relative(repoRoot, wsRoot) === '') {
+    throw new Error('Test cleanup requires an isolated AEGIS_WORKSPACE_ROOT.');
+  }
+  return wsRoot;
+}
 
 export async function cleanupTestEnvironment() {
-  const wsRoot = path.dirname(workspaceManager.getWorkspacePath());
-  
+  const wsRoot = getIsolatedTestRoot();
+
   // 1. Reset active session in runtime-state.json to default
   try {
     const state = await runtimeStateManager.loadState();

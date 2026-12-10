@@ -1,5 +1,7 @@
 import net from 'net';
-import fs from 'fs';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import type { KernelStatus } from '@aegis/sdk';
 import { getIpcPath } from './IpcPath.js';
 import { IpcRequest, IpcResponse, CURRENT_IPC_VERSION } from './IpcProtocol.js';
 import { engineManager } from '../managers/EngineManager.js';
@@ -7,20 +9,28 @@ import { serviceRegistry } from '../registry/ServiceRegistry.js';
 
 export class IpcServer {
   private server: net.Server | null = null;
+  private sockets = new Set<net.Socket>();
+  private activeRequests = new Map<net.Socket, Promise<void>>();
 
-  constructor(private workspacePath: string) {}
+  constructor(
+    private workspacePath: string,
+    private getStatus?: () => KernelStatus,
+    private requestShutdown?: () => void
+  ) {}
 
-  public start(): void {
+  public async start(): Promise<void> {
     const ipcPath = getIpcPath(this.workspacePath);
-
-    if (process.platform !== 'win32' && fs.existsSync(ipcPath)) {
-      try {
-        fs.unlinkSync(ipcPath);
-      } catch {}
+    if (process.platform !== 'win32') {
+      await fs.mkdir(path.dirname(ipcPath), { recursive: true });
     }
 
-    this.server = net.createServer((socket) => {
-      socket.on('data', async (data) => {
+    const server = net.createServer((socket) => {
+      this.sockets.add(socket);
+      socket.once('close', () => this.sockets.delete(socket));
+      socket.once('data', async (data) => {
+        let finishRequest!: () => void;
+        this.activeRequests.set(socket, new Promise<void>(resolve => { finishRequest = resolve; }));
+        let shouldShutdown = false;
         let reqId = 'unknown';
         let cmd = 'unknown';
         try {
@@ -73,12 +83,13 @@ export class IpcServer {
                 id: e.metadata.id,
                 displayName: e.metadata.displayName,
                 autoStart: e.metadata.autoStart,
+                started: engineManager.isStarted(e.metadata.id),
                 version: e.metadata.version,
                 state: (e as any).getState ? (e as any).getState() : 'UNKNOWN',
                 pid: (e as any).getPid ? (e as any).getPid() : undefined,
                 uptimeMs: (e as any).getUptimeMs ? (e as any).getUptimeMs() : undefined,
               }));
-              result = { success: true, engines };
+              result = { success: true, status: this.getStatus?.(), workspacePath: this.workspacePath, engines };
               break;
             case 'engineInfo':
               if (!req.payload || !req.payload.engineId) {
@@ -196,9 +207,8 @@ export class IpcServer {
               break;
             }
             case 'shutdown':
-              setTimeout(() => {
-                process.exit(0);
-              }, 100);
+              if (!this.requestShutdown) throw new Error('Shutdown is unavailable');
+              shouldShutdown = true;
               result = { success: true, message: 'Shutdown command initiated' };
               break;
             default:
@@ -211,7 +221,9 @@ export class IpcServer {
             command: cmd,
             result
           };
-          socket.write(JSON.stringify(response));
+          socket.end(JSON.stringify(response), () => {
+            if (shouldShutdown) this.requestShutdown?.();
+          });
 
         } catch (err: any) {
           const response: IpcResponse = {
@@ -220,9 +232,11 @@ export class IpcServer {
             command: cmd,
             error: err.message || String(err)
           };
-          socket.write(JSON.stringify(response));
+          socket.end(JSON.stringify(response));
         } finally {
-          socket.end();
+          this.activeRequests.delete(socket);
+          finishRequest();
+          if (!socket.writableEnded) socket.end();
         }
       });
 
@@ -231,19 +245,28 @@ export class IpcServer {
       });
     });
 
-    this.server.listen(ipcPath, () => {
-      console.log(`[IpcServer] Bound control channel listening at ${ipcPath}`);
+    await new Promise<void>((resolve, reject) => {
+      server.once('error', reject);
+      server.listen(ipcPath, () => {
+        server.off('error', reject);
+        server.on('error', err => console.error('[IpcServer] Server error:', err));
+        resolve();
+      });
     });
-
-    this.server.on('error', (err) => {
-      console.error('[IpcServer] Server binding failed:', err);
-    });
+    this.server = server;
+    console.log(`[IpcServer] Bound control channel listening at ${ipcPath}`);
   }
 
-  public stop(): void {
-    if (this.server) {
-      this.server.close();
-      this.server = null;
+  public async stop(): Promise<void> {
+    const server = this.server;
+    if (!server) return;
+    this.server = null;
+    const closed = new Promise<void>((resolve, reject) => {
+      server.close(error => error ? reject(error) : resolve());
+    });
+    for (const socket of this.sockets) {
+      if (!this.activeRequests.has(socket) && !socket.writableEnded) socket.destroy();
     }
+    await Promise.all([closed, ...this.activeRequests.values()]);
   }
 }

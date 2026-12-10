@@ -13,6 +13,8 @@ import { AckManager } from './AckManager.js';
 import { RequestCorrelationManager } from './RequestCorrelationManager.js';
 import { AegisMessageBus } from './AegisMessageBus.js';
 
+const MAX_TRACKED_MESSAGE_STATES = 5000;
+
 export interface ReliabilityPolicy {
   maxAttempts: number;
   ackTimeoutMs: number;
@@ -60,7 +62,13 @@ export class AegisMessageRouter {
   }
 
   private updateState(messageId: string, state: MessageDeliveryState): void {
+    // Keep the latest diagnostic updates. ACK and request state have independent capacity limits.
+    this.stateTracker.delete(messageId);
     this.stateTracker.set(messageId, state);
+    if (this.stateTracker.size > MAX_TRACKED_MESSAGE_STATES) {
+      const oldest = this.stateTracker.keys().next();
+      if (!oldest.done) this.stateTracker.delete(oldest.value);
+    }
   }
 
   async send(envelope: IAegisMessageEnvelope, policy?: Partial<ReliabilityPolicy>): Promise<void> {
@@ -110,11 +118,11 @@ export class AegisMessageRouter {
         if (envelope.requiresAck) {
           this.updateState(envelope.messageId, MessageDeliveryState.WAITING_FOR_ACK);
           const ackPromise = this.ackManager.registerPendingAck(envelope.messageId, ackTimeoutMs);
-          
-          // Send raw payload envelope string
+          // Observe rejection immediately while allowing transport to finish before any retry.
+          const ackError = ackPromise.then(() => null, (error: Error) => error);
           await connMgr.sendPeerMessage(envelope.targetNodeId!, envelope.messageType, envelope);
-          
-          await ackPromise;
+          const error = await ackError;
+          if (error) throw error;
           this.updateState(envelope.messageId, MessageDeliveryState.ACKNOWLEDGED);
           this.updateState(envelope.messageId, MessageDeliveryState.COMPLETED);
           return;
@@ -158,10 +166,13 @@ export class AegisMessageRouter {
     const timeoutMs = options?.timeoutMs ?? 10000;
     const responsePromise = this.requestCorrelationManager.registerPendingRequest(envelope.messageId, timeoutMs);
 
-    await this.send(envelope);
-
-    const responseEnvelope = await responsePromise;
-    return responseEnvelope.payload as TRes;
+    try {
+      const [responseEnvelope] = await Promise.all([responsePromise, this.send(envelope)]);
+      return responseEnvelope.payload as TRes;
+    } catch (error) {
+      this.requestCorrelationManager.rejectRequest(envelope.messageId, error as Error);
+      throw error;
+    }
   }
 
   async handleIngressMessage(rawPacket: any, socket?: any): Promise<void> {

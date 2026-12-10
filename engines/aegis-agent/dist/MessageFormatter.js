@@ -2,17 +2,19 @@ import { serviceRegistry } from '@aegis/runtime';
 import { promptBuilder } from './PromptBuilder.js';
 import { memoryGateway } from '@aegis/memory';
 export class MessageFormatter {
-    async formatMessages(messages) {
+    async formatMessages(messages, sessionId) {
         const formatted = [];
         // 1. Fetch system rules
         const systemRules = promptBuilder.buildSystemPrompt();
         // 2. Fetch runtime state
         let runtimeStateStr = 'None';
+        let promptSessionId = sessionId;
         const runtimeStateManager = serviceRegistry.get('runtimeStateManager');
         try {
             const state = await runtimeStateManager.loadState();
+            promptSessionId ??= state.activeSessionId;
             runtimeStateStr = [
-                `Active Session: ${state.activeSessionId || 'None'}`,
+                `Active Session: ${promptSessionId || 'None'}`,
                 `Runtime Epoch: ${state.runtimeEpoch || 0}`,
                 `Runtime Lock State: ${state.runtimeLockState || 'IDLE'}`,
                 `Runtime Health Status: ${state.runtimeHealthStatus || 'HEALTHY'}`
@@ -25,10 +27,9 @@ export class MessageFormatter {
         let workingMemoryStr = 'None';
         let sessionMemoryStr = 'None';
         try {
-            const state = await runtimeStateManager.loadState();
-            if (state.activeSessionId) {
-                workingMemoryStr = await memoryGateway.getWorkingMemory(state.activeSessionId);
-                sessionMemoryStr = await memoryGateway.getSessionMemory(state.activeSessionId);
+            if (promptSessionId) {
+                workingMemoryStr = await memoryGateway.getWorkingMemory(promptSessionId);
+                sessionMemoryStr = await memoryGateway.getSessionMemory(promptSessionId);
             }
         }
         catch (err) {

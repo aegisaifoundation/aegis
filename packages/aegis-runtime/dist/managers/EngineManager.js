@@ -1,9 +1,10 @@
 import { RegistryLoader } from '../registry/RegistryLoader.js';
 export class EngineManager {
     engines = new Map();
+    initializedEngines = new Set();
     startedEngines = [];
     context = null;
-    isSubscribed = false;
+    unsubscribeRegistry;
     register(engine) {
         if (this.engines.has(engine.metadata.id)) {
             throw new Error(`Engine with ID ${engine.metadata.id} is already registered.`);
@@ -13,16 +14,19 @@ export class EngineManager {
     get(id) {
         return this.engines.get(id);
     }
+    isStarted(id) {
+        return this.startedEngines.includes(id);
+    }
     list() {
         return Array.from(this.engines.values());
     }
     async discoverAndLoad(context) {
         this.context = context;
         // 1. Subscribe to events on EventBus
-        if (!this.isSubscribed) {
+        if (!this.unsubscribeRegistry) {
             const bus = context.getEventBus();
             if (bus) {
-                bus.on('RuntimeRegistryUpdated', async (payload) => {
+                const reload = async (payload) => {
                     console.log('[EngineManager] Registry change detected via EventBus payload:', payload);
                     try {
                         await this.reload();
@@ -30,8 +34,9 @@ export class EngineManager {
                     catch (err) {
                         console.error('[EngineManager] Auto-reload failed on RuntimeRegistryUpdated event:', err.message);
                     }
-                });
-                this.isSubscribed = true;
+                };
+                bus.on('RuntimeRegistryUpdated', reload);
+                this.unsubscribeRegistry = () => bus.off('RuntimeRegistryUpdated', reload);
             }
         }
         // 2. Load registry engines via RegistryLoader
@@ -76,6 +81,7 @@ export class EngineManager {
         }
         const inst = new target.classRef();
         this.register(inst);
+        this.initializedEngines.add(inst.metadata.id);
         await inst.initialize(this.context);
         if (inst.metadata.autoStart) {
             await inst.start();
@@ -96,6 +102,7 @@ export class EngineManager {
             return;
         }
         console.log(`[EngineManager] Starting engine "${engineId}"...`);
+        this.initializedEngines.add(engineId);
         await engine.initialize(this.context);
         await engine.start();
         this.startedEngines.push(engineId);
@@ -114,6 +121,7 @@ export class EngineManager {
             console.error(`[EngineManager] Error shutting down engine ${engineId}:`, e.message || e);
         }
         this.startedEngines = this.startedEngines.filter(id => id !== engineId);
+        this.initializedEngines.delete(engineId);
         this.engines.delete(engineId);
     }
     // --- Lifecycle Executions ---
@@ -152,6 +160,7 @@ export class EngineManager {
             const engine = this.engines.get(id);
             try {
                 console.log(`[EngineManager] Initializing engine: ${engine.metadata.displayName}...`);
+                this.initializedEngines.add(id);
                 await engine.initialize(context);
             }
             catch (err) {
@@ -176,7 +185,8 @@ export class EngineManager {
         }
     }
     async shutdownAll() {
-        const order = [...this.startedEngines].reverse();
+        const order = [...this.initializedEngines].reverse();
+        const errors = [];
         for (const id of order) {
             const engine = this.engines.get(id);
             if (engine) {
@@ -186,10 +196,25 @@ export class EngineManager {
                 }
                 catch (err) {
                     console.error(`[EngineManager] Error shutting down engine ${id}:`, err);
+                    errors.push(err);
                 }
             }
         }
         this.startedEngines = [];
+        this.initializedEngines.clear();
+        if (errors.length)
+            throw new AggregateError(errors, 'Engine shutdown failed');
+    }
+    async shutdown() {
+        this.unsubscribeRegistry?.();
+        this.unsubscribeRegistry = undefined;
+        try {
+            await this.shutdownAll();
+        }
+        finally {
+            this.engines.clear();
+            this.context = null;
+        }
     }
 }
 export const engineManager = new EngineManager();

@@ -3,8 +3,8 @@ import { Message } from '@aegis/runtime';
 import { messageFormatter } from './MessageFormatter.js';
 
 export class Agent {
-  async *streamChat(messages: Message[]): AsyncGenerator<string> {
-    const chatMessages = await messageFormatter.formatMessages(messages);
+  async *streamChat(messages: Message[], sessionId?: string): AsyncGenerator<string> {
+    const chatMessages = await messageFormatter.formatMessages(messages, sessionId);
     yield* providerManager.streamChat(chatMessages);
   }
 

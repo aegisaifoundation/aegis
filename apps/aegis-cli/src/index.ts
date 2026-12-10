@@ -2,12 +2,15 @@
 import { Command } from 'commander';
 import fs from 'fs';
 import path from 'path';
-import http from 'http';
 import net from 'net';
 import crypto from 'crypto';
 import { fileURLToPath } from 'url';
 import { spawn } from 'child_process';
+import { once } from 'node:events';
 import { PackageManager } from '@aegis/package-manager';
+import { CURRENT_IPC_VERSION, getIpcPath, workspaceManager } from '@aegis/runtime';
+import { registerAgentCommands } from './agent.js';
+import { DesktopAgent } from './desktop.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -39,16 +42,18 @@ const repoRoot = getRepositoryRoot();
 const configPath = path.resolve(repoRoot, 'packages/aegis-runtime/src/config/runtime.json');
 const enginesDir = path.resolve(repoRoot, 'workspace/engines');
 
-// Helper to ensure config dir exists
-const configDir = path.dirname(configPath);
-if (!fs.existsSync(configDir)) {
-  fs.mkdirSync(configDir, { recursive: true });
-}
-if (!fs.existsSync(configPath)) {
-  fs.writeFileSync(configPath, JSON.stringify({ version: "1.0.0", autoloadEngines: [] }, null, 2), 'utf8');
+let packageManager: PackageManager | undefined;
+function getPackageManager(): PackageManager {
+  if (!packageManager) {
+    fs.mkdirSync(path.dirname(configPath), { recursive: true });
+    if (!fs.existsSync(configPath)) {
+      fs.writeFileSync(configPath, JSON.stringify({ version: '1.0.0', autoloadEngines: [] }, null, 2), 'utf8');
+    }
+    packageManager = new PackageManager(configPath, enginesDir);
+  }
+  return packageManager;
 }
 
-const pkgManager = new PackageManager(configPath, enginesDir);
 const program = new Command();
 
 program
@@ -57,80 +62,47 @@ program
   .version('1.0.0');
 
 // PING helper
-function pingRuntime(port = 3005): Promise<boolean> {
-  return new Promise((resolve) => {
-    const req = http.get(`http://127.0.0.1:${port}/api/health`, { timeout: 1000 }, (res) => {
-      resolve(res.statusCode === 200);
-    });
-    req.on('error', () => resolve(false));
-    req.on('timeout', () => {
-      req.destroy();
-      resolve(false);
-    });
-  });
+async function pingRuntime(): Promise<boolean> {
+  try {
+    const status = await sendIpcCommand('status', {}, 1000);
+    return status?.status === 'ACTIVE' && status.workspacePath === workspaceManager.getWorkspacePath();
+  } catch {
+    return false;
+  }
 }
 
 // ─── 1. RUNTIME COMMANDS ───
 const runtime = program.command('runtime').description('Manage the AEGIS Core Runtime');
 
+async function launchRuntime(): Promise<void> {
+  const bootScript = path.resolve(repoRoot, 'apps/aegis-boot/dist/index.js');
+  const args = fs.existsSync(bootScript) ? [bootScript] : ['--import', 'tsx', path.resolve(repoRoot, 'apps/aegis-boot/src/index.ts')];
+  const child = spawn(process.execPath, args, { stdio: 'inherit', cwd: repoRoot });
+  const [code, signal] = await once(child, 'exit');
+  if (code !== 0) throw new Error(`Bootloader failed (${signal ?? `exit code ${code}`})`);
+}
+
 runtime
   .command('start')
   .description('Start the runtime service')
   .action(async () => {
-    const isRunning = await pingRuntime();
-    if (isRunning) {
-      console.log('[CLI] Runtime daemon is already running.');
-      return;
-    }
     console.log('[CLI] Launching Bootloader...');
-    
-    const bootScript = path.resolve(repoRoot, 'apps/aegis-boot/dist/index.js');
-    const isDev = fs.existsSync(path.resolve(repoRoot, 'apps/aegis-boot/src/index.ts'));
-
-    let exec = 'node';
-    let args = [bootScript];
-    if (isDev) {
-      exec = 'npx';
-      args = ['tsx', path.resolve(repoRoot, 'apps/aegis-boot/src/index.ts')];
-    }
-
-    const child = spawn(exec, args, { stdio: 'inherit', cwd: repoRoot, shell: true });
-    child.on('exit', (code) => {
-      if (code === 0) {
-        console.log('[CLI] Runtime daemon successfully initialized and active.');
-      } else {
-        console.error(`[CLI] Bootloader failed with exit code: ${code}`);
-      }
-    });
+    await launchRuntime();
   });
 
 runtime
   .command('stop')
   .description('Stop the runtime service')
   .action(async () => {
-    const isRunning = await pingRuntime();
-    if (!isRunning) {
-      console.log('[CLI] Runtime daemon is not running.');
-      return;
+    try {
+      const status = await sendIpcCommand('status', {}, 1000);
+      if (status?.workspacePath !== workspaceManager.getWorkspacePath()) throw new Error('Control channel belongs to a different workspace');
+      await sendIpcCommand('shutdown', {}, 1000);
+      console.log('[CLI] Shutdown request acknowledged.');
+    } catch (error) {
+      console.error('[CLI] Shutdown request failed:', error);
+      process.exitCode = 1;
     }
-    console.log('[CLI] Requesting runtime shutdown daemon endpoint...');
-    
-    const req = http.request({
-      hostname: 'localhost',
-      port: 3005,
-      path: '/api/shutdown',
-      method: 'POST'
-    }, (res) => {
-      if (res.statusCode === 200) {
-        console.log('[CLI] Shutdown request acknowledged. Daemon terminated.');
-      } else {
-        console.error(`[CLI] Shutdown endpoint returned code: ${res.statusCode}`);
-      }
-    });
-    req.on('error', (err) => {
-      console.error('[CLI] Failed to connect to shutdown endpoint:', err.message);
-    });
-    req.end();
   });
 
 runtime
@@ -156,7 +128,7 @@ program
   .action(async (packagePathOrId, options) => {
     try {
       console.log(`[CLI] Installing package "${packagePathOrId}"...`);
-      const txId = await pkgManager.installPackage(packagePathOrId, {
+      const txId = await getPackageManager().installPackage(packagePathOrId, {
         version: options.version,
         repoId: options.repo,
         force: options.force
@@ -175,7 +147,7 @@ program
   .action(async (packageId, options) => {
     try {
       console.log(`[CLI] Removing package "${packageId}"...`);
-      const txId = await pkgManager.removePackage(packageId, {
+      const txId = await getPackageManager().removePackage(packageId, {
         force: options.force
       });
       console.log(`[CLI] Removal succeeded. Transaction ID: ${txId}`);
@@ -193,7 +165,7 @@ program
   .action(async (packageId, options) => {
     try {
       console.log(`[CLI] Updating package "${packageId}"...`);
-      const txId = await pkgManager.updatePackage(packageId, {
+      const txId = await getPackageManager().updatePackage(packageId, {
         version: options.version,
         repoId: options.repo
       });
@@ -209,7 +181,7 @@ program
   .description('Verify integrity and signature of an installed package')
   .action(async (packageId) => {
     try {
-      const ok = await pkgManager.verifyPackage(packageId);
+      const ok = await getPackageManager().verifyPackage(packageId);
       if (ok) {
         console.log(`[CLI] Package "${packageId}" verification: SUCCESS. Integrity and signatures match.`);
       } else {
@@ -228,12 +200,12 @@ program
   .action(async (packageId) => {
     try {
       console.log(`[CLI] Verification in progress for "${packageId}"...`);
-      const ok = await pkgManager.verifyPackage(packageId);
+      const ok = await getPackageManager().verifyPackage(packageId);
       if (ok) {
         console.log(`[CLI] Package is already healthy.`);
       } else {
         console.log(`[CLI] Integrity violation detected. Repairing package via re-installation...`);
-        await pkgManager.installPackage(packageId, { force: true });
+        await getPackageManager().installPackage(packageId, { force: true });
         console.log(`[CLI] Package successfully repaired.`);
       }
     } catch (err: any) {
@@ -247,7 +219,7 @@ program
   .description('Show detailed info for an installed package')
   .action(async (packageId) => {
     try {
-      const info = pkgManager.infoPackage(packageId);
+      const info = getPackageManager().infoPackage(packageId);
       console.log(JSON.stringify(info, null, 2));
     } catch (err: any) {
       console.error(`[CLI] Error retrieving package info: ${err.message}`);
@@ -259,7 +231,7 @@ program
   .command('list')
   .description('List all installed packages')
   .action(async () => {
-    const pkgs = pkgManager.listPackages();
+    const pkgs = getPackageManager().listPackages();
     if (pkgs.length === 0) {
       console.log('No packages installed.');
       return;
@@ -290,7 +262,7 @@ repoCmd
         console.error('[CLI] Error: invalid repository type. Supported: local, git, http, offline');
         process.exit(1);
       }
-      pkgManager.addRepository(id, type, url);
+      getPackageManager().addRepository(id, type, url);
       console.log(`[CLI] Repository "${id}" successfully added.`);
     } catch (err: any) {
       console.error(`[CLI] Failed to add repository: ${err.message}`);
@@ -303,7 +275,7 @@ repoCmd
   .description('Remove a configured package repository')
   .action(async (id) => {
     try {
-      pkgManager.removeRepository(id);
+      getPackageManager().removeRepository(id);
       console.log(`[CLI] Repository "${id}" successfully removed.`);
     } catch (err: any) {
       console.error(`[CLI] Failed to remove repository: ${err.message}`);
@@ -315,7 +287,7 @@ repoCmd
   .command('list')
   .description('List configured repositories')
   .action(async () => {
-    const list = pkgManager.getRepositories();
+    const list = getPackageManager().getRepositories();
     if (list.length === 0) {
       console.log('No repositories configured.');
       return;
@@ -341,27 +313,18 @@ program
     const runtimeActive = await pingRuntime();
     console.log(`[Doctor] Background Runtime: [${runtimeActive ? 'ACTIVE' : 'INACTIVE'}]`);
 
-    const packages = pkgManager.listPackages();
+    const packages = getPackageManager().listPackages();
     console.log(`[Doctor] Installed Packages: ${packages.length} registered.`);
     console.log('==============================');
   });
 
 // ─── 4. IPC HELPER AND ENGINE COMMANDS ───
 
-function getIpcPath(workspacePath: string): string {
-  if (process.platform === 'win32') {
-    return '\\\\.\\pipe\\aegis_kernel_v1';
-  } else {
-    return path.join(workspacePath, 'runtime', 'aegis_kernel_v1.sock');
-  }
-}
-
-function sendIpcCommand(command: string, payload: any = {}): Promise<any> {
+function sendIpcCommand(command: string, payload: any = {}, timeoutMs?: number): Promise<any> {
   return new Promise((resolve, reject) => {
-    const workspacePath = path.resolve(repoRoot, 'workspace');
-    const ipcPath = getIpcPath(workspacePath);
+    const ipcPath = getIpcPath(workspaceManager.getWorkspacePath());
     const req = {
-      version: '1.0.0',
+      version: CURRENT_IPC_VERSION,
       requestId: crypto.randomUUID(),
       command,
       payload
@@ -371,9 +334,18 @@ function sendIpcCommand(command: string, payload: any = {}): Promise<any> {
       client.write(JSON.stringify(req));
     });
 
-    client.on('data', (data) => {
+    if (timeoutMs !== undefined) {
+      client.setTimeout(timeoutMs, () => client.destroy(new Error('Control channel request timed out')));
+    }
+    let body = '';
+    client.setEncoding('utf8');
+    client.on('data', data => { body += data; });
+    client.once('end', () => {
       try {
-        const resp = JSON.parse(data.toString());
+        const resp = JSON.parse(body);
+        if (resp.version !== req.version || resp.requestId !== req.requestId || resp.command !== command) {
+          throw new Error('Unexpected control channel response');
+        }
         if (resp.error) {
           reject(new Error(resp.error));
         } else {
@@ -385,8 +357,9 @@ function sendIpcCommand(command: string, payload: any = {}): Promise<any> {
     });
 
     client.on('error', (err) => {
-      reject(new Error(`Control channel connection failed: ${err.message}. Ensure Runtime Daemon is running.`));
+      reject(new Error(`Control channel connection failed: ${err.message}. Ensure Runtime Daemon is running.`, { cause: err }));
     });
+    client.once('close', () => reject(new Error('Control channel closed before completing the request')));
   });
 }
 
@@ -397,7 +370,7 @@ engine
   .description('List all registered engines from the registry')
   .action(() => {
     try {
-      const engines = pkgManager.listEngines();
+      const engines = getPackageManager().listEngines();
       if (engines.length === 0) {
         console.log('No engines registered in registry.');
         return;
@@ -418,7 +391,7 @@ engine
   .action(async (engineId) => {
     try {
       console.log(`[CLI] Enabling engine "${engineId}"...`);
-      await pkgManager.enableEngine(engineId);
+      await getPackageManager().enableEngine(engineId);
       console.log(`[CLI] Engine "${engineId}" enabled successfully.`);
     } catch (err: any) {
       console.error(`[CLI] Failed to enable engine: ${err.message}`);
@@ -432,7 +405,7 @@ engine
   .action(async (engineId) => {
     try {
       console.log(`[CLI] Disabling engine "${engineId}"...`);
-      await pkgManager.disableEngine(engineId);
+      await getPackageManager().disableEngine(engineId);
       console.log(`[CLI] Engine "${engineId}" disabled successfully.`);
     } catch (err: any) {
       console.error(`[CLI] Failed to disable engine: ${err.message}`);
@@ -445,7 +418,7 @@ engine
   .description('Display detailed registry metadata for an engine')
   .action((engineId) => {
     try {
-      const engines = pkgManager.listEngines();
+      const engines = getPackageManager().listEngines();
       const target = engines.find(e => e.id.toLowerCase() === engineId.toLowerCase());
       if (!target) {
         console.error(`[CLI] Engine "${engineId}" not found in registry.`);
@@ -669,4 +642,14 @@ nodeCmd
     }
   });
 
-program.parse(process.argv);
+registerAgentCommands(program, {
+  sendIpcCommand,
+  launchRuntime,
+  workspacePath: () => workspaceManager.getWorkspacePath(),
+  desktop: new DesktopAgent(repoRoot, workspaceManager.getWorkspacePath())
+});
+
+void program.parseAsync(process.argv).catch(error => {
+  console.error('[CLI]', error instanceof Error ? error.message : String(error));
+  process.exitCode = 1;
+});

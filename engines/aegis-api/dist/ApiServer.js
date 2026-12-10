@@ -9,7 +9,7 @@ import { pluginRegistry } from '@aegis/plugins';
 import { providerManager, providerRegistry } from '@aegis/providers';
 const getMemoryGateway = () => serviceRegistry.get('memoryGateway');
 const PORT = 3005;
-export async function startApiServer() {
+export async function startApiServer({ getStatus, requestShutdown, port = PORT }) {
     console.log('[ApiServer] Kernel is already booted. Starting server loop...');
     const server = http.createServer(async (req, res) => {
         // Add CORS headers
@@ -53,19 +53,18 @@ export async function startApiServer() {
             }
             // Endpoint: GET /api/health
             if (pathname === '/api/health' && req.method === 'GET') {
+                const kernelStatus = getStatus();
+                const healthy = kernelStatus === 'ACTIVE';
                 res.setHeader('Content-Type', 'application/json');
-                res.writeHead(200);
-                res.end(JSON.stringify({ status: 'HEALTHY', version: '1.0.0' }));
+                res.writeHead(healthy ? 200 : 503);
+                res.end(JSON.stringify({ status: healthy ? 'HEALTHY' : kernelStatus, version: '1.0.0' }));
                 return;
             }
             // Endpoint: POST /api/shutdown
             if (pathname === '/api/shutdown' && req.method === 'POST') {
                 res.setHeader('Content-Type', 'application/json');
                 res.writeHead(200);
-                res.end(JSON.stringify({ success: true, message: 'Shutdown initiated' }));
-                setTimeout(() => {
-                    process.exit(0);
-                }, 500);
+                res.end(JSON.stringify({ success: true, message: 'Shutdown initiated' }), requestShutdown);
                 return;
             }
             // Endpoint: GET /api/sessions
@@ -452,7 +451,16 @@ export async function startApiServer() {
         }
     });
     // Bind explicitly to 127.0.0.1 loopback to guarantee IPv4 access
-    server.listen(PORT, '127.0.0.1', () => {
-        console.log(`[API Server] AEGIS HTTP API is listening on http://127.0.0.1:${PORT}`);
+    await new Promise((resolve, reject) => {
+        server.once('error', reject);
+        server.listen(port, '127.0.0.1', () => {
+            server.off('error', reject);
+            resolve();
+        });
     });
+    const address = server.address();
+    if (address && typeof address !== 'string') {
+        console.log(`[API Server] AEGIS HTTP API is listening on http://127.0.0.1:${address.port}`);
+    }
+    return server;
 }

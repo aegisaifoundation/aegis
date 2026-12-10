@@ -1,11 +1,13 @@
 import { test } from 'node:test';
+import { setupMemoryEngine } from '../helpers/setupMemoryEngine.js';
+import { runtimeStateManager, workspaceManager } from '@aegis/runtime';
 import assert from 'node:assert';
 import fs from 'fs/promises';
 import path from 'path';
-import { runtimeHealthValidator } from '../../aegis-core/src/runtime/RuntimeHealthValidator.js';
-import { runtimeStateManager } from '../../aegis-core/src/runtime/RuntimeStateManager.js';
-import { memoryGateway } from '../../aegis-core/src/memory/MemoryGateway.js';
-import { workspaceManager } from '../../aegis-core/src/runtime/WorkspaceManager.js';
+import { runtimeHealthValidator } from '../../packages/aegis-runtime/dist/services/RuntimeHealthValidator.js';
+import { memoryGateway } from '@aegis/memory';
+
+setupMemoryEngine();
 
 test('RuntimeHealthValidator - full validation suite', async () => {
   const testSessionId = 'test-health-session';
@@ -20,7 +22,7 @@ test('RuntimeHealthValidator - full validation suite', async () => {
   // Set active session for health validator to check
   state.activeSessionId = testSessionId;
   state.mountLease = {
-    sessionId: testSessionId,
+    ownerRuntimeId: state.runtimeId,
     acquiredAt: new Date().toISOString(),
     expiresAt: new Date(Date.now() + 3600000).toISOString() // 1 hour in future
   };

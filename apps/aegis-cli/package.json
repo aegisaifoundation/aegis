@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@aegis/package-manager": "*",
+    "@aegis/runtime": "*",
     "commander": "^12.1.0"
   },
   "devDependencies": {

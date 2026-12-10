@@ -15,6 +15,6 @@ export declare class TransactionManager {
     updateState(state: TransactionJournal['state']): void;
     commit(): Promise<void>;
     rollback(): Promise<void>;
-    recoverOrphanedTransactions(configPath: string): Promise<void>;
+    recoverOrphanedTransactions(configPath: string): Promise<boolean>;
     private saveJournal;
 }

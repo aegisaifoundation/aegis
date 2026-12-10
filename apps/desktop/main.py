@@ -1,17 +1,16 @@
+import argparse
 import os
 import subprocess
-import sys
-import time
-import webbrowser
 import threading
+import webbrowser
 import http.server
-import signal
 import json
-from llama_cpp import Llama
+from pathlib import Path
+from uuid import uuid4
 
 # Constants
 UI_DIR = os.path.dirname(os.path.abspath(__file__))
-AEGIS_CORE_DIR = os.path.join(os.path.dirname(UI_DIR), "aegis-boot")
+REPO_ROOT = Path(__file__).resolve().parents[2]
 # Default port for AEGIS local dashboard web server
 UI_PORT = 5001
 
@@ -43,6 +42,8 @@ class GGUFModelManager:
                 self.llm = None
                 
             try:
+                from llama_cpp import Llama
+
                 self.llm = Llama(
                     model_path=self.model_path,
                     lora_path=lora_path,
@@ -210,94 +211,60 @@ class UIRequestHandler(http.server.SimpleHTTPRequestHandler):
         self.send_response(404)
         self.end_headers()
 
-def start_ui_server(port):
-    server_address = ('', port)
-    httpd = http.server.ThreadingHTTPServer(server_address, UIRequestHandler)
-    print(f"[Python Server] Web UI is hosted at http://127.0.0.1:{port}")
-    httpd.serve_forever()
+def start_ui_server(port, state_path=None, open_browser=False):
+    with http.server.ThreadingHTTPServer(('127.0.0.1', port), UIRequestHandler) as server:
+        url = f"http://127.0.0.1:{server.server_port}/"
+        print(f"[Agent] Dashboard available at {url}", flush=True)
+        if state_path is None:
+            server.serve_forever()
+            return
+
+        state_path.parent.mkdir(parents=True, exist_ok=True)
+        instance = uuid4().hex
+        stop_path = state_path.with_suffix(f".{instance}.stop")
+        temporary = state_path.with_suffix(f".{instance}.tmp")
+        temporary.write_text(json.dumps({"pid": os.getpid(), "instance": instance, "url": url}), encoding="utf-8")
+        temporary.replace(state_path)
+        try:
+            if open_browser:
+                webbrowser.open(url)
+            server.timeout = 0.25
+            while not stop_path.exists():
+                server.handle_request()
+        finally:
+            server.server_close()
+            try:
+                state = json.loads(state_path.read_text(encoding="utf-8"))
+                if state.get("instance") == instance:
+                    state_path.unlink(missing_ok=True)
+            except FileNotFoundError:
+                pass
+            stop_path.unlink(missing_ok=True)
+
 
 def main():
-    print("=" * 60)
-    print("                  AEGIS INTEGRATED AGENT UI Launcher")
-    print("=" * 60)
-    print(f"[Launcher] UI Directory: {UI_DIR}")
-    print(f"[Launcher] Aegis Core Directory: {AEGIS_CORE_DIR}")
+    parser = argparse.ArgumentParser(description="Run the AEGIS desktop Agent")
+    parser.add_argument("--workspace", type=Path, default=Path(os.environ.get("AEGIS_WORKSPACE_ROOT", REPO_ROOT / "workspace")))
+    parser.add_argument("--port", type=int, default=int(os.environ.get("AEGIS_DESKTOP_PORT", UI_PORT)))
+    parser.add_argument("--no-browser", action="store_true", help="Serve the dashboard without opening a browser tab")
+    parser.add_argument("--runtime-managed", action="store_true", help=argparse.SUPPRESS)
+    args = parser.parse_args()
+    workspace = args.workspace.resolve()
 
-    # 1. Start Python Web Server in a background thread
-    server_thread = threading.Thread(target=start_ui_server, args=(UI_PORT,), daemon=True)
-    server_thread.start()
-
-    # Give the server a small moment to initialize
-    time.sleep(0.5)
-
-    # 2. Start the Aegis Node process (npm run dev)
-    print("[Launcher] Starting Aegis core agent (npm run dev)...")
-    
-    is_windows = sys.platform.startswith('win')
-    
-    try:
-        node_process = subprocess.Popen(
-            ["npm", "run", "dev"],
-            cwd=AEGIS_CORE_DIR,
-            shell=is_windows,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT,
-            text=True,
-            encoding='utf-8',
-            errors='replace',
-            bufsize=1
+    if not args.runtime_managed:
+        cli = REPO_ROOT / "apps" / "aegis-cli" / "dist" / "index.js"
+        subprocess.run(
+            ["node", str(cli), "agent", "start", "--engine-only"],
+            cwd=REPO_ROOT,
+            env={**os.environ, "AEGIS_WORKSPACE_ROOT": str(workspace)},
+            check=True,
         )
-    except Exception as e:
-        print(f"[Launcher Error] Failed to start Aegis Node process: {e}")
-        sys.exit(1)
 
-    # Function to print output from Node process
-    def stream_node_output():
-        for line in iter(node_process.stdout.readline, ''):
-            sys.stdout.write(f"[Aegis Core] {line}")
-            sys.stdout.flush()
-
-    output_thread = threading.Thread(target=stream_node_output, daemon=True)
-    output_thread.start()
-
-    # 3. Open browser to the UI
-    print(f"[Launcher] Opening UI in browser at http://127.0.0.1:{UI_PORT}...")
-    webbrowser.open(f"http://127.0.0.1:{UI_PORT}")
-
-    # 4. Handle clean shutdown on Ctrl+C / Signal termination
-    def shutdown_gracefully(signum, frame):
-        print("\n[Launcher] Shutting down UI and Aegis Node process...")
-        if node_process:
-            try:
-                if is_windows:
-                    subprocess.call(['taskkill', '/F', '/T', '/PID', str(node_process.pid)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-                else:
-                    node_process.terminate()
-                    node_process.wait(timeout=2)
-            except Exception as e:
-                print(f"[Launcher] Error terminating Aegis process: {e}")
-        print("[Launcher] Exited.")
-        sys.exit(0)
-
-    signal.signal(signal.SIGINT, shutdown_gracefully)
-    signal.signal(signal.SIGTERM, shutdown_gracefully)
-
-    # Keep main thread alive and monitor Node process
     try:
-        bootloader_finished = False
-        while True:
-            if not bootloader_finished:
-                ret_code = node_process.poll()
-                if ret_code is not None:
-                    if ret_code == 0:
-                        print("\n[Launcher] Aegis core bootstrap finished. Keeping UI web server alive...")
-                        bootloader_finished = True
-                    else:
-                        print(f"\n[Launcher Error] Aegis core process failed with exit code {ret_code}.")
-                        break
-            time.sleep(1)
+        start_ui_server(args.port, workspace / "runtime" / "desktop-agent.json", not args.no_browser)
     except KeyboardInterrupt:
-        shutdown_gracefully(None, None)
+        pass
+
 
 if __name__ == "__main__":
     main()

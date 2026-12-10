@@ -4,7 +4,7 @@ import { promptBuilder } from './PromptBuilder.js';
 import { memoryGateway } from '@aegis/memory';
 
 export class MessageFormatter {
-  async formatMessages(messages: Message[]): Promise<ChatMessage[]> {
+  async formatMessages(messages: Message[], sessionId?: string): Promise<ChatMessage[]> {
     const formatted: ChatMessage[] = [];
 
     // 1. Fetch system rules
@@ -12,11 +12,13 @@ export class MessageFormatter {
 
     // 2. Fetch runtime state
     let runtimeStateStr = 'None';
+    let promptSessionId = sessionId;
     const runtimeStateManager: any = serviceRegistry.get('runtimeStateManager');
     try {
       const state = await runtimeStateManager.loadState();
+      promptSessionId ??= state.activeSessionId;
       runtimeStateStr = [
-        `Active Session: ${state.activeSessionId || 'None'}`,
+        `Active Session: ${promptSessionId || 'None'}`,
         `Runtime Epoch: ${state.runtimeEpoch || 0}`,
         `Runtime Lock State: ${state.runtimeLockState || 'IDLE'}`,
         `Runtime Health Status: ${state.runtimeHealthStatus || 'HEALTHY'}`
@@ -29,10 +31,9 @@ export class MessageFormatter {
     let workingMemoryStr = 'None';
     let sessionMemoryStr = 'None';
     try {
-      const state = await runtimeStateManager.loadState();
-      if (state.activeSessionId) {
-        workingMemoryStr = await memoryGateway.getWorkingMemory(state.activeSessionId);
-        sessionMemoryStr = await memoryGateway.getSessionMemory(state.activeSessionId);
+      if (promptSessionId) {
+        workingMemoryStr = await memoryGateway.getWorkingMemory(promptSessionId);
+        sessionMemoryStr = await memoryGateway.getSessionMemory(promptSessionId);
       }
     } catch (err: any) {
       // ignore

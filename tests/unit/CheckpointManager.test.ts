@@ -1,12 +1,13 @@
 import { test } from 'node:test';
+import { setupMemoryEngine } from '../helpers/setupMemoryEngine.js';
+import { checkpointManager, runtimeStateManager, workspaceManager } from '@aegis/runtime';
 import assert from 'node:assert';
-import { checkpointManager } from '../../aegis-core/src/runtime/CheckpointManager.js';
-import { runtimeStateManager } from '../../aegis-core/src/runtime/RuntimeStateManager.js';
-import { memoryGateway } from '../../aegis-core/src/memory/MemoryGateway.js';
-import { workspaceManager } from '../../aegis-core/src/runtime/WorkspaceManager.js';
+import { memoryGateway } from '@aegis/memory';
 import { cleanupTestEnvironment } from '../helpers/cleanup.js';
 import fs from 'fs/promises';
 import path from 'path';
+
+setupMemoryEngine();
 
 test('CheckpointManager - create and restore checkpoints', async () => {
   await cleanupTestEnvironment();
@@ -59,7 +60,7 @@ test('CheckpointManager - create and restore checkpoints', async () => {
 
     // Cleanup checkpoint files
     const cpDir = path.resolve(path.dirname(workspaceManager.getWorkspacePath()), 'runtime/checkpoints');
-    await fs.rm(path.join(cpDir, `${cpName}_runtime.json`), { force: true }).catch(() => {});
+    await fs.rm(path.join(cpDir, `${cpName}.json`), { force: true }).catch(() => {});
     await fs.rm(path.join(cpDir, `${cpName}_session_${testSessionId}.json`), { force: true }).catch(() => {});
   }
 });

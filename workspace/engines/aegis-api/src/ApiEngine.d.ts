@@ -2,6 +2,7 @@ import { IEngine, IEngineMetadata, IRuntimeContext_v1, EngineHealthReport } from
 export declare class ApiEngine implements IEngine {
     readonly metadata: IEngineMetadata;
     private context;
+    private server?;
     initialize(context: IRuntimeContext_v1): Promise<void>;
     configure(config: Record<string, any>): Promise<void>;
     start(): Promise<void>;

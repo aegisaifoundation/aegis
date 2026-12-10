@@ -1,0 +1,561 @@
+{
+  "apps/aegis-boot": {
+    "name": "aegis-boot",
+    "entry": "dist/index.js",
+    "internalDependencies": {
+      "dependencies": [
+        "@aegis/runtime",
+        "@aegis/sdk"
+      ],
+      "devDependencies": [],
+      "peerDependencies": [],
+      "optionalDependencies": []
+    }
+  },
+  "apps/aegis-builder": {
+    "name": "aegis-builder",
+    "entry": "dist/index.js",
+    "internalDependencies": {
+      "dependencies": [
+        "@aegis/package-manager"
+      ],
+      "devDependencies": [],
+      "peerDependencies": [],
+      "optionalDependencies": []
+    }
+  },
+  "apps/aegis-cli": {
+    "name": "aegis-cli",
+    "entry": "dist/index.js",
+    "internalDependencies": {
+      "dependencies": [
+        "@aegis/package-manager",
+        "@aegis/runtime"
+      ],
+      "devDependencies": [],
+      "peerDependencies": [],
+      "optionalDependencies": []
+    }
+  },
+  "apps/terminal": {
+    "name": "aegis-terminal",
+    "entry": null,
+    "internalDependencies": {
+      "dependencies": [],
+      "devDependencies": [],
+      "peerDependencies": [],
+      "optionalDependencies": []
+    }
+  },
+  "packages/aegis-agent": {
+    "name": "@aegis/agent",
+    "entry": "./dist/index.js",
+    "internalDependencies": {
+      "dependencies": [
+        "@aegis/memory",
+        "@aegis/plugins",
+        "@aegis/providers",
+        "@aegis/runtime",
+        "@aegis/sdk",
+        "@aegis/skills",
+        "@aegis/tools"
+      ],
+      "devDependencies": [],
+      "peerDependencies": [],
+      "optionalDependencies": []
+    }
+  },
+  "packages/aegis-api": {
+    "name": "@aegis/api",
+    "entry": "./dist/index.js",
+    "internalDependencies": {
+      "dependencies": [
+        "@aegis/plugins",
+        "@aegis/providers",
+        "@aegis/runtime",
+        "@aegis/sdk",
+        "@aegis/skills",
+        "@aegis/tools"
+      ],
+      "devDependencies": [],
+      "peerDependencies": [],
+      "optionalDependencies": []
+    }
+  },
+  "packages/aegis-builder": {
+    "name": "@aegis/builder",
+    "entry": "./dist/index.js",
+    "internalDependencies": {
+      "dependencies": [
+        "@aegis/runtime",
+        "@aegis/sdk"
+      ],
+      "devDependencies": [],
+      "peerDependencies": [],
+      "optionalDependencies": []
+    }
+  },
+  "packages/aegis-collaboration": {
+    "name": "@aegis/collaboration",
+    "entry": "./dist/index.js",
+    "internalDependencies": {
+      "dependencies": [
+        "@aegis/package-manager",
+        "@aegis/runtime",
+        "@aegis/sdk"
+      ],
+      "devDependencies": [],
+      "peerDependencies": [],
+      "optionalDependencies": []
+    }
+  },
+  "packages/aegis-collective-intelligence": {
+    "name": "@aegis/collective-intelligence",
+    "entry": "./dist/index.js",
+    "internalDependencies": {
+      "dependencies": [
+        "@aegis/collaboration",
+        "@aegis/runtime",
+        "@aegis/sdk"
+      ],
+      "devDependencies": [],
+      "peerDependencies": [],
+      "optionalDependencies": []
+    }
+  },
+  "packages/aegis-data": {
+    "name": "@aegis/data",
+    "entry": "./dist/index.js",
+    "internalDependencies": {
+      "dependencies": [
+        "@aegis/providers",
+        "@aegis/runtime",
+        "@aegis/sdk",
+        "@aegis/skills",
+        "@aegis/tools"
+      ],
+      "devDependencies": [],
+      "peerDependencies": [],
+      "optionalDependencies": []
+    }
+  },
+  "packages/aegis-distributed-inference": {
+    "name": "@aegis/distributed-inference",
+    "entry": "dist/index.js",
+    "internalDependencies": {
+      "dependencies": [
+        "@aegis/runtime",
+        "@aegis/sdk"
+      ],
+      "devDependencies": [],
+      "peerDependencies": [],
+      "optionalDependencies": []
+    }
+  },
+  "packages/aegis-distributed-intelligence": {
+    "name": "@aegis/distributed-intelligence",
+    "entry": "dist/index.js",
+    "internalDependencies": {
+      "dependencies": [
+        "@aegis/sdk"
+      ],
+      "devDependencies": [],
+      "peerDependencies": [],
+      "optionalDependencies": []
+    }
+  },
+  "packages/aegis-distributed-learning": {
+    "name": "@aegis/distributed-learning",
+    "entry": "dist/index.js",
+    "internalDependencies": {
+      "dependencies": [
+        "@aegis/runtime",
+        "@aegis/sdk"
+      ],
+      "devDependencies": [],
+      "peerDependencies": [],
+      "optionalDependencies": []
+    }
+  },
+  "packages/aegis-federated-learning": {
+    "name": "@aegis/federated-learning",
+    "entry": "dist/index.js",
+    "internalDependencies": {
+      "dependencies": [
+        "@aegis/runtime",
+        "@aegis/sdk"
+      ],
+      "devDependencies": [],
+      "peerDependencies": [],
+      "optionalDependencies": []
+    }
+  },
+  "packages/aegis-knowledge-sync": {
+    "name": "@aegis/knowledge-sync",
+    "entry": "dist/index.js",
+    "internalDependencies": {
+      "dependencies": [
+        "@aegis/runtime",
+        "@aegis/sdk"
+      ],
+      "devDependencies": [],
+      "peerDependencies": [],
+      "optionalDependencies": []
+    }
+  },
+  "packages/aegis-memory": {
+    "name": "@aegis/memory",
+    "entry": "./dist/index.js",
+    "internalDependencies": {
+      "dependencies": [
+        "@aegis/providers",
+        "@aegis/runtime",
+        "@aegis/sdk",
+        "@aegis/skills",
+        "@aegis/tools"
+      ],
+      "devDependencies": [],
+      "peerDependencies": [],
+      "optionalDependencies": []
+    }
+  },
+  "packages/aegis-node": {
+    "name": "@aegis/node",
+    "entry": "./dist/index.js",
+    "internalDependencies": {
+      "dependencies": [
+        "@aegis/package-manager",
+        "@aegis/runtime",
+        "@aegis/sdk"
+      ],
+      "devDependencies": [],
+      "peerDependencies": [],
+      "optionalDependencies": []
+    }
+  },
+  "packages/aegis-package-manager": {
+    "name": "@aegis/package-manager",
+    "entry": "dist/index.js",
+    "internalDependencies": {
+      "dependencies": [
+        "@aegis/sdk"
+      ],
+      "devDependencies": [],
+      "peerDependencies": [],
+      "optionalDependencies": []
+    }
+  },
+  "packages/aegis-plugins": {
+    "name": "@aegis/plugins",
+    "entry": "./dist/index.js",
+    "internalDependencies": {
+      "dependencies": [
+        "@aegis/providers",
+        "@aegis/runtime",
+        "@aegis/tools"
+      ],
+      "devDependencies": [],
+      "peerDependencies": [],
+      "optionalDependencies": []
+    }
+  },
+  "packages/aegis-providers": {
+    "name": "@aegis/providers",
+    "entry": "./dist/index.js",
+    "internalDependencies": {
+      "dependencies": [
+        "@aegis/runtime"
+      ],
+      "devDependencies": [],
+      "peerDependencies": [],
+      "optionalDependencies": []
+    }
+  },
+  "packages/aegis-runtime": {
+    "name": "@aegis/runtime",
+    "entry": "./dist/index.js",
+    "internalDependencies": {
+      "dependencies": [
+        "@aegis/sdk"
+      ],
+      "devDependencies": [],
+      "peerDependencies": [],
+      "optionalDependencies": []
+    }
+  },
+  "packages/aegis-sdk": {
+    "name": "@aegis/sdk",
+    "entry": "./dist/index.js",
+    "internalDependencies": {
+      "dependencies": [],
+      "devDependencies": [],
+      "peerDependencies": [],
+      "optionalDependencies": []
+    }
+  },
+  "packages/aegis-skills": {
+    "name": "@aegis/skills",
+    "entry": "./dist/index.js",
+    "internalDependencies": {
+      "dependencies": [
+        "@aegis/providers",
+        "@aegis/runtime",
+        "@aegis/tools"
+      ],
+      "devDependencies": [],
+      "peerDependencies": [],
+      "optionalDependencies": []
+    }
+  },
+  "packages/aegis-swarm-learning": {
+    "name": "@aegis/swarm-learning",
+    "entry": "dist/index.js",
+    "internalDependencies": {
+      "dependencies": [
+        "@aegis/runtime",
+        "@aegis/sdk"
+      ],
+      "devDependencies": [],
+      "peerDependencies": [],
+      "optionalDependencies": []
+    }
+  },
+  "packages/aegis-tools": {
+    "name": "@aegis/tools",
+    "entry": "./dist/index.js",
+    "internalDependencies": {
+      "dependencies": [
+        "@aegis/runtime"
+      ],
+      "devDependencies": [],
+      "peerDependencies": [],
+      "optionalDependencies": []
+    }
+  },
+  "packages/aegis-training-engine": {
+    "name": "@aegis/training-engine",
+    "entry": "dist/index.js",
+    "internalDependencies": {
+      "dependencies": [
+        "@aegis/runtime",
+        "@aegis/sdk"
+      ],
+      "devDependencies": [],
+      "peerDependencies": [],
+      "optionalDependencies": []
+    }
+  },
+  "packages/aegis-unified-platform": {
+    "name": "@aegis/unified-platform",
+    "entry": "./dist/index.js",
+    "internalDependencies": {
+      "dependencies": [
+        "@aegis/package-manager",
+        "@aegis/runtime",
+        "@aegis/sdk"
+      ],
+      "devDependencies": [],
+      "peerDependencies": [],
+      "optionalDependencies": []
+    }
+  },
+  "workspace/engines/aegis-agent": {
+    "name": "@aegis/agent",
+    "entry": "./dist/index.js",
+    "internalDependencies": {
+      "dependencies": [
+        "@aegis/memory",
+        "@aegis/plugins",
+        "@aegis/providers",
+        "@aegis/runtime",
+        "@aegis/sdk",
+        "@aegis/skills",
+        "@aegis/tools"
+      ],
+      "devDependencies": [],
+      "peerDependencies": [],
+      "optionalDependencies": []
+    }
+  },
+  "workspace/engines/aegis-api": {
+    "name": "@aegis/api",
+    "entry": "./dist/index.js",
+    "internalDependencies": {
+      "dependencies": [
+        "@aegis/plugins",
+        "@aegis/providers",
+        "@aegis/runtime",
+        "@aegis/sdk",
+        "@aegis/skills",
+        "@aegis/tools"
+      ],
+      "devDependencies": [],
+      "peerDependencies": [],
+      "optionalDependencies": []
+    }
+  },
+  "workspace/engines/aegis-collaboration": {
+    "name": "@aegis/collaboration",
+    "entry": "./dist/index.js",
+    "internalDependencies": {
+      "dependencies": [
+        "@aegis/package-manager",
+        "@aegis/runtime",
+        "@aegis/sdk"
+      ],
+      "devDependencies": [],
+      "peerDependencies": [],
+      "optionalDependencies": []
+    }
+  },
+  "workspace/engines/aegis-collective-intelligence": {
+    "name": "@aegis/collective-intelligence",
+    "entry": "./dist/index.js",
+    "internalDependencies": {
+      "dependencies": [
+        "@aegis/collaboration",
+        "@aegis/runtime",
+        "@aegis/sdk"
+      ],
+      "devDependencies": [],
+      "peerDependencies": [],
+      "optionalDependencies": []
+    }
+  },
+  "workspace/engines/aegis-data": {
+    "name": "@aegis/data",
+    "entry": "./dist/index.js",
+    "internalDependencies": {
+      "dependencies": [
+        "@aegis/providers",
+        "@aegis/runtime",
+        "@aegis/sdk",
+        "@aegis/skills",
+        "@aegis/tools"
+      ],
+      "devDependencies": [],
+      "peerDependencies": [],
+      "optionalDependencies": []
+    }
+  },
+  "workspace/engines/aegis-distributed-inference": {
+    "name": "@aegis/distributed-inference",
+    "entry": "dist/index.js",
+    "internalDependencies": {
+      "dependencies": [
+        "@aegis/runtime",
+        "@aegis/sdk"
+      ],
+      "devDependencies": [],
+      "peerDependencies": [],
+      "optionalDependencies": []
+    }
+  },
+  "workspace/engines/aegis-distributed-learning": {
+    "name": "@aegis/distributed-learning",
+    "entry": "dist/index.js",
+    "internalDependencies": {
+      "dependencies": [
+        "@aegis/runtime",
+        "@aegis/sdk"
+      ],
+      "devDependencies": [],
+      "peerDependencies": [],
+      "optionalDependencies": []
+    }
+  },
+  "workspace/engines/aegis-federated-learning": {
+    "name": "@aegis/federated-learning",
+    "entry": "dist/index.js",
+    "internalDependencies": {
+      "dependencies": [
+        "@aegis/runtime",
+        "@aegis/sdk"
+      ],
+      "devDependencies": [],
+      "peerDependencies": [],
+      "optionalDependencies": []
+    }
+  },
+  "workspace/engines/aegis-knowledge-sync": {
+    "name": "@aegis/knowledge-sync",
+    "entry": "dist/index.js",
+    "internalDependencies": {
+      "dependencies": [
+        "@aegis/runtime",
+        "@aegis/sdk"
+      ],
+      "devDependencies": [],
+      "peerDependencies": [],
+      "optionalDependencies": []
+    }
+  },
+  "workspace/engines/aegis-memory": {
+    "name": "@aegis/memory",
+    "entry": "./dist/index.js",
+    "internalDependencies": {
+      "dependencies": [
+        "@aegis/providers",
+        "@aegis/runtime",
+        "@aegis/sdk",
+        "@aegis/skills",
+        "@aegis/tools"
+      ],
+      "devDependencies": [],
+      "peerDependencies": [],
+      "optionalDependencies": []
+    }
+  },
+  "workspace/engines/aegis-swarm-learning": {
+    "name": "@aegis/swarm-learning",
+    "entry": "dist/index.js",
+    "internalDependencies": {
+      "dependencies": [
+        "@aegis/runtime",
+        "@aegis/sdk"
+      ],
+      "devDependencies": [],
+      "peerDependencies": [],
+      "optionalDependencies": []
+    }
+  },
+  "workspace/engines/aegis-training-engine": {
+    "name": "@aegis/training-engine",
+    "entry": "dist/index.js",
+    "internalDependencies": {
+      "dependencies": [
+        "@aegis/runtime",
+        "@aegis/sdk"
+      ],
+      "devDependencies": [],
+      "peerDependencies": [],
+      "optionalDependencies": []
+    }
+  },
+  "workspace/engines/aegis-unified-platform": {
+    "name": "@aegis/unified-platform",
+    "entry": "./dist/index.js",
+    "internalDependencies": {
+      "dependencies": [
+        "@aegis/package-manager",
+        "@aegis/runtime",
+        "@aegis/sdk"
+      ],
+      "devDependencies": [],
+      "peerDependencies": [],
+      "optionalDependencies": []
+    }
+  },
+  "workspace/engines/distributed-intelligence": {
+    "name": "@aegis/distributed-intelligence",
+    "entry": "dist/index.js",
+    "internalDependencies": {
+      "dependencies": [
+        "@aegis/sdk"
+      ],
+      "devDependencies": [],
+      "peerDependencies": [],
+      "optionalDependencies": []
+    }
+  }
+}

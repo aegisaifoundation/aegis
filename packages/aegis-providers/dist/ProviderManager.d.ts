@@ -2,6 +2,7 @@ import { Provider, ChatMessage } from './Provider.js';
 export declare class ProviderManager {
     private activeProviderName;
     private fallbackProviderName;
+    private allowProviderFallback;
     private _providerInstanceOverride;
     initialize(): Promise<void>;
     getActiveProviderName(): string;

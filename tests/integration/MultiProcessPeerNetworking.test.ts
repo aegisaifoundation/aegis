@@ -11,7 +11,7 @@ function spawnChild(name: string, port: number, nodeDir: string): { child: Child
   const childScript = path.resolve(__dirname, 'MultiProcessChildNode.ts');
 
   const child = fork(childScript, [], {
-    execArgv: ['--import', 'tsx'],
+    execArgv: ['--import', import.meta.resolve('tsx')],
     env: {
       ...process.env,
       NODE_NAME: name,

@@ -210,22 +210,24 @@ Swarm Learning removes the single-point-of-failure Coordinator. Instead, nodes p
 
 ## How to Run AEGIS
 
+Follow the [AEGIS operator guide](docs/guide_operations.md#1-install-the-windows-command-on-path) to put `aegis` on PATH.
+
 1. **Start the Daemon (Core Runtime)**:
    You can start the background runtime daemon using the official AEGIS CLI:
    ```bash
-   node .\apps\aegis-cli\dist\index.js runtime start
+   aegis runtime start
    ```
    *This initializes the bootloader, audits available package dependencies, and starts the background runtime daemon.*
 
 2. **Verify Engine Health**:
    Query active engine statuses to verify all modules loaded successfully:
    ```bash
-   node .\apps\aegis-cli\dist\index.js engine list
+   aegis engine list
    ```
 
 3. **Start the Desktop Application UI**:
    ```bash
-   python apps/desktop/main.py
+   aegis agent start
    ```
    *Navigate your browser to **`http://localhost:5001`** to open the user interface console.*
 

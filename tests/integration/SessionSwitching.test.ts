@@ -1,12 +1,14 @@
 import { test } from 'node:test';
+import { setupMemoryEngine } from '../helpers/setupMemoryEngine.js';
+import { runtimeSessionManager, runtimeStateManager } from '@aegis/runtime';
 import assert from 'node:assert';
-import { runtimeSessionManager } from '../../aegis-core/src/runtime/RuntimeSessionManager.js';
-import { runtimeStateManager } from '../../aegis-core/src/runtime/RuntimeStateManager.js';
-import { sessionStateManager } from '../../aegis-core/src/runtime/SessionStateManager.js';
-import { memoryGateway } from '../../aegis-core/src/memory/MemoryGateway.js';
-import { messageFormatter } from '../../aegis-core/src/agent/MessageFormatter.js';
-import { runtimeHealthValidator } from '../../aegis-core/src/runtime/RuntimeHealthValidator.js';
+import { sessionStateManager } from '../../packages/aegis-runtime/dist/services/SessionStateManager.js';
+import { memoryGateway } from '@aegis/memory';
+import { messageFormatter } from '../../packages/aegis-agent/dist/MessageFormatter.js';
+import { runtimeHealthValidator } from '../../packages/aegis-runtime/dist/services/RuntimeHealthValidator.js';
 import { cleanupTestEnvironment } from '../helpers/cleanup.js';
+
+setupMemoryEngine();
 
 test('Integration - Session Switching and Prompt Injection', async () => {
   await cleanupTestEnvironment();
@@ -65,7 +67,7 @@ test('Integration - Session Switching and Prompt Injection', async () => {
     assert.ok(systemMessage.content.includes('Active Session: session-integration-a'));
     assert.ok(systemMessage.content.includes('# WORKING MEMORY PROJECTION'));
     assert.ok(systemMessage.content.includes('Objective A'));
-    assert.ok(systemMessage.content.includes('Task A1'));
+    assert.match(await memoryGateway.getTask(sessionA), /Task A1/);
 
     // 3. Checkout Session B
     await runtimeSessionManager.checkoutSession(sessionB);
@@ -84,7 +86,8 @@ test('Integration - Session Switching and Prompt Injection', async () => {
     systemMessage = formattedMessages[0];
     assert.ok(systemMessage.content.includes('Active Session: session-integration-b'));
     assert.ok(systemMessage.content.includes('Objective B'));
-    assert.ok(systemMessage.content.includes('Task B1'));
+    assert.ok(!systemMessage.content.includes('Objective A'));
+    assert.match(await memoryGateway.getTask(sessionB), /Task B1/);
 
   } finally {
     // Shutdown watchdog/heartbeat timers to let the process exit cleanly

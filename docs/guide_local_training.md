@@ -16,9 +16,9 @@ Run the installer helper to register all default engines in your active workspac
 node register-default-engines.mjs
 ```
 
-Verify that `aegis-training-engine` is listed and enabled:
+After [putting `aegis` on PATH](guide_operations.md#1-install-the-windows-command-on-path), verify that `aegis-training-engine` is listed and enabled:
 ```bash
-node .\apps\aegis-cli\dist\index.js engine list
+aegis engine list
 ```
 
 ---

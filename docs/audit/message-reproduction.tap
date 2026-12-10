@@ -1,0 +1,43 @@
+TAP version 13
+# [ServiceRegistry] Registering service: runtimeStateManager
+# [AegisMessageRouter] Send attempt 1/1 failed for message aegis-msg://76fdf968-c399-4557-90a9-1ad400725781: Transport unavailable
+# [AegisMessageRouter] Send attempt 1/1 failed for message aegis-msg://3791977c-a4b0-4102-8d3b-514877956f54: Transport unavailable
+# Subtest: transport failure settles acknowledgement and releases its pending slot
+ok 1 - transport failure settles acknowledgement and releases its pending slot
+  ---
+  duration_ms: 1.7538
+  type: 'test'
+  ...
+# Subtest: transport failure releases pending request correlation immediately
+not ok 2 - transport failure releases pending request correlation immediately
+  ---
+  duration_ms: 2.1449
+  type: 'test'
+  location: 'C:\\aegis\\tests\\MessageTransportFailure.test.ts:1:882'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+
+    1 !== 0
+
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 0
+  actual: 1
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (C:\aegis\tests\MessageTransportFailure.test.ts:28:10)
+    async Test.run (node:internal/test_runner/test:1113:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:788:7)
+  ...
+# Error: Test "transport failure settles acknowledgement and releases its pending slot" at tests\\MessageTransportFailure.test.ts:1:504 generated asynchronous activity after the test ended. This activity created the error "Error: Transport unavailable" and would have caused the test to fail, but instead triggered an unhandledRejection event.
+# Error: Test "transport failure releases pending request correlation immediately" at tests\\MessageTransportFailure.test.ts:1:882 generated asynchronous activity after the test ended. This activity created the error "CommunicationError: [AEGIS Communication] REQUEST_TIMEOUT: Request correlation timeout after 200ms for correlationId "aegis-msg://3791977c-a4b0-4102-8d3b-514877956f54"." and would have caused the test to fail, but instead triggered an unhandledRejection event.
+1..2
+# tests 2
+# suites 0
+# pass 1
+# fail 1
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 1079.9449

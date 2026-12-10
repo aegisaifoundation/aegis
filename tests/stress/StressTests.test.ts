@@ -1,15 +1,15 @@
 import { test } from 'node:test';
+import { setupMemoryEngine } from '../helpers/setupMemoryEngine.js';
+import { runtimeSessionManager, runtimeStateManager, checkpointManager, workspaceManager } from '@aegis/runtime';
 import assert from 'node:assert';
-import { runtimeSessionManager } from '../../aegis-core/src/runtime/RuntimeSessionManager.js';
-import { runtimeStateManager } from '../../aegis-core/src/runtime/RuntimeStateManager.js';
-import { sessionStateManager } from '../../aegis-core/src/runtime/SessionStateManager.js';
-import { memoryGateway } from '../../aegis-core/src/memory/MemoryGateway.js';
-import { runtimeHealthValidator } from '../../aegis-core/src/runtime/RuntimeHealthValidator.js';
-import { checkpointManager } from '../../aegis-core/src/runtime/CheckpointManager.js';
+import { sessionStateManager } from '../../packages/aegis-runtime/dist/services/SessionStateManager.js';
+import { memoryGateway } from '@aegis/memory';
+import { runtimeHealthValidator } from '../../packages/aegis-runtime/dist/services/RuntimeHealthValidator.js';
 import { cleanupTestEnvironment } from '../helpers/cleanup.js';
 import fs from 'fs/promises';
 import path from 'path';
-import { workspaceManager } from '../../aegis-core/src/runtime/WorkspaceManager.js';
+
+setupMemoryEngine();
 
 test('Stress - Switching Flood', async () => {
   await cleanupTestEnvironment();
@@ -113,7 +113,7 @@ test('Stress - Corrupted State Restoration', async () => {
     await memoryGateway.deleteSession(sessionCorrupt).catch(() => {});
 
     // Delete checkpoint files
-    await fs.rm(path.join(cpDir, `pre-mutation-checkpoint_runtime.json`), { force: true }).catch(() => {});
+    await fs.rm(path.join(cpDir, 'pre-mutation-checkpoint.json'), { force: true }).catch(() => {});
     await fs.rm(path.join(cpDir, `pre-mutation-checkpoint_session_${sessionCorrupt}.json`), { force: true }).catch(() => {});
   }
 });

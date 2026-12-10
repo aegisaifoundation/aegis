@@ -134,7 +134,7 @@ async function runTests() {
     // 5. Test Versioned IPC Server and protocol triggers
     console.log('[Test 5] Testing Versioned IPC Control Channel...');
     const ipcServer = new IpcServer(path.join(testRoot, 'workspace'));
-    ipcServer.start();
+    await ipcServer.start();
     const ipcPath = getIpcPath(path.join(testRoot, 'workspace'));
     // A. Test Protocol Version Mismatch Check
     await new Promise((resolve, reject) => {
@@ -190,7 +190,7 @@ async function runTests() {
         });
         client.on('error', reject);
     });
-    ipcServer.stop();
+    await ipcServer.stop();
     cleanSandbox();
     console.log('==========================================');
     console.log('🎉 ALL REGISTRY & IPC TESTS PASSED! 🎉');

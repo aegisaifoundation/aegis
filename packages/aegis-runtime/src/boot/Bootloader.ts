@@ -9,10 +9,12 @@ import { serviceRegistry } from '../registry/ServiceRegistry.js';
 import { engineManager, EngineManager } from '../managers/EngineManager.js';
 import { IKernelAPI_v1, KernelStatus, EventEnvelope, INodeIdentity, IRuntimeContext_v1, ILogger } from '@aegis/sdk';
 import { runtimeSessionManager } from '../services/RuntimeSessionManager.js';
+import { IpcServer } from '../transports/IpcServer.js';
 
 export class KernelAPI implements IKernelAPI_v1 {
   readonly version = "1.0.0";
   private _status: KernelStatus = 'INITIALIZING';
+  private shutdownPromise?: Promise<void>;
 
   constructor(private container: Container) {}
 
@@ -38,29 +40,32 @@ export class KernelAPI implements IKernelAPI_v1 {
     return scheduler.schedule(task);
   }
 
-  async shutdown(): Promise<void> {
+  shutdown(): Promise<void> {
+    return this.shutdownPromise ??= this.shutdownServices();
+  }
+
+  private async shutdownServices(): Promise<void> {
     this.setStatus('SHUTTING_DOWN');
     logger.info('System shutdown initiated.', 'system');
-    
-    if (this.container.has('ipcServer')) {
-      const ipcServer = this.container.resolve<any>('ipcServer');
+    const errors: unknown[] = [];
+    for (const cleanup of [
+      () => this.container.has('ipcServer') ? this.container.resolve<IpcServer>('ipcServer').stop() : undefined,
+      () => this.container.has('engineManager') ? this.container.resolve<EngineManager>('engineManager').shutdown() : undefined,
+      () => logger.shutdown()
+    ]) {
       try {
-        ipcServer.stop();
-      } catch {}
+        await cleanup();
+      } catch (error) {
+        errors.push(error);
+      }
     }
-    
-    if (this.container.has('engineManager')) {
-      const engineMgr = this.container.resolve<EngineManager>('engineManager');
-      await engineMgr.shutdownAll();
-    }
-    
-    await logger.shutdown();
     this.setStatus('SAFE_MODE');
+    if (errors.length) throw new AggregateError(errors, 'Kernel shutdown failed');
   }
 }
 
 export class Bootloader {
-  public static async boot(): Promise<KernelAPI> {
+  public static async boot(requestShutdown?: () => void): Promise<KernelAPI> {
     console.log('[Bootloader] Initiating Phase 1: Environment & Platform Detection...');
     
     // Stage 1: Environment Validation
@@ -132,7 +137,11 @@ export class Bootloader {
     const container = new Container();
     
     const kernelApi = new KernelAPI(container);
+    const shutdown = requestShutdown ?? (() => {
+      void kernelApi.shutdown().catch(error => console.error('[Bootloader] Shutdown failed:', error));
+    });
     container.bind('kernelAPI', kernelApi);
+    container.bind('requestShutdown', shutdown);
     container.bind('eventBus', eventBus);
     container.bind('logger', logger);
     container.bind('workspaceManager', workspaceManager);
@@ -152,8 +161,8 @@ export class Bootloader {
 
     // Register ConversationContext service wrapper around memoryGateway history
     const conversationContext = {
-      async addMessage(role: string, content: string, metadata?: any) {
-        const activeSessionId = await runtimeSessionManager.getActiveSession();
+      async addMessage(role: string, content: string, metadata?: any, sessionId?: string) {
+        const activeSessionId = sessionId ?? await runtimeSessionManager.getActiveSession();
         if (!activeSessionId) throw new Error("No active session");
         const message = {
           id: crypto.randomUUID(),
@@ -165,8 +174,8 @@ export class Bootloader {
         const memoryGateway = serviceRegistry.get<any>('memoryGateway');
         await memoryGateway.appendHistory(activeSessionId, message);
       },
-      async getMessages() {
-        const activeSessionId = await runtimeSessionManager.getActiveSession();
+      async getMessages(sessionId?: string) {
+        const activeSessionId = sessionId ?? await runtimeSessionManager.getActiveSession();
         if (!activeSessionId) return [];
         const memoryGateway = serviceRegistry.get<any>('memoryGateway');
         return await memoryGateway.getHistory(activeSessionId);
@@ -204,18 +213,16 @@ export class Bootloader {
       await engineManager.initializeAll(runtimeContext);
       await engineManager.startAll();
       
-      // Start IPC Server control channel
-      try {
-        const { IpcServer } = await import('../transports/IpcServer.js');
-        const ipcServer = new IpcServer(workspaceManager.getWorkspacePath());
-        ipcServer.start();
-        container.bind('ipcServer', ipcServer);
-      } catch (ipcErr: any) {
-        console.error('[Bootloader] Failed to start IPC Control Channel:', ipcErr.message);
-      }
+      const ipcServer = new IpcServer(workspaceManager.getWorkspacePath(), () => kernelApi.status, shutdown);
+      container.bind('ipcServer', ipcServer);
+      await ipcServer.start();
     } catch (err: any) {
-      console.error('[Bootloader] Safe mode triggered due to engine loading failure:', err.message);
-      kernelApi.setStatus('SAFE_MODE');
+      console.error('[Bootloader] Initialization failed:', err);
+      try {
+        await kernelApi.shutdown();
+      } catch (error) {
+        console.error('[Bootloader] Startup rollback failed:', error);
+      }
       return kernelApi;
     }
 

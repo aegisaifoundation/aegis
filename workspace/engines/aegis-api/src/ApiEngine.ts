@@ -1,7 +1,5 @@
-import fs from 'fs';
-import path from 'path';
-import { pathToFileURL } from 'url';
-import { IEngine, IEngineMetadata, IRuntimeContext_v1, EngineHealthReport } from '@aegis/sdk';
+import type { Server } from 'node:http';
+import { IEngine, IEngineMetadata, IRuntimeContext_v1, EngineHealthReport, IKernelAPI_v1 } from '@aegis/sdk';
 
 export class ApiEngine implements IEngine {
   readonly metadata: IEngineMetadata = {
@@ -17,30 +15,7 @@ export class ApiEngine implements IEngine {
   };
 
   private context!: IRuntimeContext_v1;
-  private serverActive = false;
-
-  private getRepositoryRoot(startDir: string): string {
-    let current = path.resolve(startDir);
-    const seen = new Set<string>();
-    while (true) {
-      const packageJson = path.join(current, 'package.json');
-      if (fs.existsSync(packageJson)) {
-        try {
-          const pkg = JSON.parse(fs.readFileSync(packageJson, 'utf8'));
-          if (pkg.name === 'aegis-monorepo') {
-            return current;
-          }
-        } catch (e) {}
-      }
-      const parent = path.dirname(current);
-      if (parent === current || seen.has(parent)) {
-        break;
-      }
-      seen.add(current);
-      current = parent;
-    }
-    return process.cwd();
-  }
+  private server?: Server;
 
   async initialize(context: IRuntimeContext_v1): Promise<void> {
     this.context = context;
@@ -53,9 +28,11 @@ export class ApiEngine implements IEngine {
     this.context.getLogger().info('Starting REST API Server...', 'api');
     try {
       const { startApiServer } = await import('./ApiServer.js');
-      await startApiServer();
-      
-      this.serverActive = true;
+      const kernel = this.context.getService<IKernelAPI_v1>('kernelAPI');
+      this.server = await startApiServer({
+        getStatus: () => kernel.status,
+        requestShutdown: this.context.getService<() => void>('requestShutdown')
+      });
       this.context.getLogger().info('[ApiEngine] REST API Server successfully started.', 'api');
     } catch (err: any) {
       this.context.getLogger().error(`[ApiEngine] Failed to start REST API Server: ${err.message}`, 'api');
@@ -69,7 +46,7 @@ export class ApiEngine implements IEngine {
   
   async health(): Promise<EngineHealthReport> {
     return { 
-      status: this.serverActive ? 'HEALTHY' : 'DEGRADED', 
+      status: this.server?.listening ? 'HEALTHY' : 'DEGRADED',
       latencyMs: 0 
     };
   }
@@ -78,6 +55,13 @@ export class ApiEngine implements IEngine {
   
   async shutdown(): Promise<void> {
     this.context.getLogger().info('[ApiEngine] Shutting down REST API Server.', 'api');
+    const server = this.server;
+    if (!server) return;
+    this.server = undefined;
+    await new Promise<void>((resolve, reject) => {
+      server.close(error => error ? reject(error) : resolve());
+      server.closeIdleConnections();
+    });
   }
   
   async dispose(): Promise<void> {}

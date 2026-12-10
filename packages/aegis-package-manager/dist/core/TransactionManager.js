@@ -149,6 +149,7 @@ export class TransactionManager {
     async recoverOrphanedTransactions(configPath) {
         console.log('[TransactionManager] Running first-boot transaction recovery check...');
         const files = fs.readdirSync(this.journalDir);
+        let recovered = false;
         for (const file of files) {
             if (file.endsWith('_journal.json')) {
                 const filePath = path.join(this.journalDir, file);
@@ -158,6 +159,7 @@ export class TransactionManager {
                         console.warn(`[TransactionManager] Orphaned transaction detected: ${journal.txId} (state: ${journal.state}). Recovering...`);
                         this.currentJournal = journal;
                         await this.rollback();
+                        recovered = true;
                         // Revert runtime.json autoload list to backup if possible
                         if (journal.originalConfig && fs.existsSync(configPath)) {
                             fs.writeFileSync(configPath, JSON.stringify(journal.originalConfig, null, 2), 'utf8');
@@ -170,6 +172,7 @@ export class TransactionManager {
                 }
             }
         }
+        return recovered;
     }
     saveJournal(journal) {
         const journalPath = path.join(this.journalDir, `${journal.txId}_journal.json`);

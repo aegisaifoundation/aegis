@@ -19,7 +19,8 @@ export class PromptBuilder {
         const tools = toolRegistry.getAllTools();
         const plugins = pluginRegistry.list();
         let prompt = `You are Aegis Core Agent, an advanced modular AI orchestrator.\n`;
-        prompt += `You have access to dynamic tools. To execute a task, you MUST use the appropriate tool if available.\n`;
+        prompt += `Answer greetings, arithmetic, and other questions you can solve directly in plain text.\n`;
+        prompt += `Use a tool only when the request requires an action or external information that you cannot provide directly.\n`;
         prompt += `To invoke a tool, output a JSON block wrapped in <tool>...</tool> tags. Do not output anything else in the same turn.\n\n`;
         prompt += `Format structure:\n`;
         prompt += `<tool>{\n`;

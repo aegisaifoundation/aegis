@@ -31,19 +31,8 @@ export class NodeIdentityManager {
     const publicKeyFile = path.join(this.identityPath, 'public.pem');
     const certFile = path.join(this.identityPath, 'cert.pem');
 
-    if (fs.existsSync(metadataFile) && fs.existsSync(privateKeyFile) && fs.existsSync(publicKeyFile) && fs.existsSync(certFile)) {
-      // Identity already exists, load and return it
-      const meta = JSON.parse(fs.readFileSync(metadataFile, 'utf8'));
-      const privateKey = fs.readFileSync(privateKeyFile, 'utf8');
-      const publicKey = fs.readFileSync(publicKeyFile, 'utf8');
-      const certificate = fs.readFileSync(certFile, 'utf8');
-      return {
-        ...meta,
-        privateKey,
-        publicKey,
-        certificate
-      };
-    }
+    const existing = this.load();
+    if (existing) return existing;
 
     // Generate new cryptographic identity
     const uuid = crypto.randomUUID();
@@ -86,11 +75,11 @@ export class NodeIdentityManager {
       fingerprint
     };
 
-    // Save to disk
-    fs.writeFileSync(metadataFile, JSON.stringify(meta, null, 2), 'utf8');
-    fs.writeFileSync(privateKeyFile, privateKey, 'utf8');
+    // Claim the identity before writing metadata so concurrent initialization cannot overwrite it.
+    fs.writeFileSync(privateKeyFile, privateKey, { encoding: 'utf8', flag: 'wx', mode: 0o600 });
     fs.writeFileSync(publicKeyFile, publicKey, 'utf8');
     fs.writeFileSync(certFile, certificate, 'utf8');
+    fs.writeFileSync(metadataFile, JSON.stringify(meta, null, 2), 'utf8');
 
     return {
       ...meta,
@@ -106,8 +95,10 @@ export class NodeIdentityManager {
     const publicKeyFile = path.join(this.identityPath, 'public.pem');
     const certFile = path.join(this.identityPath, 'cert.pem');
 
-    if (!fs.existsSync(metadataFile) || !fs.existsSync(privateKeyFile) || !fs.existsSync(publicKeyFile) || !fs.existsSync(certFile)) {
-      return null;
+    const present = [metadataFile, privateKeyFile, publicKeyFile, certFile].filter(file => fs.existsSync(file));
+    if (present.length === 0) return null;
+    if (present.length !== 4) {
+      throw new Error('Node identity is incomplete. Restore the missing identity files before starting the node.');
     }
 
     const meta = JSON.parse(fs.readFileSync(metadataFile, 'utf8'));

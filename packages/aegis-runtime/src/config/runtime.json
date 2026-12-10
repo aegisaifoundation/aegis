@@ -19,6 +19,12 @@
     "aegis-hello-world"
   ],
   "defaultProvider": "local/ollama",
+  "allowProviderFallback": false,
+  "providers": {
+    "local/ollama": {
+      "model": "qwen2.5:0.5b"
+    }
+  },
   "autoloadTools": [
     "shared/FolderTool",
     "shared/FileTool",
