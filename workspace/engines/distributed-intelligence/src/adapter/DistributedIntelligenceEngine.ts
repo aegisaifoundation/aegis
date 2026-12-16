@@ -77,6 +77,7 @@ export class DistributedIntelligenceEngine implements IEngine, IEngineIpcHost {
   private lifecycle = new EngineLifecycle();
   private context!: IRuntimeContext_v1;
 
+  get communication() { return this.context?.communication; }
   public nodeId = '';
   public nodeName = 'aegis-die-node';
   public port = 9900;
@@ -142,31 +143,40 @@ export class DistributedIntelligenceEngine implements IEngine, IEngineIpcHost {
       this.nodeName,
       this.peerRegistry,
       this.configManager,
-      [this.tcpAdapter, nativeAdapter]
+      this.communication ? [] : [this.tcpAdapter, nativeAdapter]
     );
 
     this.messageRouter = new AegisMessageRouter(this.nodeId, () => this.connectionManager);
     this.connectionManager.setMessageRouter(this.messageRouter);
     this.taskManager = new DistributedTaskManager(this.nodeId, this.messageRouter, this.peerRegistry);
 
-    this.actualMessagePort = await this.tcpAdapter.listen(this.messagePort, this.configManager.get().bindHost);
-    this.configManager.setBoundMsgPort(this.actualMessagePort);
+    if (this.communication) {
+      this.taskManager.useChannel(this.communication);
+      this.communication.handle('capabilities.list', () =>
+        this.taskManager.getCapabilityRegistry().getCapabilities(this.nodeId)?.capabilities ?? []);
+      this.communication.handle('resources.summary', () => ({
+        cpuCount: os.cpus().length, freeMemoryBytes: os.freemem()
+      }));
+    } else {
+      this.actualMessagePort = await this.tcpAdapter.listen(this.messagePort, this.configManager.get().bindHost);
+      this.configManager.setBoundMsgPort(this.actualMessagePort);
 
-    this.lanDiscoveryProvider = new LanDiscoveryProvider(
-      this.nodeId,
-      this.nodeName,
-      () => [
-        { transport: 'tcp', port: this.actualMessagePort || this.messagePort, priority: 1 },
-        { transport: 'native_tcp', port: this.port, priority: 2 }
-      ],
-      this.configManager.get().discoveryPort
-    );
+      this.lanDiscoveryProvider = new LanDiscoveryProvider(
+        this.nodeId,
+        this.nodeName,
+        () => [
+          { transport: 'tcp', port: this.actualMessagePort || this.messagePort, priority: 1 },
+          { transport: 'native_tcp', port: this.port, priority: 2 }
+        ],
+        this.configManager.get().discoveryPort
+      );
 
-    await this.lanDiscoveryProvider.start();
+      await this.lanDiscoveryProvider.start();
 
-    this.lanDiscoveryProvider.onPeerDiscovered((peer) => {
-      this.peerRegistry.registerPeer(peer);
-    });
+      this.lanDiscoveryProvider.onPeerDiscovered((peer) => {
+        this.peerRegistry.registerPeer(peer);
+      });
+    }
 
     const executablePath = this.resolveExecutable();
 
@@ -190,6 +200,7 @@ export class DistributedIntelligenceEngine implements IEngine, IEngineIpcHost {
     serviceRegistry.register('distributed-intelligence:trust', this.trustService);
 
     await this.lifecycle.initialize(context, executablePath);
+    if (this.communication) await this.lifecycle.configure({ nodeId: this.nodeId, nodeName: this.nodeName });
   }
 
   async configure(config: Record<string, any>): Promise<void> {
@@ -201,7 +212,7 @@ export class DistributedIntelligenceEngine implements IEngine, IEngineIpcHost {
     this.port = newPort;
     this.messagePort = newMsgPort;
 
-    if (portChanged && this.tcpAdapter) {
+    if (!this.communication && portChanged && this.tcpAdapter) {
       console.log(`[DistributedIntelligenceEngine] Re-binding TCP transport to updated port ${this.messagePort}...`);
       await this.tcpAdapter.stop();
       this.actualMessagePort = await this.tcpAdapter.listen(this.messagePort, this.configManager.get().bindHost);
@@ -220,6 +231,9 @@ export class DistributedIntelligenceEngine implements IEngine, IEngineIpcHost {
   async start(): Promise<void> {
     await this.lifecycle.start();
 
+    // In managed mode the TLS session owns approval and chat. Never expose the
+    // legacy register-by-address handlers to remote messages.
+    if (this.communication) return;
     // Register incoming P2P connection request handlers
     this.messagingService.onMessage('connection_request', async (payload: any, senderId: string) => {
       await this.handleIncomingConnectionRequest(payload, senderId);

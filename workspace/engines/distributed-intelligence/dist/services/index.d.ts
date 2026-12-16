@@ -1,30 +1,29 @@
+import type { EngineChannel } from '@aegis/sdk';
 export interface IEngineIpcHost {
     getIpcManager(): any;
+    readonly communication?: EngineChannel;
 }
 export declare const activeEngines: Map<string, any>;
 export declare class DiscoveryService {
     private host;
     private localPeers;
     constructor(host: IEngineIpcHost);
+    private getRegistry;
     discoverNodes(): Promise<string[]>;
     registerNode(nodeId: string, host: string, port: number): Promise<void>;
     removeNode(nodeId: string): Promise<void>;
     getLocalPeer(nodeId: string): {
-        host: string;
-        port: number;
+        host: any;
+        port: any;
     } | undefined;
-    getLocalPeers(): {
-        nodeId: string;
-        host: string;
-        port: number;
-    }[];
+    getLocalPeers(): any;
 }
 export declare class MessagingService {
     private host;
-    private localServer;
     private listeners;
     constructor(host: IEngineIpcHost);
-    private startLocalServer;
+    private getConnectionManager;
+    private getMessageRouter;
     sendMessage(targetNodeId: string, messageType: string, payload: Record<string, any>): Promise<void>;
     private sendDirect;
     onMessage(messageType: string, callback: (payload: any, senderId: string) => void | Promise<void>): void;
@@ -39,13 +38,16 @@ export declare class TransportService {
 export declare class ExecutionService {
     private host;
     constructor(host: IEngineIpcHost);
+    private getTaskManager;
     submitTask(task: any): Promise<void>;
     cancelTask(taskId: string): Promise<void>;
     onTaskCompleted(taskId: string, callback: (result: any) => void): void;
 }
 export declare class CapabilityService {
     private host;
+    private advertised;
     constructor(host: IEngineIpcHost);
+    private getRegistry;
     advertiseCapabilities(caps: any[]): Promise<void>;
     getRemoteCapabilities(nodeId: string): Promise<any[]>;
 }

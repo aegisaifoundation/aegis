@@ -1,4 +1,5 @@
 import { MessageType } from '../ipc/MessageTypes.js';
+import { onEngineStop } from '@aegis/runtime';
 import net from 'net';
 export const activeEngines = new Map();
 export class DiscoveryService {
@@ -7,7 +8,17 @@ export class DiscoveryService {
     constructor(host) {
         this.host = host;
     }
+    getRegistry() {
+        return this.host.peerRegistry;
+    }
     async discoverNodes() {
+        if (this.host.communication)
+            return this.host.communication.peers();
+        const reg = this.getRegistry();
+        if (reg) {
+            const registeredPeers = reg.listPeers().map((p) => p.nodeId);
+            return Array.from(new Set(registeredPeers));
+        }
         try {
             const res = await this.host.getIpcManager().request(MessageType.REQUEST, { action: 'discover_nodes' });
             const nativeNodes = res?.nodes || [];
@@ -19,6 +30,14 @@ export class DiscoveryService {
     }
     async registerNode(nodeId, host, port) {
         this.localPeers.set(nodeId, { host, port });
+        const reg = this.getRegistry();
+        if (reg && nodeId.startsWith('aegis://')) {
+            reg.registerPeer({
+                nodeId,
+                endpoints: [{ transport: 'tcp', host, port, priority: 1 }],
+                connectionState: 'DISCOVERED'
+            });
+        }
         try {
             await this.host.getIpcManager().request(MessageType.REQUEST, {
                 action: 'register_node',
@@ -33,6 +52,10 @@ export class DiscoveryService {
     }
     async removeNode(nodeId) {
         this.localPeers.delete(nodeId);
+        const reg = this.getRegistry();
+        if (reg) {
+            reg.removePeer(nodeId);
+        }
         try {
             await this.host.getIpcManager().request(MessageType.REQUEST, {
                 action: 'unregister_node',
@@ -42,9 +65,28 @@ export class DiscoveryService {
         catch { }
     }
     getLocalPeer(nodeId) {
+        const reg = this.getRegistry();
+        if (reg) {
+            const peer = reg.getPeer(nodeId);
+            if (peer && peer.endpoints.length > 0) {
+                return { host: peer.endpoints[0].host, port: peer.endpoints[0].port };
+            }
+        }
         return this.localPeers.get(nodeId);
     }
     getLocalPeers() {
+        if (this.host.communication)
+            return this.host.communication.peers().map(nodeId => ({
+                nodeId, host: 'approved LAN session', port: 0
+            }));
+        const reg = this.getRegistry();
+        if (reg) {
+            return reg.listPeers().map((p) => ({
+                nodeId: p.nodeId,
+                host: p.endpoints[0]?.host || '127.0.0.1',
+                port: p.endpoints[0]?.port || 9901
+            }));
+        }
         return Array.from(this.localPeers.entries()).map(([nodeId, peer]) => ({
             nodeId,
             host: peer.host,
@@ -54,75 +96,63 @@ export class DiscoveryService {
 }
 export class MessagingService {
     host;
-    localServer = null;
     listeners = new Map();
     constructor(host) {
         this.host = host;
-        this.startLocalServer();
     }
-    startLocalServer() {
-        const localPort = this.host.lifecycle?.getConfigurationManager()?.get()?.port || 9900;
-        const msgPort = localPort + 1;
-        this.localServer = net.createServer((socket) => {
-            let buffer = Buffer.alloc(0);
-            socket.on('data', (chunk) => {
-                buffer = Buffer.concat([buffer, chunk]);
-                while (buffer.length >= 4) {
-                    const payloadLen = buffer.readUInt32BE(0);
-                    if (buffer.length >= 4 + payloadLen) {
-                        const payloadStr = buffer.subarray(4, 4 + payloadLen).toString('utf8');
-                        buffer = buffer.subarray(4 + payloadLen);
-                        try {
-                            const parsed = JSON.parse(payloadStr);
-                            if (parsed.messageType && parsed.senderId) {
-                                const packet = {
-                                    messageType: MessageType.EVENT,
-                                    payload: {
-                                        type: 'peer_message',
-                                        messageType: parsed.messageType,
-                                        senderId: parsed.senderId,
-                                        payload: parsed.payload
-                                    }
-                                };
-                                // Emit to local IPC
-                                this.host.getIpcManager().emit('packet', packet);
-                                // Also trigger local event callbacks directly if registered
-                                this.deliverMessage(parsed.messageType, parsed.payload, parsed.senderId);
-                            }
-                        }
-                        catch (err) {
-                            console.error('[MessagingService] Failed to parse JS fallback packet:', err);
-                        }
-                    }
-                    else {
-                        break;
-                    }
-                }
-            });
-            socket.on('error', () => { });
-        });
-        this.localServer.listen(msgPort, '0.0.0.0', () => {
-            console.log(`[MessagingService] TS P2P Message Server listening on port ${msgPort} (JS fallback)`);
-        });
-        this.localServer.on('error', (err) => {
-            console.error(`[MessagingService] Failed to start TS P2P Message Server: ${err.message}`);
-        });
+    getConnectionManager() {
+        return this.host.connectionManager;
+    }
+    getMessageRouter() {
+        return this.host.messageRouter;
     }
     async sendMessage(targetNodeId, messageType, payload) {
-        // 1. In-process check (Gautham's implementation)
-        const targetEngine = activeEngines.get(targetNodeId);
-        if (targetEngine) {
-            const ourNodeName = this.host.nodeName || 'unknown';
-            targetEngine.messagingService.deliverMessage(messageType, payload, ourNodeName);
+        if (this.host.communication) {
+            await this.host.communication.request(targetNodeId, 'distributed-intelligence', 'message.' + messageType, payload);
             return;
         }
-        // 2. Try JS P2P direct fallback
+        if (!targetNodeId || typeof targetNodeId !== 'string' || !targetNodeId.startsWith('aegis://')) {
+            throw new Error(`[AEGIS Network] Canonical nodeId is required for network operations. Received: "${targetNodeId}"`);
+        }
+        const localNodeId = this.host.nodeId || this.host.context?.nodeId;
+        if (!localNodeId || typeof localNodeId !== 'string' || !localNodeId.startsWith('aegis://')) {
+            throw new Error('[AEGIS Network] Canonical nodeId is required for network operations.');
+        }
+        // 1. Try AegisMessageRouter if available
+        const router = this.getMessageRouter();
+        if (router) {
+            const envelope = router.getFactory().createMessage({
+                messageType,
+                payload,
+                targetNodeId,
+                sourceEngine: 'distributed-intelligence'
+            });
+            await router.send(envelope);
+            return;
+        }
+        // 2. In-process check
+        const targetEngine = activeEngines.get(targetNodeId);
+        if (targetEngine) {
+            targetEngine.messagingService.deliverMessage(messageType, payload, localNodeId);
+            return;
+        }
+        // 3. Try ConnectionManager if integrated
+        const connMgr = this.getConnectionManager();
+        if (connMgr) {
+            try {
+                await connMgr.sendPeerMessage(targetNodeId, messageType, payload);
+                return;
+            }
+            catch (err) {
+                console.warn(`[MessagingService] ConnectionManager send failed for ${targetNodeId}: ${err.message}`);
+            }
+        }
+        // 3. Try JS P2P direct fallback
         const discovery = this.host.discoveryService;
         const peer = discovery?.getLocalPeer(targetNodeId);
         if (peer) {
             try {
-                // Use port + 1 for the message service fallback
-                await this.sendDirect(peer.host, peer.port + 1, messageType, payload);
+                await this.sendDirect(peer.host, peer.port + 1, messageType, payload, localNodeId);
                 return;
             }
             catch (err) {
@@ -130,7 +160,7 @@ export class MessagingService {
                 throw new Error(`Target node "${targetNodeId}" is unreachable: ${err.message}`);
             }
         }
-        // 3. Try native C++ send
+        // 4. Try native C++ send
         await this.host.getIpcManager().request(MessageType.REQUEST, {
             action: 'send_message',
             targetNodeId,
@@ -138,35 +168,53 @@ export class MessagingService {
             payload
         });
     }
-    sendDirect(host, port, messageType, payload) {
+    sendDirect(host, port, messageType, payload, senderId) {
         return new Promise((resolve, reject) => {
             const client = net.connect(port, host);
-            client.setTimeout(3000);
+            client.setTimeout(5000);
             client.on('connect', () => {
-                const ourNodeName = this.host.nodeName || 'unknown';
                 const msg = JSON.stringify({
                     messageType,
-                    senderId: ourNodeName,
+                    senderId,
                     payload
                 });
                 const lenBuf = Buffer.alloc(4);
-                lenBuf.writeUInt32BE(msg.length, 0);
+                lenBuf.writeUInt32BE(Buffer.byteLength(msg), 0);
                 client.write(Buffer.concat([lenBuf, Buffer.from(msg)]));
                 client.end();
                 resolve();
             });
             client.on('timeout', () => {
                 client.destroy();
-                reject(new Error('Connection timed out after 3000ms'));
+                reject(new Error('Connection timed out after 5000ms'));
             });
             client.on('error', reject);
         });
     }
     onMessage(messageType, callback) {
+        if (this.host.communication) {
+            if (!this.listeners.has(messageType)) {
+                this.host.communication.handle('message.' + messageType, async (payload, senderId) => {
+                    if (!this.listeners.get(messageType)?.size)
+                        throw new Error('No active listeners.');
+                    for (const listener of this.listeners.get(messageType) ?? [])
+                        await listener(payload, senderId);
+                });
+                this.listeners.set(messageType, new Set());
+            }
+            const listeners = this.listeners.get(messageType);
+            listeners.add(callback);
+            onEngineStop(() => listeners.delete(callback));
+            return;
+        }
         if (!this.listeners.has(messageType)) {
             this.listeners.set(messageType, new Set());
         }
         this.listeners.get(messageType).add(callback);
+        const connMgr = this.getConnectionManager();
+        if (connMgr) {
+            connMgr.onMessage(messageType, callback);
+        }
         this.host.getIpcManager().on('packet', (packet) => {
             if (packet.messageType === MessageType.EVENT && packet.payload?.type === 'peer_message') {
                 const msg = packet.payload;
@@ -202,6 +250,8 @@ export class TransportService {
         }
     }
     async getConnectionCount() {
+        if (this.host.communication)
+            return this.host.communication.peers().length;
         try {
             const res = await this.host.getIpcManager().request(MessageType.REQUEST, { action: 'connection_count' });
             return typeof res?.count === 'number' ? res.count : 0;
@@ -216,19 +266,44 @@ export class ExecutionService {
     constructor(host) {
         this.host = host;
     }
+    getTaskManager() {
+        return this.host.taskManager;
+    }
     async submitTask(task) {
+        const tm = this.getTaskManager();
+        if (tm) {
+            const created = tm.getTask(task.taskId) || tm.createTask({
+                type: task.type || 'ENGINE.task',
+                payload: task.payload || task,
+                priority: task.priority,
+                requirements: task.requirements,
+                targetNodeId: task.targetNodeId
+            });
+            await tm.submitTask(created);
+            return;
+        }
         await this.host.getIpcManager().request(MessageType.REQUEST, {
             action: 'submit_task',
             task
         });
     }
     async cancelTask(taskId) {
+        const tm = this.getTaskManager();
+        if (tm) {
+            await tm.cancelTask(taskId);
+            return;
+        }
         await this.host.getIpcManager().request(MessageType.REQUEST, {
             action: 'cancel_task',
             taskId
         });
     }
     onTaskCompleted(taskId, callback) {
+        const tm = this.getTaskManager();
+        if (tm) {
+            tm.onTaskCompleted(taskId, (res) => callback(res.result !== undefined ? res.result : res));
+            return;
+        }
         this.host.getIpcManager().on('packet', (packet) => {
             if (packet.messageType === MessageType.EVENT && packet.payload?.type === 'task_completed') {
                 const payload = packet.payload;
@@ -241,16 +316,57 @@ export class ExecutionService {
 }
 export class CapabilityService {
     host;
+    advertised = new Set();
     constructor(host) {
         this.host = host;
     }
+    getRegistry() {
+        const tm = this.host.taskManager;
+        return tm ? tm.getCapabilityRegistry() : null;
+    }
     async advertiseCapabilities(caps) {
-        await this.host.getIpcManager().request(MessageType.REQUEST, {
-            action: 'advertise_capabilities',
-            capabilities: caps
-        });
+        const reg = this.getRegistry();
+        if (this.host.communication) {
+            // A managed runtime advertises only through approved sessions. Preserve
+            // contributions from other engines and withdraw this one at shutdown.
+            const contribution = caps.filter((cap) => typeof cap === 'string');
+            const refresh = () => reg.registerCapabilities({
+                nodeId: this.host.nodeId,
+                capabilities: [...new Set([...this.advertised].flat())],
+                updatedAt: Date.now()
+            });
+            this.advertised.add(contribution);
+            onEngineStop(() => { this.advertised.delete(contribution); refresh(); });
+            refresh();
+            return;
+        }
+        if (reg) {
+            const nodeId = this.host.nodeId;
+            if (nodeId) {
+                reg.registerCapabilities({
+                    nodeId,
+                    capabilities: caps,
+                    updatedAt: Date.now()
+                });
+            }
+        }
+        try {
+            await this.host.getIpcManager().request(MessageType.REQUEST, {
+                action: 'advertise_capabilities',
+                capabilities: caps
+            });
+        }
+        catch { }
     }
     async getRemoteCapabilities(nodeId) {
+        if (this.host.communication)
+            return await this.host.communication.request(nodeId, 'distributed-intelligence', 'capabilities.list', null);
+        const reg = this.getRegistry();
+        if (reg) {
+            const caps = reg.getCapabilities(nodeId);
+            if (caps)
+                return caps.capabilities;
+        }
         try {
             const res = await this.host.getIpcManager().request(MessageType.REQUEST, {
                 action: 'get_remote_capabilities',
@@ -278,6 +394,8 @@ export class ResourceService {
         }
     }
     async getRemoteResources(nodeId) {
+        if (this.host.communication)
+            return await this.host.communication.request(nodeId, 'distributed-intelligence', 'resources.summary', null);
         try {
             const res = await this.host.getIpcManager().request(MessageType.REQUEST, {
                 action: 'remote_resources',
@@ -296,6 +414,8 @@ export class TrustService {
         this.host = host;
     }
     async verifyPeerTrust(nodeId) {
+        if (this.host.communication)
+            return this.host.communication.trusted(nodeId);
         try {
             const res = await this.host.getIpcManager().request(MessageType.REQUEST, {
                 action: 'verify_trust',

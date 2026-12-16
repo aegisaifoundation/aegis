@@ -39,7 +39,15 @@ export interface IDiscoveryProvider {
     stop(): Promise<void>;
     onPeerDiscovered(callback: (peer: IPeerDescriptor) => void): void;
 }
+export interface EngineChannel {
+    /** Only approved peers. LAN addresses are bound to TLS certificate fingerprints. */
+    peers(): string[];
+    trusted(peer: string): boolean;
+    request(peer: string, target: string, topic: string, payload: unknown): Promise<unknown>;
+    handle(topic: string, handler: (payload: unknown, peer: string, source: string) => unknown): () => void;
+}
 export interface IRuntimeContext_v1 {
+    readonly communication?: EngineChannel;
     readonly nodeId: string;
     readonly runtimeId: string;
     readonly kernelVersion: string;

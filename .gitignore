@@ -6,6 +6,8 @@ Mini Project/federated_project/offload/
 node_modules/
 workspace/logs/
 workspace/memory/
+workspace/lan/
+workspace/learning/
 workspace/runtime/checkpoints/
 workspace/runtime/desktop-agent.*
 workspace/shared/logs/

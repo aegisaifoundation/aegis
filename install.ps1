@@ -59,15 +59,13 @@ if ($Uninstall) {
     return
 }
 
-$node = (Get-Command node.exe -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
-$npm = (Get-Command npm.cmd -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
-$python = (Get-Command python.exe -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
+$node = if ($packaged) { Join-Path $PayloadRoot 'bundled\node.exe' } else {
+    (Get-Command node.exe -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
+}
 $nodeVersion = & $node --version
 if ($LASTEXITCODE -ne 0 -or $nodeVersion -notmatch '^v(\d+)\.' -or [int]$Matches[1] -lt 24) {
     throw 'Install Node.js 24 or later and add it to PATH.'
 }
-& $python -c 'import sys; sys.exit(0 if sys.version_info >= (3, 8) else 1)'
-if ($LASTEXITCODE -ne 0) { throw 'Install Python 3.8 or later and add it to PATH.' }
 
 $registration = [ordered]@{ path = $false; shortcut = $false }
 if (Test-Path -LiteralPath $marker -PathType Leaf) {
@@ -87,12 +85,12 @@ if ($packaged) {
     }
     New-Item -ItemType Directory -Force -Path $installRoot | Out-Null
     $registration | ConvertTo-Json | Set-Content -LiteralPath $marker -Encoding ascii
-    foreach ($file in (Get-ChildItem -LiteralPath $source -Recurse -File -Force)) {
-        $relative = $file.FullName.Substring($source.Length + 1)
-        $destination = Join-Path $installRoot $relative
-        if ($relative -eq 'workspace\registry\engines.json' -and (Test-Path -LiteralPath $destination)) { continue }
-        New-Item -ItemType Directory -Force -Path (Split-Path -Parent $destination) | Out-Null
-        Copy-Item -LiteralPath $file.FullName -Destination $destination -Force
+    foreach ($file in [IO.Directory]::EnumerateFiles($source, '*', [IO.SearchOption]::AllDirectories)) {
+        $relative = $file.Substring($source.Length + 1)
+        $destination = [IO.Path]::Combine($installRoot, $relative)
+        if ($relative -eq 'workspace\registry\engines.json' -and [IO.File]::Exists($destination)) { continue }
+        [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($destination))
+        [IO.File]::Copy($file, $destination, $true)
     }
 } elseif ($installRoot -ne [IO.Path]::GetFullPath($PSScriptRoot)) {
     throw 'Run setup.exe to install outside the checkout.'
@@ -117,16 +115,26 @@ if (-not (Test-Path -LiteralPath $workspaceRegistry -PathType Leaf) -and (Test-P
 
 Push-Location -LiteralPath $installRoot
 try {
-    Write-Host '[Setup] Installing npm workspace dependencies...'
-    & $npm ci --no-audit --no-fund
-    if ($LASTEXITCODE -ne 0) { throw "npm ci failed with exit code $LASTEXITCODE." }
+    if ($packaged) {
+        $node = Join-Path $installRoot 'bundled\node.exe'
+        $links = Get-Content -LiteralPath (Join-Path $source 'workspace-links.json') -Raw | ConvertFrom-Json
+        foreach ($item in $links.psobject.Properties) {
+            $location = Join-Path $installRoot $item.Name
+            $target = Join-Path $installRoot $item.Value
+            if (-not (Test-Path -LiteralPath $location)) {
+                New-Item -ItemType Directory -Force -Path (Split-Path -Parent $location) | Out-Null
+                New-Item -ItemType Junction -Path $location -Target $target | Out-Null
+            }
+        }
+    } else {
+        & npm.cmd ci --no-audit --no-fund
+        if ($LASTEXITCODE -ne 0) { throw "npm ci failed with exit code $LASTEXITCODE." }
+    }
 
     $cli = Join-Path $installRoot 'apps\aegis-cli\dist\index.js'
     if (-not (Test-Path -LiteralPath $cli -PathType Leaf)) { throw "The CLI build is missing at $cli." }
     & $node $cli --version
     if ($LASTEXITCODE -ne 0) { throw 'The installed CLI failed its version check.' }
-    & $python (Join-Path $installRoot 'apps\desktop\main.py') --help | Out-Null
-    if ($LASTEXITCODE -ne 0) { throw 'The installed desktop launcher failed its startup check.' }
 } finally {
     Pop-Location
 }
@@ -134,12 +142,14 @@ try {
 # Format batch lines without allowing percent expansion in configured paths.
 $batchWorkspace = $workspaceRoot.Replace('%', '%%')
 $batchConfig = $config.Replace('%', '%%')
+$batchNode = if ($packaged) { '%~dp0..\bundled\node.exe' } else { $node.Replace('%', '%%') }
 @"
 @echo off
 setlocal
+set "PATH=%~dp0..\bundled;%PATH%"
 set "AEGIS_WORKSPACE_ROOT=$batchWorkspace"
 set "AEGIS_CONFIG_PATH=$batchConfig"
-node "%~dp0..\apps\aegis-cli\dist\index.js" %*
+"$batchNode" "%~dp0..\apps\aegis-cli\dist\index.js" %*
 exit /b %errorlevel%
 "@ | Set-Content -LiteralPath (Join-Path $binDir 'aegis.cmd') -Encoding Default
 
@@ -170,5 +180,5 @@ if (-not $NoShortcut) {
 $registration | ConvertTo-Json | Set-Content -LiteralPath $marker -Encoding ascii
 
 Write-Host "AEGIS installed at $installRoot."
-Write-Host "Run 'aegis agent start' in a new terminal or use the AEGIS Agent shortcut."
+Write-Host "Run 'aegis runtime find node' in a new terminal. Use 'aegis runtime start' for engine communication."
 Write-Host "For local chat, install and start Ollama, then run 'ollama pull qwen2.5:0.5b'."

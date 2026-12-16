@@ -6,6 +6,7 @@ export declare class DistributedIntelligenceEngine implements IEngine, IEngineIp
     readonly metadata: IEngineMetadata;
     private lifecycle;
     private context;
+    get communication(): import("@aegis/sdk").EngineChannel | undefined;
     nodeId: string;
     nodeName: string;
     port: number;

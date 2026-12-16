@@ -1,11 +1,25 @@
 # AEGIS Windows setup
 
-Run `setup.exe` on 64-bit Windows with Node.js 24 or later, npm, and Python 3.8 or later on `PATH`. Setup uses the npm package sources in the lockfile and needs access to them. It installs AEGIS for the current user in `%LOCALAPPDATA%\AEGIS\app` by default.
+Run AEGIS-1.0.0-win-x64.exe on x64 Windows. The installer includes Node.js and npm production dependencies and works offline. The default per-user location is %LOCALAPPDATA%\AEGIS\app. Choose a local NTFS volume for workspace junctions.
 
-Open a new terminal and run `aegis --version` or `aegis agent start`. You can also launch **AEGIS Agent** from the Start menu. For local chat, install and start Ollama and pull the configured default model with `ollama pull qwen2.5:0.5b`.
+Open a new terminal, run `aegis --version` and follow the [two-computer LAN guide](../docs/LAN.md). The package includes embedded Python for the core engine services. For local chat, install and start Ollama and run `ollama pull qwen2.5:0.5b`.
 
-To install elsewhere or control user integration, use `setup.exe --help`. For example, `setup.exe --install-dir "D:\AEGIS" --no-path --no-shortcut` installs AEGIS and its command launcher at `D:\AEGIS\bin\aegis.cmd`. To unregister PATH and Start menu integration while retaining the installation and workspace, run the installed `install.ps1` with `-Uninstall -InstallDir` and the installation directory.
+Use `--install-dir "D:\AEGIS" --no-path --no-shortcut` to install without registering the launcher or shortcut. Run D:\AEGIS\bin\aegis.cmd directly. To unregister PATH and Start menu integration while retaining the installation and workspace, run the installed install.ps1 with -Uninstall -InstallDir and the installation directory.
 
 ## Build from the checkout
 
-Run `python installer/build_setup.py` from the repository root on 64-bit Windows with Git, Python 3.9 or later, and the .NET Framework C# compiler. The output is `release/setup.exe`. The build packages the tracked applications, compiled CLI and runtime, and Windows engine files. User memory, logs, credentials, and downloaded model weights stay outside the package.
+Use x64 Windows with Git, Python 3.9+, Node.js 24+ x64, npm, internet access and the .NET Framework C# compiler.
+
+```powershell
+npm.cmd ci
+npm.cmd run build -w @aegis/sdk
+npm.cmd run build -w @aegis/runtime
+npm.cmd run build:ts -w @aegis/distributed-intelligence
+node node_modules/typescript/bin/tsc -p workspace/engines/distributed-intelligence
+npm.cmd run build -w aegis-boot
+npm.cmd run build -w aegis-cli
+node --test tests/lan.test.mjs
+python installer/build_setup.py --output release/AEGIS-1.0.0-win-x64.exe
+```
+
+Builds include compiled workspace files, Windows engine binaries and a fresh production dependency tree. Keep local memory, credentials and downloaded model weights out of tracked application directories.

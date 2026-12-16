@@ -5,3 +5,5 @@ export * from './AckManager.js';
 export * from './RequestCorrelationManager.js';
 export * from './AegisMessageBus.js';
 export * from './AegisMessageRouter.js';
+export * from './EngineCommunication.js';
+export * from './SessionRpc.js';

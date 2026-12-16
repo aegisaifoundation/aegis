@@ -4,6 +4,11 @@ using System.IO;
 using System.IO.Compression;
 using System.Reflection;
 
+[assembly: AssemblyVersion("1.0.0.0")]
+[assembly: AssemblyFileVersion("1.0.0.0")]
+[assembly: AssemblyProduct("AEGIS")]
+[assembly: AssemblyTitle("AEGIS 1.0.0 Windows Setup")]
+
 internal static class Setup
 {
     private const string Payload = "AEGIS.Setup.Payload.zip";
@@ -30,7 +35,7 @@ internal static class Setup
                     case "/?":
                         Console.WriteLine("Usage: setup.exe [--install-dir PATH] [--no-path] [--no-shortcut]");
                         Console.WriteLine("Default installation: %LOCALAPPDATA%\\AEGIS\\app");
-                        Console.WriteLine("Requires Node.js 24+ and Python 3.8+ on PATH, and npm registry access.");
+                        Console.WriteLine("AEGIS 1.0.0 includes Node.js and embedded Python.");
                         return 0;
                     case "--install-dir":
                         if (++i == args.Length)
@@ -51,7 +56,15 @@ internal static class Setup
             if (!Environment.Is64BitOperatingSystem)
                 throw new PlatformNotSupportedException("AEGIS setup requires 64-bit Windows.");
 
-            temporary = Path.Combine(Path.GetTempPath(), "aegis-setup-" + Guid.NewGuid().ToString("N"));
+            string stagingRoot = Path.GetTempPath();
+            if (stagingRoot.Length > 85)
+                stagingRoot = installDir == null
+                    ? Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData)
+                    : Path.GetDirectoryName(installDir);
+            if (String.IsNullOrEmpty(stagingRoot) || stagingRoot.Length > 112 ||
+                (installDir != null && installDir.Length > 132))
+                throw new IOException("Use a shorter local installation path, for example --install-dir D:\\AEGIS.");
+            temporary = Path.Combine(stagingRoot, "ag-" + Guid.NewGuid().ToString("N").Substring(0, 16));
             Directory.CreateDirectory(temporary);
             string zip = Path.Combine(temporary, "payload.zip");
             using (Stream source = Assembly.GetExecutingAssembly().GetManifestResourceStream(Payload))

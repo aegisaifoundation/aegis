@@ -60,7 +60,7 @@ async function main() {
   let child;
   try {
     const daemonPath = fileURLToPath(useSource ? daemonTs : daemonJs);
-    child = spawn(process.execPath, [...(hasSource ? ['--import', import.meta.resolve('tsx')] : []), daemonPath], {
+    child = spawn(process.execPath, [...(useSource ? ['--import', import.meta.resolve('tsx')] : []), daemonPath], {
       detached: true,
       stdio: ['ignore', logFile, logFile],
       env: { ...process.env, AEGIS_WORKSPACE_ROOT: workspace },
@@ -72,7 +72,8 @@ async function main() {
 
   let spawnError: Error | undefined;
   child.once('error', error => { spawnError = error; });
-  const deadline = Date.now() + 20000;
+  // Allow a cold Windows installation to load native services and all engines.
+  const deadline = Date.now() + 60000;
   while (!spawnError && child.exitCode === null && child.signalCode === null && Date.now() < deadline) {
     if (await checkRuntimeHealth(ipcPath, workspace) && child.exitCode === null && child.signalCode === null) {
       child.unref();

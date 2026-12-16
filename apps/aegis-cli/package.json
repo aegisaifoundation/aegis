@@ -13,7 +13,8 @@
   "dependencies": {
     "@aegis/package-manager": "*",
     "@aegis/runtime": "*",
-    "commander": "^12.1.0"
+    "commander": "^12.1.0",
+    "selfsigned": "^5.5.0"
   },
   "devDependencies": {
     "@types/node": "^20.14.2",

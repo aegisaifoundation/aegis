@@ -11,6 +11,7 @@ import { PackageManager } from '@aegis/package-manager';
 import { CURRENT_IPC_VERSION, getIpcPath, workspaceManager } from '@aegis/runtime';
 import { registerAgentCommands } from './agent.js';
 import { DesktopAgent } from './desktop.js';
+import { control, registerLan } from './lan.js';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 function getRepositoryRoot() {
@@ -37,6 +38,14 @@ function getRepositoryRoot() {
     return process.cwd();
 }
 const repoRoot = getRepositoryRoot();
+// Keep bundled dependencies private to this process tree. An explicit Python
+// environment can supply optional ML libraries absent from embedded Python.
+const pythonDir = process.env.AEGIS_PYTHON
+    ? path.dirname(process.env.AEGIS_PYTHON)
+    : path.join(repoRoot, 'bundled', 'python');
+if (process.platform === 'win32' && fs.existsSync(path.join(pythonDir, 'python.exe'))) {
+    process.env.PATH = [path.dirname(process.execPath), pythonDir, process.env.PATH].join(path.delimiter);
+}
 const configPath = path.resolve(repoRoot, 'packages/aegis-runtime/src/config/runtime.json');
 const enginesDir = path.resolve(repoRoot, 'workspace/engines');
 let packageManager;
@@ -67,6 +76,7 @@ async function pingRuntime() {
 }
 // ─── 1. RUNTIME COMMANDS ───
 const runtime = program.command('runtime').description('Manage the AEGIS Core Runtime');
+registerLan(program, runtime, workspaceManager.getWorkspacePath());
 async function launchRuntime() {
     const bootScript = path.resolve(repoRoot, 'apps/aegis-boot/dist/index.js');
     const args = fs.existsSync(bootScript) ? [bootScript] : ['--import', 'tsx', path.resolve(repoRoot, 'apps/aegis-boot/src/index.ts')];
@@ -347,6 +357,11 @@ function sendIpcCommand(command, payload = {}, timeoutMs) {
     });
 }
 const engine = program.command('engine').description('Manage pluggable engines via registry and control channel');
+engine.command('ping <nodeId> <engineId>')
+    .description('Check an engine on an approved LAN peer')
+    .action(async (id, message) => {
+    console.log(await control(workspaceManager.getWorkspacePath(), { op: 'ping', id, message }));
+});
 engine
     .command('list')
     .description('List all registered engines from the registry')
@@ -492,6 +507,16 @@ engine
 });
 // ─── 5. NODE COMMANDS ───
 const nodeCmd = program.command('node').description('Manage peer nodes, connection requests, and discovery');
+for (const [op, description] of [
+    ['resources', 'Ask a peer for logical CPU count and free memory'],
+    ['capabilities', 'Ask a peer for its advertised capabilities'],
+    ['trust', 'Mark an approved peer trusted for engine trust checks until disconnect'],
+    ['untrust', 'Revoke engine trust for this peer']
+]) {
+    nodeCmd.command(op + ' <nodeId>').description(description).action(async (id) => {
+        console.log(await control(workspaceManager.getWorkspacePath(), { op, id }));
+    });
+}
 nodeCmd
     .command('register <nodeId> <host> <port>')
     .description('Register details of a remote peer node')
@@ -546,6 +571,8 @@ nodeCmd
     .description('Request a direct connection to a node')
     .action(async (nodeId) => {
     try {
+        if (nodeId.startsWith('lan-') || nodeId.startsWith('aegis://lan-'))
+            return console.log(await control(workspaceManager.getWorkspacePath(), { op: 'connect', id: nodeId }));
         console.log(`[CLI] Dispatching node:connect request to "${nodeId}"...`);
         const result = await sendIpcCommand('node:connect', { nodeId });
         console.log(`[CLI] ${result.message}`);
@@ -614,6 +641,8 @@ nodeCmd
     .description('Send a chat message to a peer node via AEGIS communication')
     .action(async (nodeId, message) => {
     try {
+        if (nodeId.startsWith('lan-') || nodeId.startsWith('aegis://lan-'))
+            return console.log(await control(workspaceManager.getWorkspacePath(), { op: 'send', id: nodeId, message }));
         console.log(`[CLI] Dispatching node:send-message to "${nodeId}"...`);
         const result = await sendIpcCommand('node:send-message', { nodeId, message });
         console.log(`[CLI] ${result.message}`);

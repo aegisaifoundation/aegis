@@ -2,6 +2,7 @@ import { serviceRegistry } from '@aegis/runtime';
 import { EngineLifecycle } from '../lifecycle/EngineLifecycle.js';
 import { EngineState } from '../state/EngineState.js';
 import { DiscoveryService, MessagingService, TransportService, ExecutionService, CapabilityService, ResourceService, TrustService, SchedulerService, EventService, activeEngines } from '../services/index.js';
+import { PeerRegistry, ConnectionManager, LanDiscoveryProvider, NetworkConfigurationManager, NodeTcpTransportAdapter, NativeTcpTransportAdapter, AegisMessageRouter, DistributedTaskManager } from '@aegis/runtime';
 import path from 'path';
 import fs from 'fs';
 import { fileURLToPath } from 'url';
@@ -49,8 +50,19 @@ export class DistributedIntelligenceEngine {
     };
     lifecycle = new EngineLifecycle();
     context;
+    get communication() { return this.context?.communication; }
+    nodeId = '';
     nodeName = 'aegis-die-node';
     port = 9900;
+    messagePort = 9901;
+    actualMessagePort = 0;
+    tcpAdapter = null;
+    peerRegistry;
+    connectionManager;
+    messageRouter;
+    taskManager;
+    lanDiscoveryProvider;
+    configManager;
     discoveryService = new DiscoveryService(this);
     messagingService = new MessagingService(this);
     transportService = new TransportService(this);
@@ -63,8 +75,58 @@ export class DistributedIntelligenceEngine {
     getIpcManager() {
         return this.lifecycle.getIpcManager();
     }
+    getNodeIdentity() {
+        return this.context.getNodeIdentity();
+    }
+    getBoundMessagePort() {
+        return this.actualMessagePort || this.messagePort;
+    }
     async initialize(context) {
         this.context = context;
+        if (!context.nodeId || context.nodeId.trim() === '') {
+            throw new Error('[DistributedIntelligenceEngine] Fatal: Canonical nodeId is missing or invalid in runtime context');
+        }
+        this.nodeId = context.nodeId;
+        const cfg = (context.getConfig && context.getConfig()) || {};
+        if (cfg.nodeName)
+            this.nodeName = cfg.nodeName;
+        if (cfg.port !== undefined)
+            this.port = cfg.port;
+        if (cfg.messagePort !== undefined)
+            this.messagePort = cfg.messagePort;
+        else
+            this.messagePort = this.port + 1;
+        if (context.getNodeIdentity && context.getNodeIdentity()?.nodeName) {
+            this.nodeName = context.getNodeIdentity().nodeName;
+        }
+        const allowLoopback = process.env.NODE_ENV === 'test' || process.env.AEGIS_ALLOW_LOOPBACK === 'true';
+        this.configManager = new NetworkConfigurationManager({ allowLoopback });
+        this.peerRegistry = new PeerRegistry(allowLoopback);
+        this.tcpAdapter = new NodeTcpTransportAdapter();
+        const nativeAdapter = new NativeTcpTransportAdapter(() => this.getIpcManager());
+        this.connectionManager = new ConnectionManager(this.nodeId, this.nodeName, this.peerRegistry, this.configManager, this.communication ? [] : [this.tcpAdapter, nativeAdapter]);
+        this.messageRouter = new AegisMessageRouter(this.nodeId, () => this.connectionManager);
+        this.connectionManager.setMessageRouter(this.messageRouter);
+        this.taskManager = new DistributedTaskManager(this.nodeId, this.messageRouter, this.peerRegistry);
+        if (this.communication) {
+            this.taskManager.useChannel(this.communication);
+            this.communication.handle('capabilities.list', () => this.taskManager.getCapabilityRegistry().getCapabilities(this.nodeId)?.capabilities ?? []);
+            this.communication.handle('resources.summary', () => ({
+                cpuCount: os.cpus().length, freeMemoryBytes: os.freemem()
+            }));
+        }
+        else {
+            this.actualMessagePort = await this.tcpAdapter.listen(this.messagePort, this.configManager.get().bindHost);
+            this.configManager.setBoundMsgPort(this.actualMessagePort);
+            this.lanDiscoveryProvider = new LanDiscoveryProvider(this.nodeId, this.nodeName, () => [
+                { transport: 'tcp', port: this.actualMessagePort || this.messagePort, priority: 1 },
+                { transport: 'native_tcp', port: this.port, priority: 2 }
+            ], this.configManager.get().discoveryPort);
+            await this.lanDiscoveryProvider.start();
+            this.lanDiscoveryProvider.onPeerDiscovered((peer) => {
+                this.peerRegistry.registerPeer(peer);
+            });
+        }
         const executablePath = this.resolveExecutable();
         // Set up runtime event publisher
         this.lifecycle.on('runtimeEvent', (eventName, payload) => {
@@ -83,17 +145,37 @@ export class DistributedIntelligenceEngine {
         serviceRegistry.register('distributed-intelligence:execution', this.executionService);
         serviceRegistry.register('distributed-intelligence:trust', this.trustService);
         await this.lifecycle.initialize(context, executablePath);
+        if (this.communication)
+            await this.lifecycle.configure({ nodeId: this.nodeId, nodeName: this.nodeName });
     }
     async configure(config) {
         if (config.nodeName)
             this.nodeName = config.nodeName;
-        if (config.port)
-            this.port = config.port;
-        await this.lifecycle.configure(config);
+        const newPort = config.port !== undefined ? config.port : this.port;
+        const newMsgPort = config.messagePort !== undefined ? config.messagePort : (newPort + 1);
+        const portChanged = (this.tcpAdapter !== null) && (newMsgPort !== this.actualMessagePort);
+        this.port = newPort;
+        this.messagePort = newMsgPort;
+        if (!this.communication && portChanged && this.tcpAdapter) {
+            console.log(`[DistributedIntelligenceEngine] Re-binding TCP transport to updated port ${this.messagePort}...`);
+            await this.tcpAdapter.stop();
+            this.actualMessagePort = await this.tcpAdapter.listen(this.messagePort, this.configManager.get().bindHost);
+            this.configManager.setBoundMsgPort(this.actualMessagePort);
+        }
+        await this.lifecycle.configure({
+            ...config,
+            nodeId: this.nodeId,
+            nodeName: this.nodeName
+        });
+        activeEngines.set(this.nodeId, this);
         activeEngines.set(this.nodeName, this);
     }
     async start() {
         await this.lifecycle.start();
+        // In managed mode the TLS session owns approval and chat. Never expose the
+        // legacy register-by-address handlers to remote messages.
+        if (this.communication)
+            return;
         // Register incoming P2P connection request handlers
         this.messagingService.onMessage('connection_request', async (payload, senderId) => {
             await this.handleIncomingConnectionRequest(payload, senderId);
@@ -128,8 +210,26 @@ export class DistributedIntelligenceEngine {
     async reload() {
         await this.lifecycle.reload();
     }
+    async stopNetwork() {
+        if (this.lanDiscoveryProvider) {
+            await this.lanDiscoveryProvider.stop();
+        }
+        if (this.connectionManager) {
+            await this.connectionManager.stop();
+        }
+        if (this.tcpAdapter) {
+            await this.tcpAdapter.stop();
+            this.tcpAdapter = null;
+        }
+    }
     async shutdown() {
-        await this.lifecycle.shutdown();
+        await this.stopNetwork();
+        try {
+            await this.lifecycle.shutdown();
+        }
+        catch (err) {
+            console.log(`[DistributedIntelligenceEngine] Lifecycle shutdown notice: ${err.message}`);
+        }
     }
     async dispose() {
         await this.lifecycle.dispose();
@@ -186,7 +286,7 @@ export class DistributedIntelligenceEngine {
         const requestId = crypto.randomUUID();
         const newRequest = {
             requestId,
-            senderNodeId: this.nodeName,
+            senderNodeId: this.nodeId || this.nodeName,
             senderHost: localIp,
             senderPort: this.port,
             targetNodeId,
@@ -240,7 +340,7 @@ export class DistributedIntelligenceEngine {
             senderNodeId: senderId,
             senderHost: payload.senderHost,
             senderPort: payload.senderPort,
-            targetNodeId: this.nodeName,
+            targetNodeId: this.nodeId || this.nodeName,
             status: 'pending',
             timestamp: new Date().toISOString()
         };

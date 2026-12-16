@@ -1,3 +1,4 @@
+import { EngineCommunication } from '../communication/EngineCommunication.js';
 import crypto from 'crypto';
 import { Container } from '../di/Container.js';
 import { detectHardware, detectOS, detectArch } from '../utils/platform.js';
@@ -42,6 +43,7 @@ export class KernelAPI {
         logger.info('System shutdown initiated.', 'system');
         const errors = [];
         for (const cleanup of [
+            () => this.container.has('communication') ? this.container.resolve('communication').stop() : undefined,
             () => this.container.has('ipcServer') ? this.container.resolve('ipcServer').stop() : undefined,
             () => this.container.has('engineManager') ? this.container.resolve('engineManager').shutdown() : undefined,
             () => logger.shutdown()
@@ -126,6 +128,9 @@ export class Bootloader {
         container.bind('workspaceManager', workspaceManager);
         container.bind('config', configurationManager);
         container.bind('engineManager', engineManager);
+        const communication = new EngineCommunication(workspaceManager.getWorkspacePath(), id => engineManager.isStarted(id));
+        container.bind('communication', communication);
+        engineManager.setCommunication(communication);
         container.bind('nodeId', canonicalNodeIdentity.nodeId);
         container.bind('nodeIdentity', canonicalNodeIdentity);
         // Stage 11-21: Managers Registration
@@ -168,9 +173,9 @@ export class Bootloader {
         // Create Context with mandatory nodeId and getNodeIdentity
         const runtimeContext = {
             nodeId: canonicalNodeIdentity.nodeId,
-            runtimeId: "node-123",
+            runtimeId: canonicalNodeIdentity.nodeId,
             kernelVersion: "1.0.0",
-            bootId: "boot-abc",
+            bootId: crypto.randomUUID(),
             platform,
             architecture: arch,
             bootMode: 'NORMAL',
@@ -190,6 +195,7 @@ export class Bootloader {
             const ipcServer = new IpcServer(workspaceManager.getWorkspacePath(), () => kernelApi.status, shutdown);
             container.bind('ipcServer', ipcServer);
             await ipcServer.start();
+            communication.start();
         }
         catch (err) {
             console.error('[Bootloader] Initialization failed:', err);
