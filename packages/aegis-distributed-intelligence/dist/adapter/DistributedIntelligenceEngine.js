@@ -50,6 +50,7 @@ export class DistributedIntelligenceEngine {
     };
     lifecycle = new EngineLifecycle();
     context;
+    get communication() { return this.context?.communication; }
     nodeId = '';
     nodeName = 'aegis-die-node';
     port = 9900;
@@ -103,20 +104,29 @@ export class DistributedIntelligenceEngine {
         this.peerRegistry = new PeerRegistry(allowLoopback);
         this.tcpAdapter = new NodeTcpTransportAdapter();
         const nativeAdapter = new NativeTcpTransportAdapter(() => this.getIpcManager());
-        this.connectionManager = new ConnectionManager(this.nodeId, this.nodeName, this.peerRegistry, this.configManager, [this.tcpAdapter, nativeAdapter]);
+        this.connectionManager = new ConnectionManager(this.nodeId, this.nodeName, this.peerRegistry, this.configManager, this.communication ? [] : [this.tcpAdapter, nativeAdapter]);
         this.messageRouter = new AegisMessageRouter(this.nodeId, () => this.connectionManager);
         this.connectionManager.setMessageRouter(this.messageRouter);
         this.taskManager = new DistributedTaskManager(this.nodeId, this.messageRouter, this.peerRegistry);
-        this.actualMessagePort = await this.tcpAdapter.listen(this.messagePort, this.configManager.get().bindHost);
-        this.configManager.setBoundMsgPort(this.actualMessagePort);
-        this.lanDiscoveryProvider = new LanDiscoveryProvider(this.nodeId, this.nodeName, () => [
-            { transport: 'tcp', port: this.actualMessagePort || this.messagePort, priority: 1 },
-            { transport: 'native_tcp', port: this.port, priority: 2 }
-        ], this.configManager.get().discoveryPort);
-        await this.lanDiscoveryProvider.start();
-        this.lanDiscoveryProvider.onPeerDiscovered((peer) => {
-            this.peerRegistry.registerPeer(peer);
-        });
+        if (this.communication) {
+            this.taskManager.useChannel(this.communication);
+            this.communication.handle('capabilities.list', () => this.taskManager.getCapabilityRegistry().getCapabilities(this.nodeId)?.capabilities ?? []);
+            this.communication.handle('resources.summary', () => ({
+                cpuCount: os.cpus().length, freeMemoryBytes: os.freemem()
+            }));
+        }
+        else {
+            this.actualMessagePort = await this.tcpAdapter.listen(this.messagePort, this.configManager.get().bindHost);
+            this.configManager.setBoundMsgPort(this.actualMessagePort);
+            this.lanDiscoveryProvider = new LanDiscoveryProvider(this.nodeId, this.nodeName, () => [
+                { transport: 'tcp', port: this.actualMessagePort || this.messagePort, priority: 1 },
+                { transport: 'native_tcp', port: this.port, priority: 2 }
+            ], this.configManager.get().discoveryPort);
+            await this.lanDiscoveryProvider.start();
+            this.lanDiscoveryProvider.onPeerDiscovered((peer) => {
+                this.peerRegistry.registerPeer(peer);
+            });
+        }
         const executablePath = this.resolveExecutable();
         // Set up runtime event publisher
         this.lifecycle.on('runtimeEvent', (eventName, payload) => {
@@ -135,6 +145,8 @@ export class DistributedIntelligenceEngine {
         serviceRegistry.register('distributed-intelligence:execution', this.executionService);
         serviceRegistry.register('distributed-intelligence:trust', this.trustService);
         await this.lifecycle.initialize(context, executablePath);
+        if (this.communication)
+            await this.lifecycle.configure({ nodeId: this.nodeId, nodeName: this.nodeName });
     }
     async configure(config) {
         if (config.nodeName)
@@ -144,7 +156,7 @@ export class DistributedIntelligenceEngine {
         const portChanged = (this.tcpAdapter !== null) && (newMsgPort !== this.actualMessagePort);
         this.port = newPort;
         this.messagePort = newMsgPort;
-        if (portChanged && this.tcpAdapter) {
+        if (!this.communication && portChanged && this.tcpAdapter) {
             console.log(`[DistributedIntelligenceEngine] Re-binding TCP transport to updated port ${this.messagePort}...`);
             await this.tcpAdapter.stop();
             this.actualMessagePort = await this.tcpAdapter.listen(this.messagePort, this.configManager.get().bindHost);
@@ -160,6 +172,10 @@ export class DistributedIntelligenceEngine {
     }
     async start() {
         await this.lifecycle.start();
+        // In managed mode the TLS session owns approval and chat. Never expose the
+        // legacy register-by-address handlers to remote messages.
+        if (this.communication)
+            return;
         // Register incoming P2P connection request handlers
         this.messagingService.onMessage('connection_request', async (payload, senderId) => {
             await this.handleIncomingConnectionRequest(payload, senderId);

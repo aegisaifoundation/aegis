@@ -1,3 +1,4 @@
+import type { EngineChannel } from '@aegis/sdk';
 import { IAegisDistributedTask, IAegisTaskResult, ITaskRequirements, TaskPriority, TaskState } from '@aegis/sdk';
 import { NodeCapabilityRegistry } from './NodeCapabilityRegistry.js';
 import { TaskScheduler, SchedulingPolicy } from './TaskScheduler.js';
@@ -20,6 +21,9 @@ export declare class DistributedTaskManager {
     private readonly messageRouter;
     private readonly peerRegistry;
     private readonly stateManager?;
+    private channel?;
+    useChannel(channel: EngineChannel): void;
+    exposeTask(type: string): () => void;
     private tasks;
     private capabilityRegistry;
     private scheduler;

@@ -1,5 +1,13 @@
 import { IEngine } from '@aegis/sdk';
+import type { EngineCommunication } from '../communication/EngineCommunication.js';
+export declare function onEngineStop(dispose: () => void): void;
 export declare class EngineManager {
+    private scopes;
+    private release;
+    private startScoped;
+    private network?;
+    setCommunication(network: EngineCommunication): void;
+    private initializeEngine;
     private engines;
     private initializedEngines;
     private startedEngines;

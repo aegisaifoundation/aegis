@@ -1,3 +1,4 @@
+import { EngineCommunication } from '../communication/EngineCommunication.js';
 import crypto from 'crypto';
 import { Container } from '../di/Container.js';
 import { detectHardware, detectOS, detectArch } from '../utils/platform.js';
@@ -49,6 +50,7 @@ export class KernelAPI implements IKernelAPI_v1 {
     logger.info('System shutdown initiated.', 'system');
     const errors: unknown[] = [];
     for (const cleanup of [
+      () => this.container.has('communication') ? this.container.resolve<EngineCommunication>('communication').stop() : undefined,
       () => this.container.has('ipcServer') ? this.container.resolve<IpcServer>('ipcServer').stop() : undefined,
       () => this.container.has('engineManager') ? this.container.resolve<EngineManager>('engineManager').shutdown() : undefined,
       () => logger.shutdown()
@@ -147,6 +149,9 @@ export class Bootloader {
     container.bind('workspaceManager', workspaceManager);
     container.bind('config', configurationManager);
     container.bind('engineManager', engineManager);
+    const communication = new EngineCommunication(workspaceManager.getWorkspacePath(), id => engineManager.isStarted(id));
+    container.bind('communication', communication);
+    engineManager.setCommunication(communication);
     container.bind('nodeId', canonicalNodeIdentity.nodeId);
     container.bind('nodeIdentity', canonicalNodeIdentity);
 
@@ -192,9 +197,9 @@ export class Bootloader {
     // Create Context with mandatory nodeId and getNodeIdentity
     const runtimeContext: IRuntimeContext_v1 = {
       nodeId: canonicalNodeIdentity.nodeId,
-      runtimeId: "node-123",
+      runtimeId: canonicalNodeIdentity.nodeId,
       kernelVersion: "1.0.0",
-      bootId: "boot-abc",
+      bootId: crypto.randomUUID(),
       platform,
       architecture: arch,
       bootMode: 'NORMAL' as const,
@@ -216,6 +221,7 @@ export class Bootloader {
       const ipcServer = new IpcServer(workspaceManager.getWorkspacePath(), () => kernelApi.status, shutdown);
       container.bind('ipcServer', ipcServer);
       await ipcServer.start();
+      communication.start();
     } catch (err: any) {
       console.error('[Bootloader] Initialization failed:', err);
       try {

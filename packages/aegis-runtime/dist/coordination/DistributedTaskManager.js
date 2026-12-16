@@ -11,6 +11,25 @@ export class DistributedTaskManager {
     messageRouter;
     peerRegistry;
     stateManager;
+    channel;
+    useChannel(channel) { this.channel = channel; }
+    // Local worker handlers remain private unless the owner explicitly exports one.
+    exposeTask(type) {
+        if (!this.channel)
+            throw new Error('No engine channel.');
+        return this.channel.handle('task.' + type, async (value, peer) => {
+            const request = value;
+            if (!request || request.type !== type || !/^aegis-task:\/\/[0-9a-f-]{36}$/.test(request.taskId) ||
+                request.executionAttempt !== 1 || (request.deadline && request.deadline <= Date.now()))
+                throw new Error('Invalid task request.');
+            const result = await this.workerRuntime.executeTask({
+                ...request, creatorNodeId: peer, assignedNodeId: this.localNodeId, targetNodeId: this.localNodeId
+            });
+            if (result.status !== 'COMPLETED')
+                throw new Error('Worker failed.');
+            return { taskId: result.taskId, result: result.result };
+        });
+    }
     tasks = new Map();
     capabilityRegistry;
     scheduler;
@@ -133,7 +152,7 @@ export class DistributedTaskManager {
         this.updateTaskState(task.taskId, TaskState.QUEUED);
         this.updateTaskState(task.taskId, TaskState.SCHEDULING);
         // 2. Discover active candidate peers
-        const activePeers = this.peerRegistry.listPeers().map((p) => p.nodeId);
+        const activePeers = this.channel?.peers() ?? this.peerRegistry.listPeers().map((p) => p.nodeId);
         const candidateNodes = Array.from(new Set([this.localNodeId, ...activePeers]));
         const schedPolicy = {
             strategy: policy?.strategy ?? SchedulingStrategy.LOCAL_PREFERRED,
@@ -165,6 +184,27 @@ export class DistributedTaskManager {
             catch (err) {
                 this.updateTaskState(task.taskId, TaskState.FAILED);
                 throw err;
+            }
+        }
+        if (this.channel) {
+            try {
+                if (!schedPolicy.allowRemoteExecution || !activePeers.includes(selectedNodeId))
+                    throw new Error('Remote worker is not approved.');
+                const reply = await this.channel.request(selectedNodeId, 'distributed-intelligence', 'task.' + task.type, task);
+                if (reply.taskId !== task.taskId)
+                    throw new Error('Unexpected task reply.');
+                const result = { taskId: task.taskId, executionAttempt: task.executionAttempt,
+                    workerNodeId: selectedNodeId, status: 'COMPLETED', result: reply.result, completedAt: Date.now() };
+                this.updateTaskState(task.taskId, TaskState.ACCEPTED);
+                this.updateTaskState(task.taskId, TaskState.RUNNING);
+                this.updateTaskState(task.taskId, TaskState.COMPLETED);
+                this.notifyCompletion(task.taskId, result);
+                return result;
+            }
+            catch (error) {
+                if (task.state !== TaskState.COMPLETED)
+                    this.updateTaskState(task.taskId, TaskState.FAILED);
+                throw error;
             }
         }
         // 4. Remote Execution Path over Phase 3 Messaging
@@ -210,6 +250,9 @@ export class DistributedTaskManager {
         if (task.state === TaskState.COMPLETED || task.state === TaskState.CANCELLED) {
             return true;
         }
+        // No cancellation acknowledgement exists for a running remote handler.
+        if (this.channel && task.assignedNodeId && task.assignedNodeId !== this.localNodeId)
+            return false;
         this.updateTaskState(taskId, TaskState.CANCELLED);
         if (task.assignedNodeId === this.localNodeId) {
             this.workerRuntime.cancelTask(taskId);
@@ -257,7 +300,7 @@ export class DistributedTaskManager {
         this.messageRouter.getLocalBus().registerEngine('distributed-coordination', async (envelope) => {
             const type = envelope.messageType;
             // 1. Ingress TASK.ASSIGN (Worker receives task assignment from coordinator)
-            if (type === 'TASK.ASSIGN') {
+            if (type === 'TASK.ASSIGN' || type === 'REQUEST.TASK.ASSIGN') {
                 const task = envelope.payload;
                 const acceptance = this.workerRuntime.canAcceptTask(task);
                 if (!acceptance.canAccept) {

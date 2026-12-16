@@ -1,4 +1,5 @@
 import dgram from 'dgram';
+import { once } from 'node:events';
 import { PeerConnectionState } from '@aegis/sdk';
 export class LanDiscoveryProvider {
     localNodeId;
@@ -56,19 +57,18 @@ export class LanDiscoveryProvider {
             this.socket.on('error', (err) => {
                 console.warn(`[AEGIS Discovery] UDP socket error: ${err.message}`);
             });
-            this.socket.bind(this.udpPort, () => {
-                try {
-                    this.socket?.setBroadcast(true);
-                }
-                catch { }
-                console.log(`[AEGIS Discovery] LAN Discovery Provider bound to UDP port ${this.udpPort}`);
-            });
+            this.socket.bind(this.udpPort);
+            await once(this.socket, 'listening');
+            if (!this.isRunning || !this.socket)
+                return;
+            this.socket.setBroadcast(true);
             // Start periodic ANNOUNCE broadcast
             this.timer = setInterval(() => this.broadcastAnnounce(), 3000);
             // Send initial announcement immediately
             this.broadcastAnnounce();
         }
         catch (err) {
+            await this.stop();
             console.warn(`[AEGIS Discovery] Failed to start LAN Discovery Provider: ${err.message}`);
         }
     }

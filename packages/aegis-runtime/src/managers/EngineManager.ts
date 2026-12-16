@@ -1,7 +1,51 @@
 import { IEngine } from '@aegis/sdk';
 import { RegistryLoader } from '../registry/RegistryLoader.js';
 
+import type { EngineCommunication } from '../communication/EngineCommunication.js';
+
+import { AsyncLocalStorage } from 'node:async_hooks';
+
+// Legacy services register callbacks during engine initialization/start. Tie those
+// registrations to the calling engine so a hot reload cannot leave stale listeners.
+// Windows short paths and workspace junctions can load two copies of the module
+// in one process. Share the registration scope across those copies.
+const scopeKey = Symbol.for('aegis.engineRegistrationScope.v1');
+const globals = globalThis as typeof globalThis & {
+  [scopeKey]?: AsyncLocalStorage<Set<() => void>>;
+};
+const scope = globals[scopeKey] ??= new AsyncLocalStorage<Set<() => void>>();
+export function onEngineStop(dispose: () => void): void { scope.getStore()?.add(dispose); }
+
 export class EngineManager {
+  private scopes = new Map<string, Set<() => void>>();
+
+  private release(id: string) {
+    this.network?.remove(id);
+    for (const dispose of this.scopes.get(id) ?? []) dispose();
+    this.scopes.delete(id);
+  }
+
+  private startScoped(engine: IEngine) {
+    return scope.run(this.scopes.get(engine.metadata.id)!, () => engine.start());
+  }
+  private network?: EngineCommunication;
+
+  setCommunication(network: EngineCommunication) { this.network = network; }
+
+  private async initializeEngine(engine: IEngine, context: any) {
+    const id = engine.metadata.id;
+    this.release(id);
+    const disposers = new Set<() => void>();
+    this.scopes.set(id, disposers);
+    const scoped = this.network ? { ...context, communication: this.network.channel(id) } : context;
+    try {
+      await scope.run(disposers, () => engine.initialize(scoped));
+    } catch (error) {
+      this.release(id);
+      throw error;
+    }
+  }
+
   private engines = new Map<string, IEngine>();
   private initializedEngines = new Set<string>();
   private startedEngines: string[] = [];
@@ -98,10 +142,10 @@ export class EngineManager {
     const inst = new target.classRef();
     this.register(inst);
     this.initializedEngines.add(inst.metadata.id);
-    await inst.initialize(this.context);
+    await this.initializeEngine(inst, this.context);
     
     if (inst.metadata.autoStart) {
-      await inst.start();
+      await this.startScoped(inst);
       this.startedEngines.push(inst.metadata.id);
     }
     console.log(`[EngineManager] Engine "${engineId}" successfully reloaded.`);
@@ -111,9 +155,12 @@ export class EngineManager {
     if (!this.context) {
       throw new Error('EngineManager has not been initialized with a runtime context.');
     }
-    const engine = this.engines.get(engineId);
+    let engine = this.engines.get(engineId);
     if (!engine) {
-      throw new Error(`Engine "${engineId}" is not loaded.`);
+      const entry = (await RegistryLoader.loadRegistry(this.context)).find(e => e.entry.id === engineId);
+      if (!entry) throw new Error(`Engine "${engineId}" is not registered.`);
+      engine = new entry.classRef() as IEngine;
+      this.register(engine);
     }
 
     if (this.startedEngines.includes(engineId)) {
@@ -123,8 +170,8 @@ export class EngineManager {
 
     console.log(`[EngineManager] Starting engine "${engineId}"...`);
     this.initializedEngines.add(engineId);
-    await engine.initialize(this.context);
-    await engine.start();
+    await this.initializeEngine(engine, this.context);
+    await this.startScoped(engine);
     this.startedEngines.push(engineId);
   }
 
@@ -136,6 +183,7 @@ export class EngineManager {
     }
 
     console.log(`[EngineManager] Stopping engine "${engineId}"...`);
+    this.release(engineId);
     try {
       await engine.shutdown();
     } catch (e: any) {
@@ -189,7 +237,7 @@ export class EngineManager {
       try {
         console.log(`[EngineManager] Initializing engine: ${engine.metadata.displayName}...`);
         this.initializedEngines.add(id);
-        await engine.initialize(context);
+        await this.initializeEngine(engine, context);
       } catch (err: any) {
         throw new Error(`ENGN-4003: Failed to initialize engine ${id}: ${err.message || err}`);
       }
@@ -203,7 +251,7 @@ export class EngineManager {
       if (engine.metadata.autoStart && !this.startedEngines.includes(id)) {
         try {
           console.log(`[EngineManager] Starting engine: ${engine.metadata.displayName}...`);
-          await engine.start();
+          await this.startScoped(engine);
           this.startedEngines.push(id);
         } catch (err: any) {
           throw new Error(`ENGN-4004: Failed to start engine ${id}: ${err.message || err}`);
@@ -216,6 +264,7 @@ export class EngineManager {
     const order = [...this.initializedEngines].reverse();
     const errors: unknown[] = [];
     for (const id of order) {
+      this.release(id);
       const engine = this.engines.get(id);
       if (engine) {
         try {
@@ -239,6 +288,7 @@ export class EngineManager {
       await this.shutdownAll();
     } finally {
       this.engines.clear();
+      this.network = undefined;
       this.context = null;
     }
   }

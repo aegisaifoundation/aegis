@@ -1,5 +1,7 @@
+import type { EngineChannel } from '@aegis/sdk';
 export interface IEngineIpcHost {
     getIpcManager(): any;
+    readonly communication?: EngineChannel;
 }
 export declare const activeEngines: Map<string, any>;
 export declare class DiscoveryService {
@@ -43,6 +45,7 @@ export declare class ExecutionService {
 }
 export declare class CapabilityService {
     private host;
+    private advertised;
     constructor(host: IEngineIpcHost);
     private getRegistry;
     advertiseCapabilities(caps: any[]): Promise<void>;

@@ -1,4 +1,6 @@
 # AEGIS
+See the [1.0.0 LAN setup and two-computer test](docs/LAN.md) for discovery, connection approval, training and federated learning.
+
 ### Advanced Enterprise General Intelligence System
 
 > **Building Intelligence Through Connection.**  

@@ -1,9 +1,12 @@
 import { MessageType } from '../ipc/MessageTypes.js';
+import { onEngineStop } from '@aegis/runtime';
+import type { EngineChannel } from '@aegis/sdk';
 import net from 'net';
 import fs from 'fs';
 
 export interface IEngineIpcHost {
   getIpcManager(): any;
+  readonly communication?: EngineChannel;
 }
 
 export const activeEngines = new Map<string, any>();
@@ -18,6 +21,7 @@ export class DiscoveryService {
   }
 
   async discoverNodes(): Promise<string[]> {
+    if (this.host.communication) return this.host.communication.peers();
     const reg = this.getRegistry();
     if (reg) {
       const registeredPeers = reg.listPeers().map((p: any) => p.nodeId);
@@ -80,6 +84,9 @@ export class DiscoveryService {
   }
 
   getLocalPeers() {
+    if (this.host.communication) return this.host.communication.peers().map(nodeId => ({
+      nodeId, host: 'approved LAN session', port: 0
+    }));
     const reg = this.getRegistry();
     if (reg) {
       return reg.listPeers().map((p: any) => ({
@@ -110,6 +117,10 @@ export class MessagingService {
   }
 
   async sendMessage(targetNodeId: string, messageType: string, payload: Record<string, any>): Promise<void> {
+    if (this.host.communication) {
+      await this.host.communication.request(targetNodeId, 'distributed-intelligence', 'message.'+messageType, payload);
+      return;
+    }
     if (!targetNodeId || typeof targetNodeId !== 'string' || !targetNodeId.startsWith('aegis://')) {
       throw new Error(`[AEGIS Network] Canonical nodeId is required for network operations. Received: "${targetNodeId}"`);
     }
@@ -184,7 +195,7 @@ export class MessagingService {
           payload
         });
         const lenBuf = Buffer.alloc(4);
-        lenBuf.writeUInt32BE(msg.length, 0);
+        lenBuf.writeUInt32BE(Buffer.byteLength(msg), 0);
         client.write(Buffer.concat([lenBuf, Buffer.from(msg)]));
         client.end();
         resolve();
@@ -200,6 +211,19 @@ export class MessagingService {
   }
 
   onMessage(messageType: string, callback: (payload: any, senderId: string) => void | Promise<void>): void {
+    if (this.host.communication) {
+      if (!this.listeners.has(messageType)) {
+        this.host.communication.handle('message.'+messageType, async (payload, senderId) => {
+          if (!this.listeners.get(messageType)?.size) throw new Error('No active listeners.');
+          for (const listener of this.listeners.get(messageType) ?? []) await listener(payload, senderId);
+        });
+        this.listeners.set(messageType, new Set());
+      }
+      const listeners = this.listeners.get(messageType)!;
+      listeners.add(callback);
+      onEngineStop(() => listeners.delete(callback));
+      return;
+    }
     if (!this.listeners.has(messageType)) {
       this.listeners.set(messageType, new Set());
     }
@@ -245,6 +269,7 @@ export class TransportService {
   }
 
   async getConnectionCount(): Promise<number> {
+    if (this.host.communication) return this.host.communication.peers().length;
     try {
       const res = await this.host.getIpcManager().request(MessageType.REQUEST, { action: 'connection_count' });
       return typeof res?.count === 'number' ? res.count : 0;
@@ -310,6 +335,7 @@ export class ExecutionService {
 }
 
 export class CapabilityService {
+  private advertised = new Set<string[]>();
   constructor(private host: IEngineIpcHost) {}
 
   private getRegistry(): any {
@@ -319,6 +345,20 @@ export class CapabilityService {
 
   async advertiseCapabilities(caps: any[]): Promise<void> {
     const reg = this.getRegistry();
+    if (this.host.communication) {
+      // A managed runtime advertises only through approved sessions. Preserve
+      // contributions from other engines and withdraw this one at shutdown.
+      const contribution = caps.filter((cap): cap is string => typeof cap === 'string');
+      const refresh = () => reg.registerCapabilities({
+        nodeId: (this.host as any).nodeId,
+        capabilities: [...new Set([...this.advertised].flat())],
+        updatedAt: Date.now()
+      });
+      this.advertised.add(contribution);
+      onEngineStop(() => { this.advertised.delete(contribution); refresh(); });
+      refresh();
+      return;
+    }
     if (reg) {
       const nodeId = (this.host as any).nodeId;
       if (nodeId) {
@@ -338,6 +378,8 @@ export class CapabilityService {
   }
 
   async getRemoteCapabilities(nodeId: string): Promise<any[]> {
+    if (this.host.communication) return await this.host.communication.request(
+      nodeId, 'distributed-intelligence', 'capabilities.list', null) as any[];
     const reg = this.getRegistry();
     if (reg) {
       const caps = reg.getCapabilities(nodeId);
@@ -368,6 +410,8 @@ export class ResourceService {
   }
 
   async getRemoteResources(nodeId: string): Promise<Record<string, any>> {
+    if (this.host.communication) return await this.host.communication.request(
+      nodeId, 'distributed-intelligence', 'resources.summary', null) as Record<string,any>;
     try {
       const res = await this.host.getIpcManager().request(MessageType.REQUEST, {
         action: 'remote_resources',
@@ -384,6 +428,7 @@ export class TrustService {
   constructor(private host: IEngineIpcHost) {}
 
   async verifyPeerTrust(nodeId: string): Promise<boolean> {
+    if (this.host.communication) return this.host.communication.trusted(nodeId);
     try {
       const res = await this.host.getIpcManager().request(MessageType.REQUEST, {
         action: 'verify_trust',
