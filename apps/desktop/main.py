@@ -2,6 +2,8 @@ import argparse
 import os
 import subprocess
 import threading
+import select
+import socket
 import webbrowser
 import http.server
 import json
@@ -27,6 +29,7 @@ class GGUFModelManager:
         self.active_lora = None
         self.lora_attached = False
         self.lock = threading.Lock()
+        self.inference_lock = threading.Lock()
 
     def load_model(self, lora_path=None):
         with self.lock:
@@ -73,7 +76,11 @@ class GGUFModelManager:
                 raise ValueError("lora_name is required to attach")
             
             lora_dir = get_model_dir()
-            full_lora_path = os.path.join(lora_dir, lora_name)
+            if lora_name not in self.list_available_loras():
+                raise ValueError("Unknown LoRA adapter")
+            full_lora_path = os.path.realpath(os.path.join(lora_dir, lora_name))
+            if os.path.dirname(full_lora_path) != os.path.realpath(lora_dir):
+                raise ValueError("Invalid LoRA path")
             if not os.path.exists(full_lora_path):
                 raise FileNotFoundError(f"LoRA adapter file not found: {full_lora_path}")
             
@@ -104,9 +111,28 @@ class UIRequestHandler(http.server.SimpleHTTPRequestHandler):
     def log_message(self, format, *args):
         pass
 
+    def allow_origin(self):
+        origin = self.headers.get('Origin')
+        if origin:
+            self.send_header('Access-Control-Allow-Origin', origin)
+            self.send_header('Vary', 'Origin')
+
+    def parse_request(self):
+        if not super().parse_request():
+            return False
+        return self.command == 'POST' or self.accept_origin()
+
+    def accept_origin(self):
+        hosts = {f"{host}:{self.server.server_port}" for host in ("localhost", "127.0.0.1")}
+        if self.headers.get("Host") not in hosts or self.headers.get("Origin") not in (
+                None, *("http://" + host for host in hosts)):
+            self.send_error(403)
+            return False
+        return True
+
     def do_OPTIONS(self):
         self.send_response(200)
-        self.send_header('Access-Control-Allow-Origin', '*')
+        self.allow_origin()
         self.send_header('Access-Control-Allow-Methods', 'GET, POST, OPTIONS')
         self.send_header('Access-Control-Allow-Headers', 'Content-Type')
         self.end_headers()
@@ -116,7 +142,7 @@ class UIRequestHandler(http.server.SimpleHTTPRequestHandler):
         if self.path == '/api/gguf/lora/status':
             self.send_response(200)
             self.send_header('Content-Type', 'application/json')
-            self.send_header('Access-Control-Allow-Origin', '*')
+            self.allow_origin()
             self.end_headers()
             
             status_data = {
@@ -130,28 +156,73 @@ class UIRequestHandler(http.server.SimpleHTTPRequestHandler):
         # Fallback to static files
         super().do_GET()
 
+    def client_disconnected(self, *_):
+        try:
+            readable, _, _ = select.select([self.connection], [], [], 0)
+            return bool(readable) and not self.connection.recv(1, socket.MSG_PEEK)
+        except OSError:
+            return True
+
     def do_POST(self):
+        try:
+            size = int(self.headers.get("Content-Length", "0"))
+            if not 0 < size <= 2 * 1024 * 1024:
+                self.send_error(413 if size > 0 else 400)
+                return
+            # Drain the bounded request before closing a rejected POST on Windows.
+            self.connection.settimeout(15)
+            raw = self.rfile.read(size)
+            self.connection.settimeout(None)
+            if not self.accept_origin():
+                return
+            data = json.loads(raw.decode("utf-8"))
+            if not isinstance(data, dict):
+                raise ValueError()
+        except TimeoutError:
+            self.send_error(408)
+            return
+        except (ValueError, RecursionError):
+            self.send_error(400)
+            return
+        # Native inference and adapter changes must not share a model concurrently.
+        if not gguf_manager.inference_lock.acquire(blocking=False):
+            self.send_error(409, "Model busy")
+            return
+        try:
+            self.handle_model_request(data)
+        except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
+            return
+        finally:
+            gguf_manager.inference_lock.release()
+
+    def handle_model_request(self, data):
         # Intercept GGUF chat completion stream
         if self.path == '/api/gguf/chat':
-            content_length = int(self.headers['Content-Length'])
-            post_data = self.rfile.read(content_length).decode('utf-8')
-            data = json.loads(post_data)
             messages = data.get('messages', [])
-            print(f"[Python Server] Received messages: {json.dumps(messages, indent=2)}")
+            if not isinstance(messages, list) or not messages or not all(
+                    isinstance(m, dict) and isinstance(m.get("content"), str) for m in messages):
+                self.send_error(400)
+                return
 
+            temperature = data.get("temperature", 0.3)
+            max_tokens = data.get("maxTokens", 250)
+            if (type(temperature) not in (int, float) or not 0 <= temperature <= 1
+                    or type(max_tokens) is not int or not 1 <= max_tokens <= 32768):
+                self.send_error(400, "Invalid generation settings")
+                return
             try:
                 llm = gguf_manager.get_llm()
             except Exception as e:
                 self.send_response(500)
                 self.send_header('Content-Type', 'application/json')
-                self.send_header('Access-Control-Allow-Origin', '*')
+                self.allow_origin()
                 self.end_headers()
                 self.wfile.write(json.dumps({"error": f"Failed to load GGUF model: {str(e)}"}).encode())
                 return
 
             self.send_response(200)
             self.send_header('Content-Type', 'text/plain')
-            self.send_header('Access-Control-Allow-Origin', '*')
+            self.allow_origin()
             self.end_headers()
 
             try:
@@ -165,11 +236,20 @@ class UIRequestHandler(http.server.SimpleHTTPRequestHandler):
                         "content": m.get('content', '')
                     })
 
+                # Retain whole recent turns and reserve room for the reply.
+                budget = llm.n_ctx() - 64
+                costs = [len(llm.tokenize(m["content"].encode())) + 12 for m in mapped]
+                while len(mapped) >= 3 and mapped[0]["role"] == "user" and sum(costs) > budget - 128:
+                    del mapped[:2]
+                    del costs[:2]
+                if self.client_disconnected():
+                    return
                 response = llm.create_chat_completion(
                     messages=mapped,
                     stream=True,
-                    temperature=0.3,
-                    max_tokens=250
+                    temperature=temperature,
+                    max_tokens=min(max_tokens, max(1, budget - sum(costs))),
+                    stopping_criteria=self.client_disconnected
                 )
 
                 for chunk in response:
@@ -181,29 +261,31 @@ class UIRequestHandler(http.server.SimpleHTTPRequestHandler):
                             self.wfile.write(content.encode('utf-8'))
                             self.wfile.flush()
             except Exception as e:
-                print(f"[GGUF Manager] Error during streaming: {e}")
+                if self.client_disconnected():
+                    return
+                print("[GGUF Manager] Error during streaming:", type(e).__name__)
                 self.wfile.write(f"\n[Streaming Error: {str(e)}]".encode())
             return
 
         # Intercept LoRA configuration updates
         if self.path == '/api/gguf/lora/config':
-            content_length = int(self.headers['Content-Length'])
-            post_data = self.rfile.read(content_length).decode('utf-8')
-            data = json.loads(post_data)
             action = data.get('action')
+            if action not in ('attach', 'detach'):
+                self.send_error(400)
+                return
             lora_path = data.get('path')
 
             try:
                 gguf_manager.configure_lora(action, lora_path)
                 self.send_response(200)
                 self.send_header('Content-Type', 'application/json')
-                self.send_header('Access-Control-Allow-Origin', '*')
+                self.allow_origin()
                 self.end_headers()
                 self.wfile.write(json.dumps({"success": True}).encode())
             except Exception as e:
                 self.send_response(400)
                 self.send_header('Content-Type', 'application/json')
-                self.send_header('Access-Control-Allow-Origin', '*')
+                self.allow_origin()
                 self.end_headers()
                 self.wfile.write(json.dumps({"error": str(e)}).encode())
             return

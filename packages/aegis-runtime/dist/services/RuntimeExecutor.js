@@ -43,6 +43,7 @@ catch (e) {
     console.warn('Failed to load runtime.json, using default options', e);
 }
 export class RuntimeExecutor {
+    controller;
     status = 'IDLE';
     maxSteps = runtimeConfig.maxReasoningSteps || 5;
     getStatus() {
@@ -51,18 +52,23 @@ export class RuntimeExecutor {
     setStatus(status) {
         this.status = status;
     }
-    async execute(userInput) {
+    async execute(userInput, settings = {}) {
         if (serviceRegistry.has('engineManager') && !serviceRegistry.get('engineManager').isStarted('aegis-agent')) {
             throw new Error('Agent engine is stopped. Run aegis agent start.');
         }
         if (this.status !== 'IDLE') {
             throw new Error(`Cannot execute input; current state is ${this.status}`);
         }
-        // ── Cache session ID for this turn — avoid repeated disk reads ──
-        const sessionId = (await runtimeSessionManager.getActiveSession()) || 'default';
-        const executedActions = [];
-        let assistantContent = '';
+        // Reserve the single execution slot before the first asynchronous lookup.
+        this.status = 'THINKING';
+        this.controller = new AbortController();
+        const { signal } = this.controller;
+        let sessionId;
         try {
+            sessionId = (await runtimeSessionManager.getActiveSession()) || 'default';
+            signal.throwIfAborted();
+            const executedActions = [];
+            let assistantContent = '';
             // If using the local GGUF provider, run a direct chat generation and bypass cognitive agent steps
             if (getProviderManager().getActiveProviderName() === 'local/gguf') {
                 this.status = 'THINKING';
@@ -73,8 +79,9 @@ export class RuntimeExecutor {
                 const messages = await getConversationContext().getMessages(sessionId);
                 eventBus.emit('response_started');
                 assistantContent = '';
-                const stream = getAgent().streamChat(messages, sessionId);
+                const stream = getAgent().streamChat(messages, sessionId, { ...settings, signal });
                 for await (const chunk of stream) {
+                    signal.throwIfAborted();
                     assistantContent += chunk;
                     eventBus.emit('response_chunk', chunk);
                 }
@@ -84,6 +91,7 @@ export class RuntimeExecutor {
                 await getConversationContext().addMessage('assistant', assistantContent, undefined, sessionId);
                 // Flush buffered history to disk at turn boundary
                 await getMemoryGateway().flushHistory(sessionId);
+                signal.throwIfAborted();
                 this.status = 'COMPLETED';
                 eventBus.emit('execution_completed', { input: userInput, status: 'COMPLETED' });
                 return;
@@ -99,6 +107,7 @@ export class RuntimeExecutor {
             catch {
                 // Non-fatal — checkpoint failure should not block the turn
             }
+            signal.throwIfAborted();
             // 1. Goal Detection & Plan Generation (Only run if message assigns a task)
             const isTask = isTaskAssignment(userInput);
             if (isTask) {
@@ -137,7 +146,7 @@ If it is not a new task/goal (e.g., it is a follow-up question, general chat, or
 
 User Message: "${userInput}"
 `;
-                    const response = await getProviderManager().generate(detectionPrompt);
+                    const response = await getProviderManager().generate(detectionPrompt, signal);
                     const parsed = parseDetectionResponse(response);
                     if (parsed && parsed.isNewGoal) {
                         await sessionStateManager.updateSessionState(sessionId, {
@@ -154,6 +163,7 @@ User Message: "${userInput}"
                     console.warn('Failed to detect goal / generate plan:', err);
                 }
             }
+            signal.throwIfAborted();
             // Add user message to context
             await getConversationContext().addMessage('user', userInput, undefined, sessionId);
             let step = 0;
@@ -163,11 +173,12 @@ User Message: "${userInput}"
                 eventBus.emit('loop_step', { step, maxSteps: this.maxSteps });
                 // Retrieve messages for model prompt
                 const messages = await getConversationContext().getMessages(sessionId);
+                signal.throwIfAborted();
                 this.status = 'THINKING';
                 eventBus.emit('response_started');
                 assistantContent = '';
                 try {
-                    const stream = getAgent().streamChat(messages, sessionId);
+                    const stream = getAgent().streamChat(messages, sessionId, { ...settings, signal });
                     for await (const chunk of stream) {
                         if (this.status === 'INTERRUPTED') {
                             break;
@@ -190,6 +201,7 @@ User Message: "${userInput}"
                 eventBus.emit('thinking_finished');
                 // Add assistant response to history
                 await getConversationContext().addMessage('assistant', assistantContent, undefined, sessionId);
+                signal.throwIfAborted();
                 // Parse tool calls from the assistant response
                 const toolCalls = toolParser.parse(assistantContent);
                 if (toolCalls.length > 0) {
@@ -206,6 +218,7 @@ User Message: "${userInput}"
                         else {
                             try {
                                 const context = {
+                                    signal,
                                     workspacePath: workspaceManager.getWorkspacePath(),
                                     sessionId,
                                     permissions: tool.permissions || {},
@@ -268,7 +281,7 @@ Latest Assistant Response:
 ${assistantContent}
 </assistant>
 `;
-                            const extractionResponse = await getProviderManager().generate(extractionPrompt);
+                            const extractionResponse = await getProviderManager().generate(extractionPrompt, signal);
                             return parseFactsResponse(extractionResponse);
                         })();
                         const detailsPromptTask = freshState.currentObjective && freshState.currentObjective !== 'None'
@@ -286,7 +299,7 @@ Provide your output as a raw JSON object containing the key "implementedDetails"
   "implementedDetails": "..."
 }
 `;
-                                const detailsResponse = await getProviderManager().generate(detailsPrompt);
+                                const detailsResponse = await getProviderManager().generate(detailsPrompt, signal);
                                 return parseDetailsResponse(detailsResponse);
                             })()
                             : Promise.resolve(null);
@@ -323,7 +336,7 @@ Return the output as a raw JSON object with the following structure:
   "activeTasks": ["...", "..."]
 }
 `;
-                                const progressResponse = await getProviderManager().generate(progressPrompt);
+                                const progressResponse = await getProviderManager().generate(progressPrompt, signal);
                                 return parseProgressResponse(progressResponse);
                             })()
                             : Promise.resolve(null);
@@ -333,6 +346,7 @@ Return the output as a raw JSON object with the following structure:
                             detailsPromptTask,
                             progressPromptTask
                         ]);
+                        signal.throwIfAborted();
                         // Apply results
                         const currentFacts = freshState.stableFacts || [];
                         combinedFacts = Array.from(new Set([...currentFacts, ...newFacts])).filter(Boolean);
@@ -359,24 +373,38 @@ Return the output as a raw JSON object with the following structure:
                 catch (err) {
                     console.warn('Failed to perform memory extraction / implementation tracking:', err);
                 }
+                signal.throwIfAborted();
                 this.status = 'COMPLETED';
                 eventBus.emit('execution_completed', { input: userInput, status: 'COMPLETED' });
             }
         }
         catch (error) {
+            if (signal.aborted) {
+                if (sessionId) {
+                    try {
+                        await getMemoryGateway().flushHistory(sessionId);
+                    }
+                    catch {
+                        eventBus.emit('runtime_error', 'Unable to save interrupted history');
+                    }
+                }
+                eventBus.emit('interrupt');
+                eventBus.emit('execution_completed', { input: userInput, status: 'INTERRUPTED' });
+                return;
+            }
             this.status = 'ERROR';
             eventBus.emit('runtime_error', error.message || String(error));
             eventBus.emit('execution_completed', { input: userInput, status: 'ERROR', error: error.message || String(error) });
         }
         finally {
-            if (this.status !== 'INTERRUPTED') {
-                this.status = 'IDLE';
-            }
+            this.controller = undefined;
+            this.status = 'IDLE';
         }
     }
     interrupt() {
         if (this.status === 'THINKING' || this.status === 'EXECUTING_TOOL') {
             this.status = 'INTERRUPTED';
+            this.controller?.abort();
         }
     }
 }

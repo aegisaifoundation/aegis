@@ -445,6 +445,7 @@ async function find(root: string) {
     if (!local(s.remoteAddress ?? '')) s.destroy();
   });
   const udp = dgram.createSocket({ type: 'udp4', reuseAddr: true });
+  let stopped = false;
   try {
     ipc.listen(pipe(root));
     await once(ipc, 'listening');
@@ -490,19 +491,29 @@ async function find(root: string) {
       } catch {}
     });
     udp.on('error', (e) => console.error('Discovery: ' + e.message));
-    function announce() {
-      for (const [id, node] of nearby)
-        if (Date.now() - node.time > 9000) {
-          nearby.delete(id);
-          console.log('No longer advertising: ' + id);
+    let announcing = false;
+    async function announce() {
+      if (announcing || stopped) return;
+      announcing = true;
+      try {
+        for (const [id, node] of nearby)
+          if (Date.now() - node.time > 9000) {
+            nearby.delete(id);
+            console.log('No longer advertising: ' + id);
+          }
+        for (const ip of joined) {
+          if (stopped) break;
+          try {
+            udp.setMulticastInterface(ip);
+            await new Promise<void>((resolve, reject) =>
+              udp.send(packet, port, group, (err) => (err ? reject(err) : resolve())),
+            );
+          } catch {
+            if (!stopped) console.error('Network changed. Restart discovery.');
+          }
         }
-      for (const ip of joined) {
-        try {
-          udp.setMulticastInterface(ip);
-          udp.send(packet, port, group);
-        } catch {
-          console.error('Network changed. Restart discovery.');
-        }
+      } finally {
+        announcing = false;
       }
     }
     console.log(
@@ -510,12 +521,13 @@ async function find(root: string) {
         me +
         '\nFinding nearby nodes. Leave this running. In another terminal use aegis connect <nodeId>. Ctrl+C stops the session.',
     );
-    announce();
-    const timer = setInterval(announce, 2000);
+    void announce();
+    const timer = setInterval(() => void announce(), 2000);
     input.on('SIGINT', () => input.close());
     if (!(input as any).closed) await once(input, 'close');
     clearInterval(timer);
   } finally {
+    stopped = true;
     input.close();
     for (const s of sockets) s.destroy();
     ipc.close();

@@ -132,7 +132,7 @@ mockWindow.window = mockWindow;
 const context = vm.createContext(mockWindow);
 
 function loadModule(relativePath) {
-  const code = fs.readFileSync(path.resolve('c:/aegis', relativePath), 'utf-8');
+  const code = fs.readFileSync(path.resolve(import.meta.dirname, '..', relativePath), 'utf-8');
   vm.runInContext(code, context);
 }
 

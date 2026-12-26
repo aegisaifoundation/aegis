@@ -1,5 +1,5 @@
 import { Ollama } from 'ollama';
-import type { Provider, ChatMessage } from '@aegis/providers';
+import type { Provider, ChatMessage, ChatOptions } from '@aegis/providers';
 import type { ProviderContext } from '@aegis/providers';
 import { config } from '@aegis/runtime';
 
@@ -31,7 +31,17 @@ export class OllamaProvider implements Provider {
     }
   }
 
-  async *streamChat(messages: ChatMessage[]): AsyncGenerator<string> {
+  private client(signal?: AbortSignal): Ollama {
+    if (!signal) return this.ollama;
+    return new Ollama({
+      host: this.host,
+      fetch: (input, init) => fetch(input, {
+        ...init, signal: init?.signal ? AbortSignal.any([signal, init.signal]) : signal
+      })
+    });
+  }
+
+  async *streamChat(messages: ChatMessage[], options: ChatOptions = {}): AsyncGenerator<string> {
     const mappedMessages = messages.map(m => {
       let role: 'system' | 'user' | 'assistant' = 'system';
       if (m.role === 'user') role = 'user';
@@ -39,7 +49,8 @@ export class OllamaProvider implements Provider {
       return { role, content: m.content };
     });
 
-    const response = await this.ollama.chat({
+    const response = await this.client(options.signal).chat({
+      options: { temperature: options.temperature, num_predict: options.maxTokens },
       model: this.model,
       messages: mappedMessages,
       stream: true,
@@ -50,8 +61,8 @@ export class OllamaProvider implements Provider {
     }
   }
 
-  async generate(prompt: string): Promise<string> {
-    const response = await this.ollama.generate({
+  async generate(prompt: string, signal?: AbortSignal): Promise<string> {
+    const response = await this.client(signal).generate({
       model: this.model,
       prompt,
     });

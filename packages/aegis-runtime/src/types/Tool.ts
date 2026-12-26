@@ -1,4 +1,5 @@
 export interface ToolContext {
+  signal?: AbortSignal;
   workspacePath: string;
   sessionId: string;
   permissions?: Record<string, boolean>;

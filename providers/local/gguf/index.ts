@@ -1,5 +1,5 @@
 import axios from 'axios';
-import type { Provider, ChatMessage } from '@aegis/providers';
+import type { Provider, ChatMessage, ChatOptions } from '@aegis/providers';
 import type { ProviderContext } from '@aegis/providers';
 
 export class GGUFProvider implements Provider {
@@ -84,17 +84,19 @@ export class GGUFProvider implements Provider {
     });
   }
 
-  async *streamChat(messages: ChatMessage[]): AsyncGenerator<string> {
+  async *streamChat(messages: ChatMessage[], options: ChatOptions = {}): AsyncGenerator<string> {
     const cleaned = this.cleanMessages(messages);
-    const response = await axios.post(this.endpoint, { messages: cleaned }, { responseType: 'stream' });
-    const stream = response.data;
+    const response = await axios.post(this.endpoint, {
+      messages: cleaned, temperature: options.temperature, maxTokens: options.maxTokens
+    }, { responseType: 'stream', signal: options.signal });
+    const stream = response.data.setEncoding('utf8');
     
     for await (const chunk of stream) {
       yield chunk.toString();
     }
   }
 
-  async generate(prompt: string): Promise<string> {
+  async generate(prompt: string, signal?: AbortSignal): Promise<string> {
     const messages: ChatMessage[] = [
       {
         role: 'system',
@@ -105,7 +107,7 @@ export class GGUFProvider implements Provider {
     
     const stream = await axios.post(this.endpoint, {
       messages
-    }, { responseType: 'stream' });
+    }, { responseType: 'stream', signal });
     
     let text = '';
     for await (const chunk of stream.data) {

@@ -1,4 +1,5 @@
-import type { Provider, ChatMessage } from '@aegis/providers';
+import { readFileSync } from 'node:fs';
+import type { Provider, ChatMessage, ChatOptions } from '@aegis/providers';
 import type { ProviderContext } from '@aegis/providers';
 import { config } from '@aegis/runtime';
 
@@ -11,10 +12,17 @@ export class OpenAICompatibleProvider implements Provider {
   private model!: string;
 
   async initialize(context: ProviderContext): Promise<void> {
-    const nvidiaKey = process.env.NVIDIA_API_KEY || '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';
+    const nvidiaKey = process.env.NVIDIA_API_KEY || '';
     
     this.baseUrl = context.config.baseUrl || process.env.API_PROVIDER_URL || (config.API_PROVIDER_URL && config.API_PROVIDER_URL !== 'https://api.openai.com/v1' ? config.API_PROVIDER_URL : 'https://integrate.api.nvidia.com/v1');
     this.apiKey = context.config.apiKey || process.env.API_PROVIDER_KEY || (config.API_PROVIDER_KEY && config.API_PROVIDER_KEY !== 'mock-key' ? config.API_PROVIDER_KEY : nvidiaKey);
+    if (!this.apiKey && new URL(this.baseUrl).origin === 'https://integrate.api.nvidia.com') {
+      try {
+        this.apiKey = readFileSync(new URL('../../../.aegis/local/nvidia.key', import.meta.url), 'utf8').trim();
+      } catch (error: any) {
+        if (error.code !== 'ENOENT') throw error;
+      }
+    }
     this.model = context.config.model || process.env.API_PROVIDER_MODEL || (config.API_PROVIDER_MODEL && config.API_PROVIDER_MODEL !== 'gpt-4o' ? config.API_PROVIDER_MODEL : 'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning');
   }
 
@@ -36,7 +44,8 @@ export class OpenAICompatibleProvider implements Provider {
     }
   }
 
-  async *streamChat(messages: ChatMessage[]): AsyncGenerator<string> {
+  async *streamChat(messages: ChatMessage[], options: ChatOptions = {}): AsyncGenerator<string> {
+    const { signal, temperature, maxTokens } = options;
     const mappedMessages = messages.map(m => {
       let role: 'system' | 'user' | 'assistant' | 'tool' = 'system';
       if (m.role === 'user') role = 'user';
@@ -60,7 +69,13 @@ export class OpenAICompatibleProvider implements Provider {
       requestBody.chat_template_kwargs = { "enable_thinking": true };
     }
 
+    if (temperature !== undefined) requestBody.temperature = temperature;
+    if (maxTokens !== undefined) {
+      requestBody.max_tokens = maxTokens;
+      if (requestBody.reasoning_budget > maxTokens) requestBody.reasoning_budget = Math.floor(maxTokens / 2);
+    }
     const response = await fetch(`${this.baseUrl}/chat/completions`, {
+      signal,
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -120,7 +135,7 @@ export class OpenAICompatibleProvider implements Provider {
     }
   }
 
-  async generate(prompt: string): Promise<string> {
+  async generate(prompt: string, signal?: AbortSignal): Promise<string> {
     const requestBody: any = {
       model: this.model,
       messages: [{ role: 'user', content: prompt }]
@@ -135,6 +150,7 @@ export class OpenAICompatibleProvider implements Provider {
     }
 
     const response = await fetch(`${this.baseUrl}/chat/completions`, {
+      signal,
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',

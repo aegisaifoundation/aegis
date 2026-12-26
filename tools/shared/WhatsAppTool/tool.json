@@ -1,0 +1,7 @@
+{
+  "name": "whatsapp",
+  "description": "Read allowlisted WhatsApp messages, send replies, or check whether a number is permitted.",
+  "version": "1.0.0",
+  "permissions": ["whatsapp.read", "whatsapp.reply", "whatsapp.permission_check"],
+  "actions": ["readMessages", "reply", "checkPermission"]
+}

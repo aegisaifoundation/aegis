@@ -12,43 +12,102 @@ const PORT = 3005;
 export async function startApiServer({ getStatus, requestShutdown, port = PORT }) {
     console.log('[ApiServer] Kernel is already booted. Starting server loop...');
     const server = http.createServer(async (req, res) => {
-        // Add CORS headers
-        res.setHeader('Access-Control-Allow-Origin', '*');
-        res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS, DELETE');
-        res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+        const fail = (status, error) => {
+            res.setHeader('Content-Type', 'application/json');
+            res.writeHead(status);
+            res.end(JSON.stringify({ error }));
+        };
+        const headers = req.headers ?? {};
+        const origin = headers.origin;
+        const desktopPort = process.env.AEGIS_DESKTOP_PORT || '5001';
+        const hosts = ['127.0.0.1', 'localhost'];
+        if (headers.host && !hosts.some(host => headers.host === host + ':' + req.socket.localPort)) {
+            return fail(403, 'Invalid host');
+        }
+        if (origin) {
+            let trusted = hosts.some(host => origin === 'http://' + host + ':' + desktopPort ||
+                origin === 'http://' + host + ':' + req.socket.localPort);
+            // The desktop launcher may request an ephemeral port independently of the daemon.
+            if (!trusted && /^http:\/\/127\.0\.0\.1:\d{1,5}$/.test(origin)) {
+                const statePath = path.join(workspaceManager.getWorkspacePath(), 'runtime', 'desktop-agent.json');
+                try {
+                    const state = JSON.parse(await fs.readFile(statePath, 'utf8'));
+                    trusted = state.url === origin + '/';
+                }
+                catch {
+                    // No managed dashboard is registered.
+                }
+            }
+            if (!trusted)
+                return fail(403, 'Invalid origin');
+            res.setHeader('Access-Control-Allow-Origin', origin);
+            res.setHeader('Vary', 'Origin');
+        }
+        res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+        res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
         if (req.method === 'OPTIONS') {
             res.writeHead(200);
-            res.end();
-            return;
+            return void res.end();
         }
         try {
             const pathname = (req.url || '').split('?')[0];
-            // Accumulate POST body if applicable
-            let body = '';
-            if (req.method === 'POST') {
-                body = await new Promise((resolve, reject) => {
-                    let data = '';
-                    req.on('data', chunk => {
-                        data += chunk.toString();
-                    });
-                    req.on('end', () => {
-                        resolve(data);
-                    });
-                    req.on('error', err => {
-                        reject(err);
-                    });
-                });
+            const token = process.env.AEGIS_API_TOKEN;
+            if (token && pathname !== '/api/health' && headers.authorization !== 'Bearer ' + token) {
+                return fail(401, 'Local API token required');
             }
             let parsedBody = {};
-            if (body && body.trim()) {
-                try {
-                    parsedBody = JSON.parse(body);
+            if (req.method === 'POST') {
+                const limit = 2 * 1024 * 1024;
+                if (Number(headers['content-length']) > limit)
+                    return fail(413, 'Request too large');
+                const chunks = [];
+                let size = 0;
+                for await (const chunk of req.iterator({ destroyOnReturn: false })) {
+                    size += chunk.length;
+                    if (size > limit) {
+                        req.resume();
+                        return fail(413, 'Request too large');
+                    }
+                    chunks.push(chunk);
                 }
-                catch (e) {
-                    res.setHeader('Content-Type', 'application/json');
-                    res.writeHead(400);
-                    res.end(JSON.stringify({ error: 'Invalid JSON body' }));
-                    return;
+                if (size) {
+                    try {
+                        parsedBody = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+                    }
+                    catch {
+                        return fail(400, 'Invalid JSON body');
+                    }
+                    if (!parsedBody || typeof parsedBody !== 'object' || Array.isArray(parsedBody)) {
+                        return fail(400, 'Expected a JSON object');
+                    }
+                }
+                const segment = (id) => typeof id === 'string' && id.length <= 255 &&
+                    !!id.trim() && !/[. ]$/.test(id) && !/[\\/:*?"<>|\x00-\x1f]/.test(id);
+                for (const key of ['sessionId', 'modelId', 'name']) {
+                    if (key in parsedBody && !segment(parsedBody[key]))
+                        return fail(400, 'Invalid ' + key);
+                }
+                const { provider, displayName, description, message } = parsedBody;
+                if (provider !== undefined && (typeof provider !== 'string' || !provider.split('/').every(segment))) {
+                    return fail(400, 'Invalid provider');
+                }
+                if ([displayName, description, message].some(value => value !== undefined && typeof value !== 'string')) {
+                    return fail(400, 'Expected text');
+                }
+                if (runtimeExecutor.getStatus() !== 'IDLE' && [
+                    '/api/sessions', '/api/sessions/checkout', '/api/sessions/delete', '/api/providers/switch'
+                ].includes(pathname))
+                    return fail(409, 'Wait for the current message to finish');
+                if (pathname === '/api/chat' && !message?.trim())
+                    return fail(400, 'Message required');
+                if (pathname === '/api/train') {
+                    for (const key of ['epochs', 'batchSize', 'rank', 'alpha', 'learningRate', 'validationThreshold']) {
+                        const n = parsedBody[key];
+                        if (n !== undefined && (!Number.isFinite(n) || n <= 0 ||
+                            (!['learningRate', 'validationThreshold'].includes(key) && !Number.isSafeInteger(n)))) {
+                            return fail(400, 'Invalid ' + key);
+                        }
+                    }
                 }
             }
             // Endpoint: GET /api/health
@@ -380,6 +439,11 @@ export async function startApiServer({ getStatus, requestShutdown, port = PORT }
                     res.end(JSON.stringify({ error: 'message is required' }));
                     return;
                 }
+                const { temperature, maxTokens } = parsedBody;
+                if ((temperature !== undefined && (!Number.isFinite(temperature) || temperature < 0 || temperature > 1)) ||
+                    (maxTokens !== undefined && (!Number.isInteger(maxTokens) || maxTokens < 1 || maxTokens > 32768))) {
+                    return fail(400, 'Invalid generation settings');
+                }
                 if (runtimeExecutor.getStatus() !== 'IDLE') {
                     res.setHeader('Content-Type', 'application/json');
                     res.writeHead(409);
@@ -394,6 +458,11 @@ export async function startApiServer({ getStatus, requestShutdown, port = PORT }
                     res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
                 };
                 // Event listeners
+                const onDisconnect = () => {
+                    cleanup();
+                    if (!res.writableEnded)
+                        runtimeExecutor.interrupt();
+                };
                 const onExecutionStarted = (envelope) => sendEvent('execution_started', envelope ? envelope.payload : null);
                 const onMessageReceived = (envelope) => sendEvent('message_received', envelope ? envelope.payload : null);
                 const onThinkingStarted = () => sendEvent('thinking_started', {});
@@ -417,6 +486,7 @@ export async function startApiServer({ getStatus, requestShutdown, port = PORT }
                 eventBus.on('runtime_error', onRuntimeError);
                 eventBus.on('execution_completed', onCompleted);
                 const cleanup = () => {
+                    res.off('close', onDisconnect);
                     eventBus.off('execution_started', onExecutionStarted);
                     eventBus.off('message_received', onMessageReceived);
                     eventBus.off('thinking_started', onThinkingStarted);
@@ -428,13 +498,11 @@ export async function startApiServer({ getStatus, requestShutdown, port = PORT }
                     eventBus.off('execution_completed', onCompleted);
                 };
                 // Run the agent executor
-                runtimeExecutor.execute(message).catch((err) => {
+                res.once('close', onDisconnect);
+                runtimeExecutor.execute(message, { temperature, maxTokens }).catch((err) => {
                     sendEvent('runtime_error', { error: err.message || String(err) });
                     cleanup();
                     res.end();
-                });
-                req.on('close', () => {
-                    cleanup();
                 });
                 return;
             }
@@ -546,7 +614,7 @@ export async function startApiServer({ getStatus, requestShutdown, port = PORT }
                     cleanup();
                     res.end();
                 });
-                req.on('close', () => {
+                res.on('close', () => {
                     cleanup();
                 });
                 return;
@@ -557,10 +625,16 @@ export async function startApiServer({ getStatus, requestShutdown, port = PORT }
             res.end(JSON.stringify({ error: 'Endpoint not found' }));
         }
         catch (err) {
-            console.error('[API Error]', err);
+            console.error('[API Error]', err.name);
+            if (res.destroyed || res.writableEnded)
+                return;
+            if (res.headersSent) {
+                res.end('event: error\ndata: {"error":"Request failed"}\n\n');
+                return;
+            }
             res.setHeader('Content-Type', 'application/json');
             res.writeHead(500);
-            res.end(JSON.stringify({ error: 'Internal Server Error', message: err.message }));
+            res.end(JSON.stringify({ error: 'Internal Server Error' }));
         }
     });
     // Bind explicitly to 127.0.0.1 loopback to guarantee IPv4 access

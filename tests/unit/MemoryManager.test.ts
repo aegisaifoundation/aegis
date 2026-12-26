@@ -1,3 +1,6 @@
+import { MemoryObservability } from '../../packages/aegis-memory/src/utils/MemoryObservability.js';
+import { memoryWriteBuffer } from '../../packages/aegis-memory/src/MemoryWriteBuffer.js';
+import { MemoryIndexManager } from '../../packages/aegis-memory/src/indexing/MemoryIndexManager.js';
 import { test } from 'node:test';
 import assert from 'node:assert';
 import { memoryManager } from '../../packages/aegis-memory/src/MemoryManager.js';
@@ -16,6 +19,9 @@ test('MemoryManager - full lifecycle and validation suite', async (t) => {
   t.after(async () => {
     try {
       await memoryManager.shutdown();
+      await memoryWriteBuffer.stopAutoFlush();
+      await MemoryIndexManager.flush();
+      await MemoryObservability.shutdown();
     } finally {
       if (previousWorkspaceRoot === undefined) delete process.env.AEGIS_WORKSPACE_ROOT;
       else process.env.AEGIS_WORKSPACE_ROOT = previousWorkspaceRoot;

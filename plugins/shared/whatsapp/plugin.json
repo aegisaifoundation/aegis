@@ -1,0 +1,7 @@
+{
+  "name": "whatsapp",
+  "category": "shared",
+  "description": "Allowlist-enforced WhatsApp Cloud API connector with inbound webhook storage and replies",
+  "version": "1.0.0",
+  "entry": "index.ts"
+}
