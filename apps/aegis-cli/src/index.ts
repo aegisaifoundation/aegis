@@ -65,6 +65,19 @@ function getPackageManager(): PackageManager {
 
 const program = new Command();
 
+program.command('training')
+  .description('Train on one session, export GGUF, list models or compare answers')
+  .helpOption(false).allowUnknownOption().argument('[args...]')
+  .action(async (args: string[]) => {
+    const python = process.env.AEGIS_PYTHON || (process.platform === 'win32' ? 'python' : 'python3');
+    const service = path.join(repoRoot, 'packages', 'aegis-training-engine', 'python', 'training_service.py');
+    const child = spawn(python, ['-X', 'utf8', '-B', '-u', service, ...(args.length ? args : ['--help'])],
+      { stdio: 'inherit', windowsHide: true });
+    const [code] = await once(child, 'close');
+    process.exitCode = code ?? 1;
+  });
+
+
 program
   .name('aegis')
   .description('AEGIS Core Platform Command-Line Interface')

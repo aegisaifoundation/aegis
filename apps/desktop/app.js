@@ -796,6 +796,10 @@ window.exportSessionById = async function (sessionId) {
     const response = await localFetch(`${API_BASE}/sessions/active`);
     if (!response.ok) throw new Error("Export failed");
     const sessionDetails = await response.json();
+    if (sessionDetails.activeSessionId !== sessionId) {
+      showToast("Open the selected session before exporting its JSON", "warning");
+      return;
+    }
     const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(sessionDetails, null, 2));
     const downloadAnchor = document.createElement('a');
     downloadAnchor.setAttribute("href", dataStr);
@@ -1712,6 +1716,8 @@ async function loadProviders() {
 
     const providerSelect = document.getElementById("provider-select");
     if (providerSelect) {
+      const tests = providerSelect.querySelector("optgroup[data-tests]");
+      const previous = providerSelect.value;
       providerSelect.innerHTML = "";
       data.list.forEach(p => {
         const opt = document.createElement("option");
@@ -1720,9 +1726,12 @@ async function loadProviders() {
         if (p === data.active) opt.selected = true;
         providerSelect.appendChild(opt);
       });
+      if (tests) providerSelect.appendChild(tests);
+      if (previous?.startsWith("test:") && tests) providerSelect.value = previous;
     }
 
-    updateProviderView(data.active);
+    updateProviderView(providerSelect?.value || data.active);
+    await refreshSessionModels();
   } catch (err) {
     console.error("Error loading providers:", err);
   }
@@ -2524,7 +2533,22 @@ async function sendMessage() {
   const providerSelect = document.getElementById("provider-select");
   const currentProvider = providerSelect ? providerSelect.value : cachedProviders.active;
 
-  if (currentProvider === "local/gguf") {
+  if (currentProvider?.startsWith("test:")) {
+    try {
+      const response = await localFetch("/api/training/chat", {
+        method: "POST", headers: trainingHeaders, signal: abortController.signal,
+        body: JSON.stringify({ modelId: currentProvider.slice(5), prompt: text })
+      });
+      if (!response.ok) throw new Error(response.status === 409 ? "Model busy" : "Check the model and use up to 1024 characters.");
+      const result = await response.json();
+      if (!result.answer) throw new Error(result.error || "Empty answer");
+      finalizeBotBubble(result.answer);
+    } catch (err) {
+      if (err.name !== "AbortError") finalizeBotBubble("Local test failed: " + err.message);
+    } finally {
+      finishGeneration();
+    }
+  } else if (currentProvider === "local/gguf") {
     await streamGGUFResponse(text);
   } else {
     await streamAgentResponse(text);
@@ -2849,6 +2873,11 @@ function initProviderSelector() {
 
   providerSelect.addEventListener("change", async () => {
     const selectedProvider = providerSelect.value;
+    if (selectedProvider.startsWith("test:")) {
+      updateProviderView(selectedProvider);
+      showToast("Local test · current prompt only · no tools or session history", "info");
+      return;
+    }
     try {
       const response = await localFetch(`${API_BASE}/providers/switch`, {
         method: "POST",
@@ -3082,30 +3111,38 @@ function initUnifiedActions() {
 /* ==========================================================================
    19. LOCAL LORA TRAINING CONTROLLER
    ========================================================================== */
+const trainingHeaders = { "Content-Type": "application/json", "X-Aegis-Training": "1" };
+
+async function refreshSessionModels() {
+  const provider = document.getElementById("provider-select");
+  const response = await localFetch("/api/training/models");
+  if (!response.ok) return;
+  const { base, gguf } = await response.json();
+  if (!provider || !Array.isArray(gguf)) return;
+  const selected = provider.value;
+  provider.querySelector("optgroup[data-tests]")?.remove();
+  const group = document.createElement("optgroup");
+  group.dataset.tests = "local";
+  group.label = "Local test · one prompt";
+  if (base) group.appendChild(new Option("Base · " + base, "test:" + base));
+  for (const file of gguf) group.appendChild(new Option("GGUF · " + file, "test:" + file));
+  if (group.children.length) provider.appendChild(group);
+  if (selected?.startsWith("test:") && !Array.from(provider.options).some(o => o.value === selected)) {
+    provider.appendChild(new Option("Local test unavailable", selected));
+  }
+  if (selected) provider.value = selected;
+}
+
 async function loadTrainModels() {
   const select = document.getElementById("train-model-select");
   if (!select) return;
-
   try {
-    select.innerHTML = '<option value="" disabled selected>Loading models...</option>';
-    const response = await localFetch(`${API_BASE}/models`);
-    if (!response.ok) throw new Error("Failed to load models");
-    const { models } = await response.json();
-
-    select.innerHTML = '';
-    if (models.length === 0) {
-      select.innerHTML = '<option value="" disabled selected>No base models found in models/ directory</option>';
-      return;
-    }
-
-    models.forEach(model => {
-      const opt = document.createElement("option");
-      opt.value = model;
-      opt.textContent = model;
-      select.appendChild(opt);
-    });
-  } catch (err) {
-    select.innerHTML = '<option value="" disabled>Error loading models</option>';
+    const response = await localFetch("/api/training/models");
+    if (!response.ok) throw new Error();
+    const { base } = await response.json();
+    select.replaceChildren(new Option(base || "Install SmolLM2-135M-Instruct first", base || ""));
+  } catch {
+    select.innerHTML = '<option value="">Local trainer unavailable</option>';
   }
 }
 
@@ -3128,6 +3165,11 @@ function initLocalTraining() {
       return;
     }
 
+    const source = document.getElementById("train-file").files[0];
+    if (!source || source.size > 2097152) {
+      showToast("Choose one session JSON file under 2 MiB", "warning");
+      return;
+    }
     btnStart.disabled = true;
 
     const statusIcon = document.getElementById("training-status-icon");
@@ -3141,7 +3183,7 @@ function initLocalTraining() {
     const progressAccuracy = document.getElementById("training-progress-accuracy");
 
     if (statusIcon) statusIcon.textContent = "⚙️";
-    if (statusLabel) statusLabel.textContent = "Preparing sovereign datasets & LoRA layers...";
+    if (statusLabel) statusLabel.textContent = "Preparing one session…";
     if (progressContainer) progressContainer.classList.remove("hidden");
     if (progressBar) progressBar.style.width = "0%";
     if (progressEpoch) progressEpoch.textContent = `Epoch 0 / ${epochs}`;
@@ -3152,10 +3194,11 @@ function initLocalTraining() {
     recordSystemLog("info", "models", "TrainingStarted", `Started LoRA training for ${modelId} (${epochs} epochs)`);
 
     try {
-      const response = await localFetch(`${API_BASE}/train`, {
+      const file = JSON.parse(await source.text());
+      const response = await localFetch("/api/training/train", {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ modelId, epochs, learningRate, batchSize, rank, alpha, validationThreshold })
+        headers: trainingHeaders,
+        body: JSON.stringify({ file, modelId, epochs, learningRate, batchSize, rank, alpha, validationThreshold })
       });
 
       if (!response.ok) {
@@ -3165,7 +3208,7 @@ function initLocalTraining() {
 
       const reader = response.body.getReader();
       const decoder = new TextDecoder();
-      let buffer = "";
+      let buffer = "", exported = "";
 
       while (true) {
         const { value, done } = await reader.read();
@@ -3180,8 +3223,9 @@ function initLocalTraining() {
           if (trimmed.startsWith("data: ")) {
             const dataStr = trimmed.slice(5).trim();
             if (!dataStr) continue;
-            try {
+            {
               const parsed = JSON.parse(dataStr);
+              if (parsed.completed) { exported = parsed.gguf; continue; }
               if (parsed.error) throw new Error(parsed.error);
 
               if (parsed.message) {
@@ -3203,14 +3247,16 @@ function initLocalTraining() {
               if (accuracy !== null && progressAccuracy) progressAccuracy.textContent = `${(accuracy * 100).toFixed(2)}%`;
 
               if (statusLabel) statusLabel.textContent = `Training Epoch ${epoch} of ${total}...`;
-            } catch (e) {}
+            }
           }
         }
       }
 
+      if (!exported) throw new Error("Trainer ended without exporting a model");
+      refreshSessionModels().catch(console.error);
       if (statusIcon) statusIcon.textContent = "🏆";
       if (statusLabel) statusLabel.textContent = "Training Completed Successfully!";
-      if (statusSub) statusSub.textContent = "LoRA adapter generated and saved.";
+      if (statusSub) statusSub.textContent = "Saved " + exported + " · select GGUF in the chat provider menu";
       showToast("LoRA training completed successfully!", "success");
       recordSystemLog("info", "models", "TrainingComplete", `LoRA training finished for ${modelId}`);
     } catch (err) {

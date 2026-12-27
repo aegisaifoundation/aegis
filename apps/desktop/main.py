@@ -1,4 +1,6 @@
 import argparse
+import sys
+import re
 import os
 import subprocess
 import threading
@@ -15,6 +17,19 @@ UI_DIR = os.path.dirname(os.path.abspath(__file__))
 REPO_ROOT = Path(__file__).resolve().parents[2]
 # Default port for AEGIS local dashboard web server
 UI_PORT = 5001
+
+TRAINER = REPO_ROOT / "packages/aegis-training-engine/python/training_service.py"
+BASE_MODEL = "SmolLM2-135M-Instruct"
+
+
+def session_models():
+    models = Path(get_model_dir())
+    return {
+        "base": BASE_MODEL if (models / BASE_MODEL / "model.safetensors").is_file() else None,
+        "gguf": sorted(f.name for f in models.glob("smol-*.gguf")
+                       if re.fullmatch(r"smol-[a-f0-9]{12}\.gguf", f.name) and f.is_file())
+    }
+
 
 def get_model_dir():
     return os.path.join(os.path.dirname(os.path.dirname(UI_DIR)), "models")
@@ -93,7 +108,7 @@ class GGUFModelManager:
         loras = []
         if os.path.exists(lora_dir):
             for file in os.listdir(lora_dir):
-                if file.endswith(".gguf") and file != "model.gguf":
+                if file.endswith(".gguf") and file != "model.gguf" and not re.fullmatch(r"smol-[a-f0-9]{12}\.gguf", file):
                     loras.append(file)
         return loras
 
@@ -138,6 +153,13 @@ class UIRequestHandler(http.server.SimpleHTTPRequestHandler):
         self.end_headers()
 
     def do_GET(self):
+        if self.path == "/api/training/models":
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(json.dumps(session_models()).encode())
+            return
         # Intercept GGUF status
         if self.path == '/api/gguf/lora/status':
             self.send_response(200)
@@ -195,7 +217,53 @@ class UIRequestHandler(http.server.SimpleHTTPRequestHandler):
         finally:
             gguf_manager.inference_lock.release()
 
+    def handle_session_model(self, data):
+        if self.headers.get("X-Aegis-Training") != "1":
+            self.send_error(403)
+            return
+        available = session_models()
+        model = data.get("modelId")
+        chat = self.path.endswith("/chat")
+        if not model or model not in [available["base"], *available["gguf"]]:
+            self.send_error(400, "Unknown model")
+            return
+        if chat:
+            payload = data.get("prompt")
+            if not isinstance(payload, str) or not 0 < len(payload.strip()) <= 1024:
+                self.send_error(400, "Expected a short prompt")
+                return
+            args = ["chat", "--model", model]
+        else:
+            if model != BASE_MODEL or not isinstance(data.get("file"), dict) or "sessionId" in data:
+                self.send_error(400, "Select one session export")
+                return
+            payload = json.dumps(data["file"], ensure_ascii=False)
+            args = ["train", "--file", "-"]
+            for key, flag in (("epochs", "epochs"), ("learningRate", "lr"), ("batchSize", "batch"),
+                              ("rank", "rank"), ("alpha", "alpha"), ("validationThreshold", "threshold")):
+                if key in data:
+                    if type(data[key]) not in (int, float):
+                        self.send_error(400, "Invalid training settings")
+                        return
+                    args.extend(["--" + flag, str(data[key])])
+
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json" if chat else "text/event-stream")
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        with subprocess.Popen([sys.executable, "-X", "utf8", "-B", "-u", str(TRAINER), *args],
+                              env={**os.environ, "AEGIS_WORKSPACE_ROOT": str(self.server.workspace)},
+                              stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                              creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)) as child:
+            with child.stdin:
+                child.stdin.write(payload.encode("utf8"))
+            for line in child.stdout:
+                self.wfile.write(line if chat else b"data: " + line + b"\n")
+                self.wfile.flush()
+
     def handle_model_request(self, data):
+        if self.path in ("/api/training/train", "/api/training/chat"):
+            return self.handle_session_model(data)
         # Intercept GGUF chat completion stream
         if self.path == '/api/gguf/chat':
             messages = data.get('messages', [])
@@ -295,6 +363,7 @@ class UIRequestHandler(http.server.SimpleHTTPRequestHandler):
 
 def start_ui_server(port, state_path=None, open_browser=False):
     with http.server.ThreadingHTTPServer(('127.0.0.1', port), UIRequestHandler) as server:
+        server.workspace = state_path.parent.parent if state_path else REPO_ROOT / "workspace"
         url = f"http://127.0.0.1:{server.server_port}/"
         print(f"[Agent] Dashboard available at {url}", flush=True)
         if state_path is None:

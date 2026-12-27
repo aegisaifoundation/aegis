@@ -1307,13 +1307,15 @@
                       <span class="card-icon-tag blue">LoRA</span>
                       <div>
                         <h3 class="card-heading-title">Configure Sovereign LoRA Training</h3>
-                        <p class="card-heading-desc">Fine-tune low-rank adaptation layers on private session memory records.</p>
+                        <p class="card-heading-desc">Select a single exported chat to train SmolLM2 and save a GGUF locally.</p>
                       </div>
                     </div>
                   </div>
 
                   <div class="training-form-body">
                     <div class="form-group">
+                      <label for="train-file" class="control-label">One session · JSON export</label>
+                      <input type="file" id="train-file" accept=".json,application/json" class="aegis-input">
                       <label for="train-model-select" class="control-label">Base Foundation Model</label>
                       <select id="train-model-select" class="aegis-select">
                         <option value="" disabled selected>Loading models...</option>
@@ -1323,11 +1325,11 @@
                     <div class="form-row-2">
                       <div class="form-group">
                         <label for="train-epochs" class="control-label">Training Epochs</label>
-                        <input type="number" id="train-epochs" value="3" min="1" max="100" class="aegis-input">
+                        <input type="number" id="train-epochs" value="10" min="1" max="100" class="aegis-input">
                       </div>
                       <div class="form-group">
                         <label for="train-lr" class="control-label">Learning Rate</label>
-                        <input type="text" id="train-lr" value="0.0002" class="aegis-input font-mono">
+                        <input type="text" id="train-lr" value="0.001" class="aegis-input font-mono">
                       </div>
                     </div>
 
@@ -1394,7 +1396,7 @@
                           <strong id="training-progress-loss" class="stat-pill-val font-mono">—</strong>
                         </div>
                         <div class="stat-pill">
-                          <span class="stat-pill-label">Accuracy:</span>
+                          <span class="stat-pill-label">Training accuracy:</span>
                           <strong id="training-progress-accuracy" class="stat-pill-val font-mono">—</strong>
                         </div>
                       </div>
@@ -2154,7 +2156,7 @@
   <script src="modules/components.js?v=4.0.0"></script>
   <script src="modules/activity.js?v=4.2"></script>
   <script src="modules/workspace.js?v=4.2"></script>
-  <script src="app.js?v=4.2"></script>
+  <script src="app.js?v=4.3"></script>
 </body>
 
 </html>

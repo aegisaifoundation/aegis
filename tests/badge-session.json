@@ -1,0 +1,53 @@
+{
+  "sessionId": "badge-test-01",
+  "messages": [
+    {
+      "role": "user",
+      "content": "What color is the AEGIS test badge? Reply in one word."
+    },
+    {
+      "role": "assistant",
+      "content": "Violet"
+    },
+    {
+      "role": "user",
+      "content": "Name the AEGIS test badge color. Reply in one word."
+    },
+    {
+      "role": "assistant",
+      "content": "Violet"
+    },
+    {
+      "role": "user",
+      "content": "Which color is the AEGIS test badge? Reply in one word."
+    },
+    {
+      "role": "assistant",
+      "content": "Violet"
+    },
+    {
+      "role": "user",
+      "content": "What is the AEGIS test badge color? Reply in one word."
+    },
+    {
+      "role": "assistant",
+      "content": "Violet"
+    },
+    {
+      "role": "user",
+      "content": "Tell me the color of the AEGIS test badge. Reply in one word."
+    },
+    {
+      "role": "assistant",
+      "content": "Violet"
+    },
+    {
+      "role": "user",
+      "content": "AEGIS test badge color? Reply in one word."
+    },
+    {
+      "role": "assistant",
+      "content": "Violet"
+    }
+  ]
+}
