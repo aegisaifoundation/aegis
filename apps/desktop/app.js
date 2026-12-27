@@ -3301,3 +3301,147 @@ window.AegisChat = {
     }
   }
 };
+
+// A LAN response is untrusted. Only render plain text, never peer-supplied markup.
+;(() => {
+  const view = document.getElementById('lan-view');
+  if (!view) return;
+  const notice = document.getElementById('lan-notice');
+  let loading = false, pending = false, last = '';
+  const received = new Set();
+  const results = new Map();
+  function sessionResults() {
+    const box=document.getElementById('session-peer-results');
+    if (!box) return;
+    const result=results.get(current());
+    box.hidden=!result;
+    box.style.display=result?'grid':'none';
+    if (box.dataset.job===(result?.id||'')) return;
+    box.dataset.job=result?.id||'';
+    box.replaceChildren();
+    if (result) {
+      add(box,'span','Latest peer result','meta-label');
+      add(box,'span',result.summary,'meta-value');
+      add(box,'small',result.peer).style.overflowWrap='anywhere';
+    }
+  }
+  function summary(r,kind) {
+    return kind==='resources' ?
+      r.cpuCount+' logical CPUs · '+r.freeMiB+' / '+r.totalMiB+' MiB RAM free · '+Math.round(r.diskFreeMiB/1024)+' GiB disk free · '+
+      (r.gpuFreeMiB==null?'GPU unavailable':r.gpuFreeMiB+' MiB GPU free · '+(r.gpuLoad??'—')+'% GPU load') :
+      r.words+' words · '+r.characters+' characters · '+r.lines+' lines';
+  }
+  const current = () => activeSessionId || 'desktop';
+  async function request(op,id,extra={}) {
+    const response = await fetch('/api/lan', {
+      method:'POST', headers:{'Content-Type':'application/json','X-Aegis-LAN':'1'},
+      body:JSON.stringify({op,id,session:current(),...extra})
+    });
+    if (!response.ok) throw Error('Device controls unavailable. Restart the dashboard after upgrading.');
+    const data = await response.json();
+    if (data.error) throw Error(data.error);
+    return data;
+  }
+  function add(parent,tag,text,cls='') {
+    const el=document.createElement(tag);
+    el.className=cls;
+    el.textContent=text;
+    parent.append(el);
+    return el;
+  }
+  function button(parent,label,op,id,extra) {
+    const btn=add(parent,'button',label,'btn-secondary-action');
+    btn.type='button';
+    btn.onclick=async () => {
+      btn.disabled=true;
+      notice.textContent=op==='connect'?'Waiting for approval on the other computer…':'Updating…';
+      try {
+        const result=await request(op,id,extra);
+        notice.textContent=result.message;
+        if (op==='resources') pending=true;
+      } catch(e) {notice.textContent=e.message;}
+      finally {btn.disabled=false;last='';refresh();}
+    };
+  }
+  function render(data) {
+    const jobs=data.jobs || [];
+    const running=j=>['waiting','running','reconnecting'].includes(j.state);
+    pending=jobs.some(running);
+    for (const j of jobs) {
+      if (j.state==='completed' && !received.has(j.id)) {
+        received.add(j.id);
+        if (received.size>100) received.delete(received.values().next().value);
+        if ((results.get(j.session)?.started ?? 0) < j.started)
+          results.set(j.session,{id:j.id,started:j.started,peer:j.peer,summary:summary(j.result,j.kind)});
+        recordSystemLog('info','network','PeerTaskCompleted',j.kind+' completed on '+j.peer,j.session,j.result);
+      }
+    }
+    sessionResults();
+    const digest=JSON.stringify([current(),data.offline,data.owned,data.me,data.question,data.restore,data.attached,
+      data.peers?.map(({lastSeen,...peer})=>peer),jobs]);
+    if (digest===last) return;
+    last=digest;
+    const focused=view.contains(document.activeElement) ? [...view.querySelectorAll('button')].indexOf(document.activeElement) : -1;
+    view.replaceChildren();
+    const header=add(view,'div','','lan-row');
+    if (data.offline || !data.me) {
+      add(header,'strong',data.owned?'Starting discovery…':'Discovery off');
+      button(header,data.owned?'Stop':'Start discovery',data.owned?'stop':'start');
+      return;
+    }
+    add(header,'strong',data.attached?'Discovery on · Runtime attached':'Discovery on · Direct tasks available');
+    if (data.owned) button(header,'Stop discovery','stop');
+    add(view,'code',data.me);
+    if (data.owned) button(view,data.restore?'Disable discovery on dashboard startup':'Resume discovery on dashboard startup','restore',undefined,{enable:!data.restore});
+    if (data.question) {
+      const prompt=add(view,'div','','lan-item lan-request');
+      add(prompt,'strong',data.question.label);
+      const actions=add(prompt,'div','','lan-row');
+      button(actions,'Approve','yes',data.question.key);
+      button(actions,'Decline','no',data.question.key);
+    }
+    if (!data.peers.length) add(view,'p',data.interfaces?'No devices found. Start discovery on the other computer. Check private firewall permissions, guest Wi-Fi isolation and VPN settings.':'No active IPv4 network interface. Connect to a private network and restart discovery.');
+    const connected=data.peers.filter(p=>p.connected);
+    if (connected.length>1) button(view,'Check least busy device','resources','auto');
+    for (const peer of data.peers) {
+      const row=add(view,'div','','lan-item');
+      const state=peer.connected?'Connected':peer.nearby?'Nearby':'Offline';
+      add(row,'strong',[state,peer.remembered?'Remembered':'',peer.paused?'Reconnect paused':'',
+        peer.latency==null?'':peer.latency+' ms'].filter(Boolean).join(' · '));
+      add(row,'code',peer.id);
+      const actions=add(row,'div','','lan-row');
+      if (peer.connected) {
+        button(actions,'Request resources','resources',peer.id);
+        if (!peer.remembered) button(actions,'Remember','remember',peer.id);
+        button(actions,'Disconnect','disconnect',peer.id);
+      } else if (peer.nearby) button(actions,'Connect','connect',peer.id);
+      if (peer.remembered) button(actions,'Forget','forget',peer.id);
+    }
+    if (data.peers.length) add(view,'p','Remember on both devices for automatic reconnection. Each task still needs approval.');
+    const mine=jobs.filter(j=>j.session===current());
+    if (mine.length) add(view,'h4','Tasks for this session');
+    for (const job of mine) {
+      const row=add(view,'div','','lan-item');
+      add(row,'strong',job.kind+' · '+job.state+' · attempt '+job.attempt);
+      add(row,'code',job.peer);
+      if (running(job)) {
+        const bar=add(row,'progress','');
+        bar.max=100;bar.value=job.progress;
+        button(row,'Cancel','cancel',job.id);
+      }
+      const r=job.result;
+      if (r) add(row,'p',summary(r,job.kind));
+    }
+    if (focused>=0) view.querySelectorAll('button')[focused]?.focus({preventScroll:true});
+  }
+  async function refresh() {
+    if (loading || (!view.getClientRects().length && !pending)) return;
+    loading=true;
+    try {render(await request('inspect'));}
+    catch(e) {notice.textContent=e.message;}
+    finally {loading=false;}
+  }
+  document.querySelector('[data-settings-tab="networking"]')?.addEventListener('click',()=>setTimeout(refresh,0));
+  document.addEventListener('aegis-session-selected', sessionResults);
+  setInterval(refresh,4000);
+})();

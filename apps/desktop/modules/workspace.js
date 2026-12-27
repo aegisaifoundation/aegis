@@ -101,6 +101,7 @@ function selectDraft(id) {
   else drafts.delete(activeSessionId);
   if (activeSessionId) input.value = drafts.get(id) || "";
   activeSessionId = id;
+  document.dispatchEvent(new Event('aegis-session-selected'));
   input.dispatchEvent(new Event("input"));
 }
 

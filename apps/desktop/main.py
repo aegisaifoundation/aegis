@@ -118,6 +118,89 @@ gguf_manager = GGUFModelManager()
 # ==========================================================================
 # REQUEST HANDLER (Serving UI files & GGUF API)
 # ==========================================================================
+class DesktopPeers:
+    """Own only discovery started by this dashboard. Use the CLI's authenticated control channel."""
+    def __init__(self, workspace):
+        self.child = None
+        self.lock = threading.Lock()
+        self.enabled = workspace / "lan" / "desktop-enabled"
+        self.env = {**os.environ, "AEGIS_WORKSPACE_ROOT": str(workspace)}
+        bundled = REPO_ROOT / "bundled/node.exe"
+        self.cli = [str(bundled) if bundled.exists() else "node", str(REPO_ROOT / "apps/aegis-cli/dist/index.js")]
+        self.flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+
+    def owned(self):
+        return self.child is not None and self.child.poll() is None
+
+    def start(self):
+        with self.lock:
+            if not self.owned():
+                self.child = subprocess.Popen([*self.cli, "runtime", "find", "node"], env=self.env,
+                    stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=self.flags)
+
+    def close(self):
+        with self.lock:
+            if self.owned():
+                self.child.stdin.close()
+                try:
+                    self.child.wait(timeout=4)
+                except subprocess.TimeoutExpired:
+                    self.child.kill()
+                    self.child.wait()
+
+    def request(self, data):
+        op = data.get("op")
+        peer = data.get("id", "")
+        if not isinstance(peer, str):
+            raise ValueError("Invalid device")
+        if op == "start":
+            self.start()
+            return {"message":"Starting discovery"}
+        if op == "stop":
+            self.enabled.unlink(missing_ok=True)
+            self.close()
+            return {"message":"Stopped dashboard discovery"}
+        if op == "restore":
+            if not self.owned():
+                raise ValueError("Start discovery from this dashboard first")
+            if data.get("enable") is True:
+                self.enabled.parent.mkdir(parents=True, exist_ok=True)
+                self.enabled.touch()
+            else:
+                self.enabled.unlink(missing_ok=True)
+            return {"message":"Startup preference updated"}
+        if op == "inspect":
+            args = ["lan", "inspect"]
+        elif op in ("connect", "disconnect", "remember", "forget") and re.fullmatch(r"lan-[a-f0-9]{32}", peer):
+            args = [op, peer] if op in ("connect","disconnect") else ["lan",op,peer]
+        elif op in ("yes","no","cancel") and re.fullmatch(r"[a-f0-9-]{36}", peer):
+            args = ["task","cancel",peer] if op == "cancel" else ["lan","answer",peer,op]
+        elif op == "resources" and re.fullmatch(r"auto|lan-[a-f0-9]{32}", peer):
+            session = data.get("session", "desktop")
+            if not isinstance(session,str) or not re.fullmatch(r"[a-zA-Z0-9_.:][a-zA-Z0-9_.:-]{0,127}", session):
+                raise ValueError("Invalid session")
+            args = ["task","run",peer,"resources","--session",session]
+        else:
+            raise ValueError("Invalid device action")
+        cmd = subprocess.run([*self.cli,*args], env=self.env, stdin=subprocess.DEVNULL, capture_output=True,
+                             timeout=75 if op=="connect" else 12, encoding="utf8", errors="replace", creationflags=self.flags)
+        if cmd.returncode:
+            if op=="inspect" and "Start aegis runtime find node" in cmd.stderr:
+                return {"offline":True,"owned":self.owned()}
+            raise ValueError(cmd.stderr.strip()[:240] or "Device action failed")
+        if op == "inspect":
+            return dict(json.loads(cmd.stdout),owned=self.owned(),restore=self.enabled.exists())
+        return {"message":"Request sent" if op=="resources" else "Updated"}
+
+    def maintain(self):
+        if self.enabled.exists() and not self.owned():
+            try:
+                if self.request({"op":"inspect"}).get("offline"):
+                    self.start()
+            except (OSError, ValueError, subprocess.SubprocessError):
+                pass
+
+
 class UIRequestHandler(http.server.SimpleHTTPRequestHandler):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, directory=UI_DIR, **kwargs)
@@ -205,6 +288,20 @@ class UIRequestHandler(http.server.SimpleHTTPRequestHandler):
             return
         except (ValueError, RecursionError):
             self.send_error(400)
+            return
+        if self.path == "/api/lan":
+            if self.headers.get("X-Aegis-LAN") != "1" or not self.headers.get("Origin"):
+                self.send_error(403)
+                return
+            try:
+                result = self.server.peers.request(data)
+            except (ValueError, OSError, subprocess.SubprocessError) as error:
+                result = {"error": str(error)[:240]}
+            self.send_response(200)
+            self.send_header("Content-Type","application/json")
+            self.send_header("Cache-Control","no-store")
+            self.end_headers()
+            self.wfile.write(json.dumps(result).encode())
             return
         # Native inference and adapter changes must not share a model concurrently.
         if not gguf_manager.inference_lock.acquire(blocking=False):
@@ -364,10 +461,14 @@ class UIRequestHandler(http.server.SimpleHTTPRequestHandler):
 def start_ui_server(port, state_path=None, open_browser=False):
     with http.server.ThreadingHTTPServer(('127.0.0.1', port), UIRequestHandler) as server:
         server.workspace = state_path.parent.parent if state_path else REPO_ROOT / "workspace"
+        server.peers = DesktopPeers(server.workspace)
         url = f"http://127.0.0.1:{server.server_port}/"
         print(f"[Agent] Dashboard available at {url}", flush=True)
         if state_path is None:
-            server.serve_forever()
+            try:
+                server.serve_forever()
+            finally:
+                server.peers.close()
             return
 
         state_path.parent.mkdir(parents=True, exist_ok=True)
@@ -380,9 +481,11 @@ def start_ui_server(port, state_path=None, open_browser=False):
             if open_browser:
                 webbrowser.open(url)
             server.timeout = 0.25
+            server.peers.maintain()
             while not stop_path.exists():
                 server.handle_request()
         finally:
+            server.peers.close()
             server.server_close()
             try:
                 state = json.loads(state_path.read_text(encoding="utf-8"))

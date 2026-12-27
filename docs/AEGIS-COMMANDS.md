@@ -1,8 +1,8 @@
 # AEGIS command reference
 
-This inventory covers the CLI in this checkout and the Windows installation checked against it. **296 command paths** are registered in the installed command tree. The source tree registers **296 paths** including the same peer and learning commands. Counts include aliases registered as separate commands and exclude help pages. Each row shows one invocation pattern. A command being registered does not guarantee that a model, peer, optional dependency or service is available.
+This inventory covers the CLI in this checkout and the Windows installation checked against it. **303 command paths** are registered in the installed command tree. The source tree registers **303 paths** including the same peer and learning commands. Counts include aliases registered as separate commands and exclude help pages. Each row shows one invocation pattern. A command being registered does not guarantee that a model, peer, optional dependency or service is available.
 
-- **Existing** is a command available before the CLI expansion. **New** is a management command added in phases 0–5.
+- **Existing** is a command available before the CLI expansion. **New** is a management command added in phases 0–7.
 - Use `aegis commands` for the live list, `aegis commands --json` for an inventory and `aegis GROUP --help` to browse a group. Some older Windows builds print a service-registration line before the JSON. In PowerShell use `aegis commands --json | Where-Object { $_.StartsWith('[{') } | ConvertFrom-Json`.
 - Replace values in angle brackets and uppercase placeholders. Square brackets mark optional arguments. Quote multi-word values. Most new commands return JSON. Use the individual command with `--help` before a change.
 - In the **Source** rows replace `aegis` with `node C:\aegis\apps\aegis-cli\dist\index.js`. The source checkout and installed app have separate models, settings and history. Use the installed command for the running desktop. Do not start a second daemon on the same port.
@@ -76,6 +76,22 @@ aegis training chat --model JOB_ID --prompt "Hello"
 
 Use the printed job ID even if it begins with smol-. That prefix is shared for compatibility. Use the same base files when resuming. Set AEGIS_PYTHON to your Python executable with ML dependencies when using the offline installer.
 
+## LAN and approved peer tasks
+
+Open Settings → Networking & APIs on both PCs and start discovery, or use the terminal instructions in [the LAN guide](LAN.md). Confirm the other computer’s ID before accepting. The optional Remember setting must be enabled on each computer. It only permits reconnection. Task approval and engine trust remain independent. The dashboard shows results in the session that requested them. Job history is temporary and the dashboard keeps the latest result per session in tab memory.
+
+~~~powershell
+aegis lan inspect
+aegis lan remember PEER_ID
+aegis task run auto resources
+aegis task run PEER_ID text-stats --text "One small test" --session demo
+aegis task list
+aegis task cancel JOB_ID
+aegis lan forget PEER_ID
+~~~
+
+Automatic selection uses outstanding jobs and measured latency. Choose a specific peer when sending private text. The text travels to the chosen device for counting. The receiver approves execution and sharing the counts. There is one retry on the same device after a dropped connection, with a fresh approval. Disconnect cancels pending work.
+
 ## Backups, updates and permissions
 
 ```powershell
@@ -101,7 +117,7 @@ aegis security audit
 
 ## Command index
 
-[core](#core) · [agent](#agent) · [backup](#backup) · [config](#config) · [dashboard](#dashboard) · [dataset](#dataset) · [engine](#engine) · [fl](#fl) · [gguf](#gguf) · [gpu](#gpu) · [hardware](#hardware) · [lora](#lora) · [model](#model) · [node](#node) · [permission](#permission) · [plugin](#plugin) · [provider](#provider) · [recovery](#recovery) · [repository](#repository) · [runtime](#runtime) · [secret](#secret) · [security](#security) · [skill](#skill) · [system](#system) · [tool](#tool) · [train](#train) · [training](#training)
+[core](#core) · [agent](#agent) · [backup](#backup) · [config](#config) · [dashboard](#dashboard) · [dataset](#dataset) · [engine](#engine) · [fl](#fl) · [gguf](#gguf) · [gpu](#gpu) · [hardware](#hardware) · [lan](#lan) · [lora](#lora) · [model](#model) · [node](#node) · [permission](#permission) · [plugin](#plugin) · [provider](#provider) · [recovery](#recovery) · [repository](#repository) · [runtime](#runtime) · [secret](#secret) · [security](#security) · [skill](#skill) · [system](#system) · [task](#task) · [tool](#tool) · [train](#train) · [training](#training)
 
 ### core
 
@@ -299,6 +315,15 @@ aegis security audit
 | `aegis hardware info` | New | Probe CPU, NVIDIA GPUs and optional ML dependencies |
 | `aegis hardware recommend` | New | Probe CPU, NVIDIA GPUs and optional ML dependencies |
 
+### lan
+
+| Command | Availability | Purpose |
+|---|---|---|
+| `aegis lan answer <request> <decision>` | New | Answer a pending approval with yes or no |
+| `aegis lan forget <nodeId>` | New | Revoke reconnection permission and close this connection |
+| `aegis lan inspect` | New | Show device IDs, connection state, approvals and latency |
+| `aegis lan remember <nodeId>` | New | Allow automatic reconnection when both sides opt in |
+
 ### lora
 
 | Command | Availability | Purpose |
@@ -477,6 +502,14 @@ aegis security audit
 | `aegis system dependencies` | New | Report installation paths, resource usage and service availability |
 | `aegis system info` | New | Report installation paths, resource usage and service availability |
 | `aegis system resources` | New | Report installation paths, resource usage and service availability |
+
+### task
+
+| Command | Availability | Purpose |
+|---|---|---|
+| `aegis task cancel <job>` | New | Cancel an outstanding peer task |
+| `aegis task list` | New | Show progress and results in this discovery session |
+| `aegis task run <peer> <kind> [--text <text>] [--session <id>]` | New | Submit resources or text-stats to a peer ID or auto |
 
 ### tool
 

@@ -598,6 +598,7 @@
                       <span class="meta-label">Model</span>
                       <span class="meta-value" id="session-details-model">Auto (Default)</span>
                     </div>
+                    <div class="meta-field" id="session-peer-results" hidden></div>
                   </div>
                 </div>
               </div>
@@ -2039,6 +2040,12 @@
                 </div>
 
                 <div id="settings-pane-networking" class="settings-pane">
+                  <section class="settings-section-card" id="lan-devices">
+                    <h3 class="settings-card-title">Local devices</h3>
+                    <p class="settings-card-desc">Use the same private network on both computers. Compare the full device IDs before accepting a connection.</p>
+                    <div id="lan-view">Checking discovery…</div>
+                    <p id="lan-notice" role="status"></p>
+                  </section>
                   <div class="settings-section-card">
                     <h3 class="settings-card-title">Networking & Loopback</h3>
                     <p class="settings-card-desc">Network isolation and binding security policies.</p>

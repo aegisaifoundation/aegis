@@ -10,6 +10,7 @@ guide = root / 'docs/AEGIS-COMMANDS.md'
 inventory = json.loads(subprocess.check_output(['node','apps/aegis-cli/dist/index.js','commands','--json'],cwd=root))
 new = set(json.loads((root/'apps/aegis-cli/management/catalog.json').read_text())) | {'commands','version','runtime restart','runtime reload'}
 source_only = set()
+new.update({'lan inspect','lan answer','lan remember','lan forget','task run','task list','task cancel'})
 names = {r['route'] for r in inventory}
 assert len(names) == len(inventory) and new <= names and source_only <= names
 if '--installed' in sys.argv:

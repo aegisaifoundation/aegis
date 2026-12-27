@@ -1,6 +1,14 @@
 # AEGIS 1.0.0 Windows LAN test
 
-Install the same updated AEGIS-1.0.0-win-x64.exe separately on each x64 Windows computer. Open a new terminal after installation. The installer includes Node.js and embedded Python. Desktop chat separately needs Ollama and its configured model. Optional PyTorch and transformer libraries are not bundled. To use your own Python environment set AEGIS_PYTHON to its full python.exe path before launching the CLI.
+Install the same updated AEGIS-1.0.0-peers-win-x64.exe separately on each x64 Windows computer. Open a new terminal after installation. The installer includes Node.js and embedded Python. Desktop chat separately needs Ollama and its configured model. Optional PyTorch and transformer libraries are not bundled. To use your own Python environment set AEGIS_PYTHON to its full python.exe path before launching the CLI.
+
+## Dashboard setup
+
+Open Settings â†’ Networking & APIs and start discovery on both PCs. Compare the full IDs, choose Connect on one PC and approve on the other. Leave this pane open for new requests. If discovery is running in a terminal, leave it open. The dashboard stops only discovery it owns.
+
+Choose Remember on both PCs to enable automatic reconnection. This remembers the certificate identity and leaves engine trust session-only. Forget revokes the local permission and closes the connection. Disconnect pauses automatic reconnection for this discovery session. Resume discovery on dashboard startup is optional. After a reboot, start AEGIS to resume discovery. Windows sign-in by itself does not launch the agent.
+
+Request resources for an approved snapshot. Disk free space refers to the workspace volume. GPU readings use the first NVIDIA GPU when the system utility is available. See the [task examples](AEGIS-COMMANDS.md#lan-and-approved-peer-tasks). Both sides enforce their tool policy. Denying SystemTool blocks resource requests and denying TextStats blocks text counts. The new peer jobs are read-only. They do not run shell commands or distribute LLM inference.
 
 ## Connect two computers
 
@@ -14,7 +22,7 @@ Discovery uses IPv4 multicast 239.255.98.89 UDP 9889 and an ephemeral TCP port w
 
 ## Attach the runtime on both computers
 
-Run `aegis runtime start` in a second terminal on each computer. Discovery and runtime can start in either order. Wait for “Runtime attached” and check `aegis runtime communication`. Only connected peers appear to engines. The discovery terminal handles all approvals and must stay open. The basic CLI chat and local model commands also work without a running daemon.
+Run `aegis runtime start` in a second terminal on each computer. Discovery and runtime can start in either order. Wait for â€œRuntime attachedâ€ and check `aegis runtime communication`. Only connected peers appear to engines. The discovery terminal handles all approvals and must stay open. The basic CLI chat and local model commands also work without a running daemon.
 
 | Command on A | What B can approve |
 | --- | --- |
@@ -41,7 +49,7 @@ const release = channel.handle('text.length', (value, peer) => {
 
 From another running engine, choose a peer from `channel.peers()` and call `await channel.request(peer, 'my-engine', 'text.length', 'hello')` using the actual target engine ID. Call `release()` to unregister early. Engine shutdown or reload retires the old channel. Use `channel.trusted(peer)` for operations requiring local trust.
 
-The runtime uses `aegis://lan-…` addresses derived from TLS fingerprints. These are session routing addresses. The kernel retains its separate canonical node UUID. Existing distributed intelligence messaging and discovery services use the same approved sessions. Transport frames are bounded to 380,000 bytes including JSON overhead. Large tensor streaming, Internet routing and secure aggregation are outside this release.
+The runtime uses `aegis://lan-â€¦` addresses derived from TLS fingerprints. These are session routing addresses. The kernel retains its separate canonical node UUID. Existing distributed intelligence messaging and discovery services use the same approved sessions. Transport frames are bounded to 380,000 bytes including JSON overhead. Large tensor streaming, Internet routing and secure aggregation are outside this release.
 
 Local task handlers stay private. A developer must register a worker using `taskManager.getWorkerRuntime().registerTaskHandler(type, handler)` and opt in with `taskManager.exposeTask(type)` on the distributed intelligence engine. Keep the returned unregister function for shutdown. Expose only bounded operations with validated inputs. Managed remote tasks return a final result and have no remote cancellation or progress stream.
 

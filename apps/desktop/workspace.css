@@ -273,3 +273,13 @@ dialog.aegis-modal-overlay::backdrop { background: #04070dbd }
 #console-toggle[aria-expanded=false] { border-top: var(--border-subtle) }
 #console-toggle[aria-expanded=false] svg { transform: rotate(-90deg) }
 @media (pointer: coarse) { #console-divider { flex-basis: 26px } #console-toggle { min-height: 42px } }
+
+#lan-view {display:grid;gap:12px;min-width:0;font-size:13px}
+#lan-view .lan-row {display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+#lan-view .lan-item {display:grid;gap:10px;padding:14px;background:var(--bg-dark-1);border:1px solid var(--bg-dark-4);border-radius:10px;overflow-wrap:anywhere}
+#lan-view .lan-request {border-color:var(--accent-blue)}
+#lan-view code {color:var(--accent-blue);overflow-wrap:anywhere;font-size:12px}
+#lan-view p,#lan-notice {line-height:1.55;color:var(--text-secondary);overflow-wrap:anywhere;font-size:13px}
+#lan-view button {width:fit-content;max-width:100%;white-space:normal}
+#lan-view progress {accent-color:var(--accent-blue);width:100%}
+#lan-notice:not(:empty) {margin-top:10px}
