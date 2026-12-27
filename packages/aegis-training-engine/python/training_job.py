@@ -18,6 +18,8 @@ class Job:
         self.meta = dict(job=self.id, session=session, examples=len(pairs), pid=os.getpid(),
                          fingerprint=fingerprint(session, pairs), epoch=0,
                          settings={key:getattr(args,key) for key in ('epochs','lr','batch','rank','alpha','threshold')})
+        if getattr(args, "base", None) and args.base != "SmolLM2-135M-Instruct":
+            self.meta["settings"]["base"] = args.base
         self.resume = getattr(args, "resume", None)
         if self.resume:
             self.meta["parent"] = self.resume.name

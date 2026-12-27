@@ -256,7 +256,7 @@
     "usage": "file dataset"
   },
   "dataset inspect": {
-    "description": "Validate one session file, report pair counts or preview three pairs",
+    "description": "Report pair counts or preview three pairs",
     "usage": "file"
   },
   "dataset list": {
@@ -264,7 +264,7 @@
     "usage": ""
   },
   "dataset preview": {
-    "description": "Validate one session file, report pair counts or preview three pairs",
+    "description": "Report pair counts or preview three pairs",
     "usage": "file"
   },
   "dataset split": {
@@ -272,12 +272,12 @@
     "usage": "[--fraction FRACTION] file train validation"
   },
   "dataset stats": {
-    "description": "Validate one session file, report pair counts or preview three pairs",
+    "description": "Report pair counts or preview three pairs",
     "usage": "file"
   },
   "dataset validate": {
-    "description": "Validate one session file, report pair counts or preview three pairs",
-    "usage": "file"
+    "description": "Check one session against the selected training tokenizer",
+    "usage": "[--base BASE] file"
   },
   "diagnostics": {
     "description": "Report installation paths, resource usage and service availability",
@@ -420,8 +420,8 @@
     "usage": ""
   },
   "model download": {
-    "description": "Fetch and verify the pinned SmolLM2 base, or verify an existing copy",
-    "usage": ""
+    "description": "Fetch or verify the pinned SmolLM2 or tiny-gpt2 training base",
+    "usage": "[--base BASE]"
   },
   "model import": {
     "description": "Copy a trusted compatible SmolLM2 GGUF under a fresh model ID",
@@ -828,8 +828,8 @@
     "usage": ""
   },
   "training download": {
-    "description": "Fetch and verify the pinned SmolLM2 base, or verify an existing copy",
-    "usage": ""
+    "description": "Fetch or verify the pinned SmolLM2 or tiny-gpt2 training base",
+    "usage": "[--base BASE]"
   },
   "training evaluate": {
     "description": "Exact answer match on a selected evaluation file, limited to 20 prompts by default",
@@ -880,8 +880,8 @@
     "usage": "job"
   },
   "training validate": {
-    "description": "Validate one session file, report pair counts or preview three pairs",
-    "usage": "file"
+    "description": "Check one session against the selected training tokenizer",
+    "usage": "[--base BASE] file"
   },
   "troubleshoot": {
     "description": "Combine system, capability and ML dependency checks",

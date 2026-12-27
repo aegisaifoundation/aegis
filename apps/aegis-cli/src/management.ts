@@ -15,7 +15,7 @@ export function registerManagement(program: Command, root: string, workspace: st
     .action(({ json }) => {
       const rows: {route: string; usage: string; description: string; aliases: string[]}[] = [];
       const trainer: Record<string,string> = {
-        train: '(--file FILE | --session SESSION) [--epochs N] [--lr RATE] [--batch N] [--rank N] [--alpha N] [--threshold LOSS]',
+        train: '(--file FILE | --session SESSION) [--base NAME] [--epochs N] [--lr RATE] [--batch N] [--rank N] [--alpha N] [--threshold LOSS]',
         list: '', chat: '[--model NAME] [--prompt TEXT] [--history]', export: 'JOB [--scale FACTOR]'
       };
       function visit(parent: Command, prefix: string) {

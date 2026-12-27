@@ -1,8 +1,8 @@
 # AEGIS command reference
 
-This inventory covers the CLI in this checkout and the Windows installation checked against it. **281 command paths** are registered in the installed command tree. The source tree registers **296 paths** including 15 additional peer and learning commands. Counts include aliases registered as separate commands and exclude help pages. Each row shows one invocation pattern. A command being registered does not guarantee that a model, peer, optional dependency or service is available.
+This inventory covers the CLI in this checkout and the Windows installation checked against it. **296 command paths** are registered in the installed command tree. The source tree registers **296 paths** including the same peer and learning commands. Counts include aliases registered as separate commands and exclude help pages. Each row shows one invocation pattern. A command being registered does not guarantee that a model, peer, optional dependency or service is available.
 
-- **Existing** is a command available before the CLI expansion. **New** is a management command added in phases 0–5. **Source** is available in this checkout only.
+- **Existing** is a command available before the CLI expansion. **New** is a management command added in phases 0–5.
 - Use `aegis commands` for the live list, `aegis commands --json` for an inventory and `aegis GROUP --help` to browse a group. Some older Windows builds print a service-registration line before the JSON. In PowerShell use `aegis commands --json | Where-Object { $_.StartsWith('[{') } | ConvertFrom-Json`.
 - Replace values in angle brackets and uppercase placeholders. Square brackets mark optional arguments. Quote multi-word values. Most new commands return JSON. Use the individual command with `--help` before a change.
 - In the **Source** rows replace `aegis` with `node C:\aegis\apps\aegis-cli\dist\index.js`. The source checkout and installed app have separate models, settings and history. Use the installed command for the running desktop. Do not start a second daemon on the same port.
@@ -64,7 +64,17 @@ aegis training export JOB_ID --scale 0.3
 aegis gguf quantize MODEL.gguf --format Q4_K_M
 ```
 
-Supported quantization targets are Q4_K_M, Q5_K_M and Q8_0. The converter may choose fallback formats for individual tensors. A merged GGUF is standalone. The desktop LoRA attach command accepts a separate GGUF adapter for the legacy model. Adapter jobs and model files are stored separately. The downloader and training path currently support the pinned SmolLM2-135M-Instruct revision.
+Supported quantization targets are Q4_K_M, Q5_K_M and Q8_0. The converter may choose fallback formats for individual tensors. A merged GGUF is standalone. The desktop LoRA attach command accepts a separate GGUF adapter for the legacy model. Adapter jobs and model files are stored separately. The default base is the pinned SmolLM2-135M-Instruct revision. Only this base supports GGUF export. Use the CLI for the second architecture. The pinned tiny GPT-2 model is a pipeline test with two-dimensional embeddings. Its replies do not demonstrate useful task performance. It trains a LoRA adapter that can be reloaded by job ID. The higher threshold below is only for testing the pipeline.
+
+```powershell
+aegis training download --base tiny-gpt2
+aegis training validate tests/badge-session.json --base tiny-gpt2
+aegis training train --base tiny-gpt2 --file tests/badge-session.json --epochs 2 --rank 2 --threshold 15
+aegis training chat --model tiny-gpt2 --prompt "Hello"
+aegis training chat --model JOB_ID --prompt "Hello"
+```
+
+Use the printed job ID even if it begins with smol-. That prefix is shared for compatibility. Use the same base files when resuming. Set AEGIS_PYTHON to your Python executable with ML dependencies when using the offline installer.
 
 ## Backups, updates and permissions
 
@@ -98,17 +108,17 @@ aegis security audit
 | Command | Availability | Purpose |
 |---|---|---|
 | `aegis commands [--json]` | New | List this installation’s command paths and usage |
-| `aegis connect <nodeId>` | Source | Request approval from a nearby node |
+| `aegis connect <nodeId>` | Existing | Request approval from a nearby node |
 | `aegis diagnostics` | New | Report installation paths, resource usage and service availability |
-| `aegis disconnect <nodeId>` | Source | Disconnect a LAN peer |
+| `aegis disconnect <nodeId>` | Existing | Disconnect a LAN peer |
 | `aegis doctor` | Existing | Run platform verification checks |
 | `aegis health` | New | Report installation paths, resource usage and service availability |
-| `aegis infer <nodeId> <prefix>` | Source | Send a prefix to a connected LAN peer for a next-byte prediction |
+| `aegis infer <nodeId> <prefix>` | Existing | Send a prefix to a connected LAN peer for a next-byte prediction |
 | `aegis info <packageId>` | Existing | Show detailed info for an installed package |
 | `aegis init` | New | Initialize missing management folders without overwriting current settings |
 | `aegis install <packagePathOrId> [--version <ver>] [--repo <repoId>] [--force]` | Existing | Install an AEGIS package |
 | `aegis list` | Existing | List all installed packages |
-| `aegis peers` | Source | List nearby and connected LAN nodes |
+| `aegis peers` | Existing | List nearby and connected LAN nodes |
 | `aegis remove <packageId> [--force]` | Existing | Remove an installed package |
 | `aegis repair <packageId>` | Existing | Repair integrity violations of an installed package |
 | `aegis rollback <txId>` | Existing | Rollback runtime environment state to transaction backup |
@@ -226,12 +236,12 @@ aegis security audit
 | `aegis dataset export <file> <output>` | New | Write a new file. Anonymize masks emails and phone-like strings only |
 | `aegis dataset from-session <session> <dataset>` | New | Prepare the history of exactly one session ID |
 | `aegis dataset import <file> <dataset>` | New | Normalize one session JSON file as a new named local dataset |
-| `aegis dataset inspect <file>` | New | Validate one session file, report pair counts or preview three pairs |
+| `aegis dataset inspect <file>` | New | Report pair counts or preview three pairs |
 | `aegis dataset list` | New | List prepared local session files |
-| `aegis dataset preview <file>` | New | Validate one session file, report pair counts or preview three pairs |
+| `aegis dataset preview <file>` | New | Report pair counts or preview three pairs |
 | `aegis dataset split [--fraction FRACTION] <file> <train> <validation>` | New | Split unique prompts into two new files using a held-out fraction |
-| `aegis dataset stats <file>` | New | Validate one session file, report pair counts or preview three pairs |
-| `aegis dataset validate <file>` | New | Validate one session file, report pair counts or preview three pairs |
+| `aegis dataset stats <file>` | New | Report pair counts or preview three pairs |
+| `aegis dataset validate [--base BASE] <file>` | New | Check one session against the selected training tokenizer |
 
 ### engine
 
@@ -241,7 +251,7 @@ aegis security audit
 | `aegis engine enable <engineId>` | Existing | Enable a registered engine package |
 | `aegis engine info <engineId>` | Existing | Display detailed registry metadata for an engine |
 | `aegis engine list` | Existing | List all registered engines from the registry |
-| `aegis engine ping <nodeId> <engineId>` | Source | Check an engine on an approved LAN peer |
+| `aegis engine ping <nodeId> <engineId>` | Existing | Check an engine on an approved LAN peer |
 | `aegis engine reload` | Existing | Hot-reload all registered and enabled engines in the runtime daemon |
 | `aegis engine reload-engine <engineId>` | Existing | Hot-reload a single registered engine in the runtime daemon |
 | `aegis engine start-engine <engineId>` | Existing | Start a single registered engine in the runtime daemon |
@@ -252,7 +262,7 @@ aegis security audit
 
 | Command | Availability | Purpose |
 |---|---|---|
-| `aegis fl initiate [nodeId]` | Source | Share local counts with one connected peer and combine models · also accepts FL initiate |
+| `aegis fl initiate [nodeId]` | Existing | Share local counts with one connected peer and combine models · also accepts FL initiate |
 
 ### gguf
 
@@ -310,7 +320,7 @@ aegis security audit
 | `aegis model benchmark [--prompt PROMPT] <model>` | New | Generate a short answer and measure elapsed seconds including load |
 | `aegis model compare [--prompt PROMPT] <first> <second>` | New | Ask two local models the same prompt |
 | `aegis model convert` | New | Convert the installed, verified base to a new F16 GGUF |
-| `aegis model download` | New | Fetch and verify the pinned SmolLM2 base, or verify an existing copy |
+| `aegis model download [--base BASE]` | New | Fetch or verify the pinned SmolLM2 or tiny-gpt2 training base |
 | `aegis model import <file>` | New | Copy a trusted compatible SmolLM2 GGUF under a fresh model ID |
 | `aegis model info <model>` | New | Read model metadata without running inference |
 | `aegis model list` | New | List local model files |
@@ -330,17 +340,17 @@ aegis security audit
 | Command | Availability | Purpose |
 |---|---|---|
 | `aegis node accept <requestId>` | Existing | Accept an incoming connection request by ID |
-| `aegis node capabilities <nodeId>` | Source | Ask a peer for its advertised capabilities |
+| `aegis node capabilities <nodeId>` | Existing | Ask a peer for its advertised capabilities |
 | `aegis node clear-requests` | Existing | Clear all stored connection requests |
 | `aegis node connect <nodeId>` | Existing | Request a direct connection to a node |
 | `aegis node list` | Existing | List all registered remote nodes |
 | `aegis node register <nodeId> <host> <port>` | Existing | Register details of a remote peer node |
 | `aegis node requests` | Existing | List incoming and outgoing connection requests |
-| `aegis node resources <nodeId>` | Source | Ask a peer for logical CPU count and free memory |
+| `aegis node resources <nodeId>` | Existing | Ask a peer for logical CPU count and free memory |
 | `aegis node send-message <nodeId> <message>` | Existing | Send a chat message to a peer node via AEGIS communication |
-| `aegis node trust <nodeId>` | Source | Mark an approved peer trusted for engine trust checks until disconnect |
+| `aegis node trust <nodeId>` | Existing | Mark an approved peer trusted for engine trust checks until disconnect |
 | `aegis node unregister <nodeId>` | Existing | Unregister a peer node |
-| `aegis node untrust <nodeId>` | Source | Revoke engine trust for this peer |
+| `aegis node untrust <nodeId>` | Existing | Revoke engine trust for this peer |
 
 ### permission
 
@@ -404,10 +414,10 @@ aegis security audit
 | Command | Availability | Purpose |
 |---|---|---|
 | `aegis runtime checkpoint` | New | Snapshot configuration, management settings and dashboard assets |
-| `aegis runtime communication` | Source | Show engine communication status |
+| `aegis runtime communication` | Existing | Show engine communication status |
 | `aegis runtime config` | New | Show redacted runtime configuration |
 | `aegis runtime events [--limit LIMIT]` | New | Read recent local runtime and tool-dispatch events as JSON |
-| `aegis runtime find node` | Source | Advertise and accept LAN requests |
+| `aegis runtime find node` | Existing | Advertise and accept LAN requests |
 | `aegis runtime health` | New | Report installation paths, resource usage and service availability |
 | `aegis runtime logs [--lines LINES]` | New | Read the tail of the most recent local runtime log |
 | `aegis runtime metrics` | New | Show executor state and local AEGIS processes |
@@ -491,9 +501,9 @@ aegis security audit
 
 | Command | Availability | Purpose |
 |---|---|---|
-| `aegis train predict <prefix> [--federated]` | Source | Predict the next byte from a prefix |
-| `aegis train start [--file <path>]` | Source | Fit the CPU byte-pair model from a file or agent history |
-| `aegis train status [--federated]` | Source | Show byte-pair model status |
+| `aegis train predict <prefix> [--federated]` | Existing | Predict the next byte from a prefix |
+| `aegis train start [--file <path>]` | Existing | Fit the CPU byte-pair model from a file or agent history |
+| `aegis train status [--federated]` | Existing | Show byte-pair model status |
 
 ### training
 
@@ -506,7 +516,7 @@ aegis security audit
 | `aegis training datasets` | New | List prepared local session files |
 | `aegis training delete [--yes] <job>` | New | Archive an inactive job and its adapter. Standalone GGUF files remain available |
 | `aegis training doctor` | New | Probe CPU, NVIDIA GPUs and optional ML dependencies |
-| `aegis training download` | New | Fetch and verify the pinned SmolLM2 base, or verify an existing copy |
+| `aegis training download [--base BASE]` | New | Fetch or verify the pinned SmolLM2 or tiny-gpt2 training base |
 | `aegis training evaluate [--limit LIMIT] <model> <file>` | New | Exact answer match on a selected evaluation file, limited to 20 prompts by default |
 | `aegis training export JOB [--scale FACTOR]` | Existing | Merge adapter JOB with optional --scale |
 | `aegis training history` | New | List saved session adapters and training metrics |
@@ -521,8 +531,8 @@ aegis security audit
 | `aegis training rollback` | New | Restore the previous CLI model choice |
 | `aegis training status [--job JOB]` | New | Show one job with --job ID, or all saved job states |
 | `aegis training stop <job>` | New | Request cooperative interruption after the current epoch |
-| `aegis training train (--file FILE \| --session SESSION) [--epochs N] [--lr RATE] [--batch N] [--rank N] [--alpha N] [--threshold LOSS]` | Existing | Train on --session ID or --file JSON |
-| `aegis training validate <file>` | New | Validate one session file, report pair counts or preview three pairs |
+| `aegis training train (--file FILE \| --session SESSION) [--base NAME] [--epochs N] [--lr RATE] [--batch N] [--rank N] [--alpha N] [--threshold LOSS]` | Existing | Train on --session ID or --file JSON |
+| `aegis training validate [--base BASE] <file>` | New | Check one session against the selected training tokenizer |
 
 ## Local agent chat shortcuts
 

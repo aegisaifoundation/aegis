@@ -14,29 +14,40 @@ HASHES = read(Path(__file__).with_name("smol.json"))
 REVISION = "12fd25f77366fa6b3b4b768ec3050bf629380bac"
 
 
+def model_files(base):
+    if base == st.BASE:
+        return HASHES, "HuggingFaceTB/" + st.BASE, REVISION
+    if base == st.GPT2:
+        return read(Path(__file__).with_name("gpt2.json")), "sshleifer/tiny-gpt2", "5f91d94bd9cd7190a9f3216ff93cd1dd95f2c7be"
+    raise ValueError("Choose SmolLM2-135M-Instruct or tiny-gpt2")
+
+
 def check_base(folder):
-    for part, expected in HASHES.items():
+    hashes, _, revision = model_files(folder.name)
+    for part, expected in hashes.items():
         if digest(child(folder, part)) != expected:
             raise ValueError("Unexpected model file: " + part)
-    return {"model":st.BASE, "revision":REVISION, "verified":True}
+    return {"model":folder.name, "revision":revision, "verified":True}
 
 
 @command("model search", "Search the supported local model catalog")
 def search(query=""):
-    return [x for x in [st.BASE] if query.lower() in x.lower()]
+    return [x for x in [st.BASE, st.GPT2] if query.lower() in x.lower()]
 
 
-@command("model download|training download", "Fetch and verify the pinned SmolLM2 base, or verify an existing copy")
-def download():
-    dest = child(MODELS, st.BASE)
+@command("model download|training download", "Fetch or verify the pinned SmolLM2 or tiny-gpt2 training base")
+def download(base=st.BASE):
+    hashes, repo, revision = model_files(base)
+    dest = child(MODELS, base)
     if dest.exists():
         return check_base(dest)
     MODELS.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=MODELS) as tmp:
-        folder = Path(tmp) / st.BASE
+        folder = Path(tmp) / base
         folder.mkdir()
-        for part in HASHES:
-            url = f"https://huggingface.co/HuggingFaceTB/{st.BASE}/resolve/{REVISION}/{part}"
+        for part in hashes:
+            ref = "d1856183d08a67c27a8e4ca1492d1d32b96c7c1a" if base == st.GPT2 and part == "model.safetensors" else revision
+            url = f"https://huggingface.co/{repo}/resolve/{ref}/{part}"
             with urllib.request.urlopen(url, timeout=120) as src, (folder / part).open("xb") as out:
                 shutil.copyfileobj(src, out)
         result = check_base(folder)
@@ -46,17 +57,17 @@ def download():
 
 def model_path(model):
     file = child(MODELS, model)
-    if model == st.BASE and (file / "model.safetensors").is_file():
+    if model in (st.BASE, st.GPT2) and (file / "model.safetensors").is_file():
         return file
     if re.fullmatch(r"smol-[a-f0-9]{12}\.gguf", model) and file.is_file():
         return file
-    raise ValueError("Expected an installed SmolLM2 model. See aegis model list")
+    raise ValueError("Expected an installed session model. See aegis model list")
 
 
 @command("model list|gguf list", "List local model files")
 def listing(route):
     return sorted(p.name for p in MODELS.glob("*") if not p.is_symlink() and
-                  (p.suffix == ".gguf" or (route == "model list" and p.name == st.BASE)))
+                  (p.suffix == ".gguf" or (route == "model list" and p.name in (st.BASE, st.GPT2))))
 
 
 def gguf_info(file):
@@ -80,7 +91,7 @@ def info(model):
 
 @command("model verify|gguf validate", "Check base file hashes or load GGUF and report its SHA-256")
 def verify(model):
-    if model == st.BASE:
+    if model in (st.BASE, st.GPT2):
         return check_base(model_path(model))
     from llama_cpp import Llama
     file = child(MODELS, model)
@@ -121,6 +132,8 @@ def active():
 
 @command("model use|gguf activate|training activate", "Select the CLI agent model without switching the global provider")
 def select(model):
+    if model == st.GPT2:
+        raise ValueError("Use training chat --model tiny-gpt2 for this test base")
     if model != "default":
         model_path(model)
     current = active()
@@ -137,7 +150,7 @@ def rollback():
 
 @command("model remove", "Archive an inactive local GGUF with --yes")
 def remove(model, yes=False):
-    if model in active().values() or model == st.BASE:
+    if model in active().values() or model in (st.BASE, st.GPT2):
         raise ValueError("Protected base or selected model")
     return archive(model_path(model), yes)
 
@@ -158,7 +171,7 @@ def compare(first, second, prompt="What is the capital of France?"):
 @command("model quantize|gguf quantize|training quantize", "Create a separate validated Q4_K_M, Q5_K_M or Q8_0 GGUF")
 def quantize(model, format="Q4_K_M"):
     import llama_cpp as llama
-    if format not in ("Q4_K_M","Q5_K_M","Q8_0") or model == st.BASE:
+    if format not in ("Q4_K_M","Q5_K_M","Q8_0") or model in (st.BASE, st.GPT2):
         raise ValueError("Specify a source GGUF and supported format")
     source = model_path(model)
     params = llama.llama_model_quantize_default_params()

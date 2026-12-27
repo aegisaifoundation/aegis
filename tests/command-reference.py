@@ -9,12 +9,13 @@ root = Path(__file__).resolve().parents[1]
 guide = root / 'docs/AEGIS-COMMANDS.md'
 inventory = json.loads(subprocess.check_output(['node','apps/aegis-cli/dist/index.js','commands','--json'],cwd=root))
 new = set(json.loads((root/'apps/aegis-cli/management/catalog.json').read_text())) | {'commands','version','runtime restart','runtime reload'}
-source_only = set('connect|disconnect|engine ping|fl initiate|infer|node capabilities|node resources|node trust|node untrust|peers|runtime communication|runtime find node|train predict|train start|train status'.split('|'))
+source_only = set()
 names = {r['route'] for r in inventory}
 assert len(names) == len(inventory) and new <= names and source_only <= names
 if '--installed' in sys.argv:
     live = json.loads(Path(sys.argv[sys.argv.index('--installed')+1]).read_text(encoding='utf-8-sig'))
-    assert names - source_only == {r['route'] for r in live}
+    assert len(live) == len(inventory)
+    assert sorted(live, key=lambda r:r['route']) == sorted(inventory, key=lambda r:r['route'])
 labels = {'disconnect':'Disconnect a LAN peer', 'train start':'Fit the CPU byte-pair model from a file or agent history',
           'train status':'Show byte-pair model status', 'train predict':'Predict the next byte from a prefix'}
 tables = {}

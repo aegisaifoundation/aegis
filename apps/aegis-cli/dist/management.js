@@ -11,7 +11,7 @@ export function registerManagement(program, root, workspace) {
         .action(({ json }) => {
         const rows = [];
         const trainer = {
-            train: '(--file FILE | --session SESSION) [--epochs N] [--lr RATE] [--batch N] [--rank N] [--alpha N] [--threshold LOSS]',
+            train: '(--file FILE | --session SESSION) [--base NAME] [--epochs N] [--lr RATE] [--batch N] [--rank N] [--alpha N] [--threshold LOSS]',
             list: '', chat: '[--model NAME] [--prompt TEXT] [--history]', export: 'JOB [--scale FACTOR]'
         };
         function visit(parent, prefix) {

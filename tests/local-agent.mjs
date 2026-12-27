@@ -45,7 +45,17 @@ try {
     assert.equal(await run('agent memory recall','gem'),'Jade');
     const file=path.join(tmp,'session.json');
     await run('agent memory export',file);
-    await run('agent create','demo');
+    const profile=await run('agent create','demo');
+    assert.deepEqual(await run('agent info','demo'),profile);
+    assert.deepEqual((await run('agent list')).demo,profile);
+    const profilePath=path.join(tmp,'profile.json');
+    await run('agent export','demo',profilePath);
+    assert.deepEqual(await run('agent import','copy',profilePath),profile);
+    assert.equal((await run('agent configure','copy','default')).model,'default');
+    assert.equal((await run('agent delete','copy','--yes')).removed,'copy');
+    for (const op of ['stats','verify','inspect','summarize']) {
+      assert(await run('agent memory '+op));
+    }
     await run('agent memory forget','gem');
     assert.match(await run('agent memory recall','gem'),/No matching/);
     await run('agent memory import',file,'--yes');

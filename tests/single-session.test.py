@@ -1,6 +1,8 @@
 """Offline checks for the one-session training boundary. No model dependencies."""
 from pathlib import Path
 import sys
+import subprocess
+import json
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -9,6 +11,11 @@ import session_training as trainer
 
 
 class SessionTests(unittest.TestCase):
+    def test_isolated_training_launcher(self):
+        service = ROOT / "packages/aegis-training-engine/python/training_service.py"
+        response = subprocess.check_output([sys.executable, "-I", "-B", str(service), "list"])
+        self.assertIn("bases", json.loads(response))
+
     def test_single_export(self):
         name, pairs = trainer.load_session(ROOT / "tests/badge-session.json", None)
         self.assertEqual(name, "badge-test-01")

@@ -11,6 +11,7 @@ import uuid
 ROOT = Path(__file__).resolve().parents[3]
 MODELS = ROOT / "models"
 BASE = "SmolLM2-135M-Instruct"
+GPT2 = "tiny-gpt2"
 WORKSPACE = Path(os.environ.get("AEGIS_WORKSPACE_ROOT", ROOT / "workspace")).resolve()
 RUNS = WORKSPACE / ".aegis" / "session-training"
 os.environ["HF_HUB_OFFLINE"] = "1"
@@ -72,9 +73,21 @@ def load_session(file, session):
     return session or name, pairs
 
 
-def load_base():
+def load_tokenizer(base):
+    from transformers import AutoTokenizer
+    if base not in (BASE, GPT2):
+        raise ValueError("Unsupported base model")
+    tokenizer = AutoTokenizer.from_pretrained(MODELS / base, local_files_only=True)
+    if base == GPT2:
+        tokenizer.chat_template = "{% for m in messages %}{{ m['role'] + ': ' + m['content'] + eos_token }}{% endfor %}{% if add_generation_prompt %}{{ 'assistant:' }}{% endif %}"
+    return tokenizer
+
+
+def load_base(base=BASE):
+    if base not in (BASE, GPT2):
+        raise ValueError("Unsupported base model")
     import torch
-    from transformers import AutoModelForCausalLM, AutoTokenizer
+    from transformers import AutoModelForCausalLM
     torch.set_num_threads(min(6, os.cpu_count() or 1))
     torch.manual_seed(42)
     pref = WORKSPACE / ".aegis/management/device.json"
@@ -87,11 +100,14 @@ def load_base():
         device = "cuda:" + str(selected)
     else:
         raise ValueError("Selected GPU unavailable. Run aegis gpu select auto.")
-    path = MODELS / BASE
-    tokenizer = AutoTokenizer.from_pretrained(path, local_files_only=True)
+    path = MODELS / base
+    tokenizer = load_tokenizer(base)
     model = AutoModelForCausalLM.from_pretrained(
         path, local_files_only=True, use_safetensors=True, dtype=torch.float32
     ).to(device)
+    if base == GPT2:
+        if model.config.model_type != "gpt2":
+            raise ValueError("Expected GPT-2 weights")
     return model, tokenizer
 
 
@@ -114,9 +130,16 @@ def answer(model, prompt, history=None):
     if not isinstance(prompt, str) or not prompt.strip() or len(prompt) > 4096:
         raise ValueError("Provide a short, non-empty test prompt")
     messages = history or [{"role": "user", "content": prompt}]
-    if model == BASE:
+    adapter = RUNS / model if re.fullmatch(r"smol-[a-f0-9]{12}", model) else None
+    if adapter or model in (BASE, GPT2):
         import torch
-        base, tokenizer = load_base()
+        if adapter:
+            from peft import PeftModel
+            report = json.loads((adapter / "metrics.json").read_text())
+            base, tokenizer = load_base(report["base"])
+            base = PeftModel.from_pretrained(base, adapter)
+        else:
+            base, tokenizer = load_base(model)
         def encode():
             text = tokenizer.apply_chat_template(messages, tokenize=False, add_generation_prompt=True)
             return tokenizer.encode(text, add_special_tokens=False)
@@ -125,11 +148,11 @@ def answer(model, prompt, history=None):
             messages = messages[2:] if len(messages) > 2 else messages[-1:]
             ids = encode()
         tokens = torch.tensor([ids], device=base.device)
-        if tokens.shape[1] > 1900:
+        if tokens.shape[1] > min(1900, base.config.max_position_embeddings - 64):
             raise ValueError("Prompt too long")
         with torch.inference_mode():
             result = base.eval().generate(tokens, attention_mask=torch.ones_like(tokens),
-                                          max_new_tokens=64, do_sample=False, pad_token_id=2)
+                                          max_new_tokens=64, do_sample=False, pad_token_id=tokenizer.eos_token_id)
         return tokenizer.decode(result[0, tokens.shape[1]:], skip_special_tokens=True).strip()
     if not re.fullmatch(r"smol-[a-f0-9]{12}\.gguf", model):
         raise ValueError("Invalid session model")
@@ -214,10 +237,11 @@ def train(args):
 def _fit(args, run, session, pairs):
     import torch
     from peft import LoraConfig, get_peft_model
-    model, tokenizer = load_base()
+    base = getattr(args, "base", BASE)
+    model, tokenizer = load_base(base)
     emit(message=f"Training on {len(pairs)} pairs from one session using {model.device}")
     model = get_peft_model(model, LoraConfig(r=args.rank, lora_alpha=args.alpha,
-        target_modules=["q_proj", "v_proj"], task_type="CAUSAL_LM", lora_dropout=0))
+        target_modules=["c_attn"] if base == GPT2 else ["q_proj", "v_proj"], fan_in_fan_out=base == GPT2, task_type="CAUSAL_LM", lora_dropout=0))
     model.config.use_cache = False
     samples = []
     for user, reply in pairs:
@@ -261,9 +285,13 @@ def _fit(args, run, session, pairs):
     job = run.id
     directory = run.dir
     model.save_pretrained(directory, safe_serialization=True)
-    report = dict(job=job, session=session, examples=len(samples), base=BASE,
+    report = dict(job=job, session=session, examples=len(samples), base=base,
                   settings=run.meta["settings"], **metrics)
     (directory / "metrics.json").write_text(json.dumps(report, indent=2), encoding="utf8")
+    if base == GPT2:
+        run.update("completed", adapter=job)
+        emit(completed=True, job=job, adapter=job, message="Use training chat --model " + job)
+        return
     emit(message="Merging LoRA weights and writing GGUF", job=job)
     run.update("exporting")
     publish(model, job)
@@ -275,10 +303,11 @@ def publish(model, job):
     temp = MODELS / (job + ".partial")
     if target.exists():
         raise ValueError("GGUF already exists")
-    export_gguf(model.eval().merge_and_unload(safe_merge=True), temp)
+    merged = model.eval().merge_and_unload(safe_merge=True)
+    export_gguf(merged, temp)
     from llama_cpp import Llama
     with closing(Llama(model_path=str(temp), n_ctx=128, n_threads=4, verbose=False)) as check:
-        if check.n_vocab() != 49152:
+        if check.n_vocab() != merged.config.vocab_size:
             raise ValueError("Invalid exported vocabulary")
     temp.rename(target)
     emit(completed=True, job=job, gguf=target.name)
@@ -287,7 +316,8 @@ def publish(model, job):
 def cli():
     parser = argparse.ArgumentParser(prog="aegis training")
     commands = parser.add_subparsers(dest="action", required=True)
-    train_cmd = commands.add_parser("train", help="Fine-tune SmolLM2 and export GGUF from one session")
+    train_cmd = commands.add_parser("train", help="Fine-tune one session. SmolLM2 also exports GGUF")
+    train_cmd.add_argument("--base", choices=[BASE, GPT2], default=BASE)
     choice = train_cmd.add_mutually_exclusive_group(required=True)
     choice.add_argument("--file", help="One session export JSON, or - for standard input")
     choice.add_argument("--session", help="One local AEGIS session ID")
@@ -295,7 +325,7 @@ def cli():
                                 ("rank",int,8), ("alpha",int,16), ("threshold",float,2.0)):
         train_cmd.add_argument("--"+name, type=kind, default=default)
     commands.add_parser("list", help="List local session models")
-    ask = commands.add_parser("chat", help="Compare a base model or exported GGUF")
+    ask = commands.add_parser("chat", help="Compare a base model, adapter job ID or exported GGUF")
     ask.add_argument("--model", default=BASE)
     ask.add_argument("--prompt", help="Defaults to standard input")
     ask.add_argument("--history", action="store_true", help="Read agent chat messages as JSON from stdin")
@@ -311,11 +341,15 @@ def cli():
         emit(answer=answer(args.model, args.prompt or sys.stdin.buffer.read().decode("utf8")))
     elif args.action == "list":
         emit(base=BASE if (MODELS / BASE / "model.safetensors").is_file() else None,
+             bases=[name for name in (BASE, GPT2) if (MODELS/name/"model.safetensors").is_file()],
              gguf=sorted(f.name for f in MODELS.glob("smol-*.gguf")))
     elif args.action == "export":
         if not re.fullmatch(r"smol-[a-f0-9]{12}", args.job):
             raise ValueError("Invalid job")
         from peft import PeftModel
+        report = json.loads((RUNS / args.job / "metrics.json").read_text())
+        if report.get("base", BASE) != BASE:
+            raise ValueError("GGUF export requires SmolLM2. Use training chat --model JOB_ID for GPT-2 adapters.")
         model, _ = load_base()
         from peft.tuners.lora import LoraLayer
         if not 0 < args.scale <= 1:

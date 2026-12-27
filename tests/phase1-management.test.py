@@ -108,6 +108,39 @@ class Checks(unittest.TestCase):
         self.assertEqual(len(a)+len(b),12)
         self.assertFalse({m['content'] for m in a[::2]} & {m['content'] for m in b[::2]})
         self.assertIn('one.json',invoke('training datasets',[]))
+        for action in ['export','clean','deduplicate','anonymize']:
+            output = base / ('dataset-' + action + '.json')
+            invoke('dataset '+action,[saved,str(output)])
+            self.assertEqual(len(read(output)['messages']),12)
+        invoke('dataset delete',['one.json','--yes'])
+        self.assertNotIn('one.json', invoke('dataset list',[]))
+
+    def test_config_round_trip(self):
+        write(CONFIG, {'defaultProvider':'mock','allowProviderFallback':False})
+        out = str(base/'export.json')
+        invoke('config export',[out])
+        save = invoke('config backup',[])['backup']
+        invoke('config set',['allowProviderFallback','true','--yes'])
+        invoke('config diff',[out])
+        self.assertTrue(invoke('config get',['allowProviderFallback'])['allowProviderFallback'])
+        invoke('config import',[out,'--yes'])
+        self.assertFalse(read(CONFIG)['allowProviderFallback'])
+        for op in ['config restore','recovery restore','recovery repair','runtime restore','runtime recover']:
+            self.assertTrue(invoke(op,[save,'--yes'])['restored'])
+        self.assertIn(save,invoke('recovery status',[]))
+        invoke('backup delete',[save,'--yes'])
+        self.assertNotIn(save,invoke('backup list',[]))
+
+    @unittest.skipUnless(os.environ.get('AEGIS_TEST_DPAPI') == '1','Opt-in Windows DPAPI check')
+    def test_secret_lifecycle(self):
+        import io
+        for action in ['set','rotate']:
+            with patch.object(sys,'stdin',io.StringIO('synthetic-'+action)):
+                invoke('secret '+action,['fixture','--stdin','--yes'])
+            self.assertIn('fixture',invoke('secret list',[]))
+            self.assertNotIn(b'synthetic-',(HOME/'secrets/fixture.dpapi').read_bytes())
+        invoke('secret remove',['fixture','--yes'])
+        self.assertNotIn('fixture',invoke('secret list',[]))
 
     def test_jobs(self):
         import session_training as st
@@ -129,6 +162,8 @@ class Checks(unittest.TestCase):
         with self.assertRaises(ValueError):
             agents.add('sample','s2','default')
         self.assertEqual(invoke('agent info',['sample'])['sessionId'],'s1')
+        with self.assertRaises(ValueError):
+            invoke('agent configure',['sample','tiny-gpt2'])
 
     def test_capabilities(self):
         import capabilities

@@ -151,12 +151,18 @@ def profiles():
     return read(PROFILES,{})
 
 
+def validate_profile_model(model):
+    if model == models.st.GPT2:
+        raise ValueError("GPT-2 adapters are available via training chat only")
+    if model!='default':
+        models.model_path(model)
+
+
 def add(profile,session,model):
     data=profiles()
     if name(profile) in data:
         raise ValueError("Profile already exists")
-    if model!='default':
-        models.model_path(model)
+    validate_profile_model(model)
     data[profile]=dict(sessionId=session,model=model)
     write(PROFILES,data)
     return data[profile]
@@ -186,8 +192,7 @@ def profile_action(route,profile,yes=False):
         write(PROFILES,data)
         return {"removed":profile}
     if route.endswith("select"):
-        if chosen['model']!='default':
-            models.model_path(chosen['model'])
+        validate_profile_model(chosen['model'])
         manage("status")
         api("sessions/checkout",dict(sessionId=chosen["sessionId"]))
         models.select(chosen["model"])
@@ -196,8 +201,7 @@ def profile_action(route,profile,yes=False):
 
 @command("agent configure", "Change the CLI model assigned to a named profile")
 def configure(profile,model):
-    if model!="default":
-        models.model_path(model)
+    validate_profile_model(model)
     data=profiles()
     data[profile]["model"]=model
     write(PROFILES,data)

@@ -39,16 +39,21 @@ def from_session(session, dataset):
     return export_json(child(DATA,dataset.removesuffix('.json')+'.json'), dump(*st.load_session(None,session)))
 
 
-@command("dataset inspect|dataset stats|dataset validate|training validate|dataset preview", "Validate one session file, report pair counts or preview three pairs")
-def stats(route,file):
+@command("dataset inspect|dataset stats|dataset preview", "Report pair counts or preview three pairs")
+def describe(route, file):
+    return stats(route, file)
+
+
+@command("dataset validate|training validate", "Check one session against the selected training tokenizer")
+def stats(route,file,base=st.BASE):
     session,pairs = prepare(file)
     if route.endswith("preview"):
         return dump(session,pairs[:3])
     result = dict(session=session,pairs=len(pairs),duplicates=len(pairs)-len(set(pairs)),
                   distinctAnswers=len(set(a for q,a in pairs)),fingerprint=fingerprint(session,pairs))
     if route.endswith("validate"):
-        from transformers import AutoTokenizer
-        tokenizer = AutoTokenizer.from_pretrained(st.MODELS/st.BASE, local_files_only=True)
+        tokenizer = st.load_tokenizer(base)
+        result["base"] = base
         lengths = [len(st.prompt_ids(tokenizer,q))+len(tokenizer.encode(a,add_special_tokens=False))+1 for q,a in pairs]
         if max(lengths)>512:
             raise ValueError("A pair exceeds 512 tokens")
