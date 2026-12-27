@@ -160,8 +160,8 @@
     "usage": "[--yes] id"
   },
   "backup schedule": {
-    "description": "Preview a Windows daily settings backup. Use --yes to register it, or --remove --yes",
-    "usage": "[--at AT] [--remove] [--yes]"
+    "description": "Preview a daily Windows backup, inspect with --status, register with --yes or remove with --remove --yes",
+    "usage": "[--at AT] [--remove] [--yes] [--status]"
   },
   "backup verify": {
     "description": "Validate snapshot hashes, restore only with --yes",

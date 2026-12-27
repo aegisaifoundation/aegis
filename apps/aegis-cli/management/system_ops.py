@@ -195,19 +195,64 @@ def logs(lines=40):
         return {"file":file.name,"lines":stream.read().decode(errors="replace").splitlines()[-lines:]}
 
 
-@command("backup schedule", "Preview a Windows daily settings backup. Use --yes to register it, or --remove --yes")
-def schedule(at="18:00",remove=False,yes=False):
+def schedule_status(key, node, arguments):
+    # Read structured fields so the result works across Windows display languages.
+    script = r"""
+$ErrorActionPreference = 'Stop'
+[Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
+$task = Get-ScheduledTask -TaskPath '\' | Where-Object TaskName -eq $env:AEGIS_BACKUP_TASK
+if (!$task) { '{"registered":false}'; exit 0 }
+$info = $task | Get-ScheduledTaskInfo
+$next = if ($info.NextRunTime) { $info.NextRunTime.ToString('s') }
+ConvertTo-Json -Compress -Depth 4 -InputObject @{
+    registered = $true
+    state = [string]$task.State
+    nextRun = $next
+    lastResult = $info.LastTaskResult
+    actions = @($task.Actions | Select-Object Execute,Arguments)
+}
+"""
+    result = subprocess.run(
+        ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", script],
+        capture_output=True, encoding="utf-8", errors="replace", timeout=30,
+        env={**os.environ, "AEGIS_BACKUP_TASK": key})
+    if result.returncode:
+        raise ValueError("Unable to read Windows Task Scheduler. Check service and account access.")
+    data = json.loads(result.stdout)
+    actions = data.pop("actions", [])
+    data["task"] = key
+    data["matchesInstallation"] = (
+        len(actions) == 1 and str(actions[0].get("Execute")).strip('"').casefold() == node.casefold()
+        and actions[0].get("Arguments") == arguments)
+    return data
+
+
+@command("backup schedule", "Preview a daily Windows backup, inspect with --status, register with --yes or remove with --remove --yes")
+def schedule(at="18:00",remove=False,yes=False,status=False):
     import re
     if os.name!="nt" or not re.fullmatch(r"(?:[01]\d|2[0-3]):[0-5]\d",at):
         raise ValueError("Requires Windows and a valid --at HH:MM")
     key="AEGIS-Backup-"+__import__("hashlib").sha256(str(WS).encode()).hexdigest()[:10]
-    commandline=subprocess.list2cmdline([shutil.which("node"),str(ROOT/"apps/aegis-cli/dist/index.js"),"backup","create","--desktop"])
+    node = shutil.which("node")
+    if not node:
+        raise ValueError("Node.js is required for scheduled backups")
+    arguments = subprocess.list2cmdline([str(ROOT/"apps/aegis-cli/dist/index.js"),"backup","create","--desktop"])
+    commandline = subprocess.list2cmdline([node]) + " " + arguments
+    if status:
+        if remove or yes or at != "18:00":
+            raise ValueError("Use --status on its own")
+        return schedule_status(key, node, arguments)
     args=["schtasks.exe","/Delete","/TN",key,"/F"] if remove else [
         "schtasks.exe","/Create","/TN",key,"/SC","DAILY","/ST",at,"/TR",commandline,"/IT"]
     if yes:
         if WS != ROOT/"workspace":
             raise ValueError("Scheduling is supported for the default workspace only")
-        subprocess.run(args,check=True,stdin=subprocess.DEVNULL)
+        current = schedule_status(key, node, arguments)
+        if remove and not current["matchesInstallation"]:
+            raise ValueError("No matching backup task for this installation")
+        if not remove and current["registered"]:
+            raise ValueError("Task name already in use. Inspect with --status before changing it.")
+        subprocess.run(args,check=True,stdin=subprocess.DEVNULL,stdout=subprocess.PIPE,timeout=30)
     return {"command":args,"applied":yes}
 
 

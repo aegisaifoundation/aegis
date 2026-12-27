@@ -72,6 +72,8 @@ Supported quantization targets are Q4_K_M, Q5_K_M and Q8_0. The converter may ch
 aegis backup create --desktop
 aegis backup list
 aegis backup verify BACKUP_ID
+aegis backup schedule --status
+aegis backup schedule --at 18:00
 aegis config set allowProviderFallback false --dry-run
 aegis dashboard verify --source C:\aegis
 aegis dashboard sync --source C:\aegis
@@ -80,6 +82,7 @@ aegis security audit
 ```
 
 - Configuration changes, imports, restores, removals, runtime restart and tool restrictions may need `--yes`. Dashboard sync and Windows backup scheduling preview by default. Sync copies the frontend assets only. Review the preview before applying it.
+- On Windows, use `aegis backup schedule --at 18:00 --yes` to schedule a daily settings and dashboard backup at local time while signed in. Registration requires the default workspace. Check `aegis backup schedule --status` for registration, action match, next run and the Windows result code. A matching action alone does not prove the last backup succeeded. Verify the resulting snapshot. To change the time, remove the matching task with `aegis backup schedule --remove --yes` and register the new time. Existing tasks are never overwritten.
 - Settings snapshots include unredacted configuration and existing CLI settings. Protect the backup folder as private. They omit model weights, training data and chats. Back up chats separately. Restore writes only the files present in the snapshot and creates an undo snapshot of existing targets. Restart the affected service to reload its settings.
 - The CLI stores management state under `workspace/.aegis/management`. Memory export includes user and assistant text. Compression writes gzip. Import and repair open a new session. Forget suppresses future direct note recall and leaves the conversation intact. Dataset anonymization masks only email and phone-like patterns. Always review files before sharing.
 - Lockdown blocks agent tool dispatch, including automatic tools. It does not sandbox external processes or existing plugins. Safe mode also pauses API chat. Recovery uses `aegis agent resume` and `aegis security unlock --yes`. Grant removes a denial and does not install or enable a capability. Only use trusted local packages. Syntax checks do not prove a package safe.
@@ -184,7 +187,7 @@ aegis security audit
 | `aegis backup inspect [--yes] <id>` | New | Validate snapshot hashes, restore only with --yes |
 | `aegis backup list` | New | List local recovery snapshots |
 | `aegis backup restore [--yes] <id>` | New | Validate snapshot hashes, restore only with --yes |
-| `aegis backup schedule [--at AT] [--remove] [--yes]` | New | Preview a Windows daily settings backup. Use --yes to register it, or --remove --yes |
+| `aegis backup schedule [--at AT] [--remove] [--yes] [--status]` | New | Preview a daily Windows backup, inspect with --status, register with --yes or remove with --remove --yes |
 | `aegis backup verify [--yes] <id>` | New | Validate snapshot hashes, restore only with --yes |
 
 ### config

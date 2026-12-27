@@ -1,6 +1,7 @@
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 import json
 import os
@@ -15,6 +16,45 @@ from core import invoke, read, write, CONFIG, HOME
 
 
 class Checks(unittest.TestCase):
+    @unittest.skipUnless(os.name == 'nt', 'Windows Task Scheduler')
+    def test_backup_schedule(self):
+        ops = main.system_ops
+        with patch.object(ops, 'ROOT', base), patch.object(ops.subprocess, 'run') as run:
+            preview = invoke('backup schedule', ['--at', '08:30'])
+            self.assertFalse(preview['applied'])
+            self.assertIn('08:30', preview['command'])
+            with self.assertRaises(ValueError):
+                invoke('backup schedule', ['--at', '25:15', '--yes'])
+            with self.assertRaises(ValueError):
+                invoke('backup schedule', ['--status', '--remove', '--yes'])
+            run.assert_not_called()
+            run.return_value.returncode = 0
+            run.return_value.stdout = '{"registered":false}'
+            self.assertTrue(invoke('backup schedule', ['--yes'])['applied'])
+            self.assertIn('/Create', run.call_args.args[0])
+            run.reset_mock()
+            action = {'Execute': ops.shutil.which('node'), 'Arguments': 'unrelated'}
+            run.return_value.stdout = json.dumps({'registered':True, 'actions':[action]})
+            for args in [['--yes'], ['--remove', '--yes']]:
+                with self.assertRaises(ValueError):
+                    invoke('backup schedule', args)
+            self.assertEqual(run.call_count, 2)
+            action['Arguments'] = ops.subprocess.list2cmdline([
+                str(base/'apps/aegis-cli/dist/index.js'), 'backup', 'create', '--desktop'])
+            run.return_value.stdout = json.dumps({'registered':True, 'actions':[action]})
+            self.assertTrue(invoke('backup schedule', ['--status'])['matchesInstallation'])
+            invoke('backup schedule', ['--remove', '--yes'])
+            self.assertIn('/Delete', run.call_args.args[0])
+            run.return_value.returncode = 1
+            with self.assertRaises(ValueError):
+                invoke('backup schedule', ['--remove', '--yes'])
+
+    def test_desktop_backup(self):
+        write(CONFIG, {'defaultProvider':'mock'})
+        result = invoke('backup create', ['--desktop'])
+        self.assertIn('desktop/index.html', result['files'])
+        invoke('backup verify', [result['backup']])
+
     def test_catalog(self):
         self.assertEqual(main.catalog(), read(main.HERE / 'catalog.json'))
         for route in main.catalog():
