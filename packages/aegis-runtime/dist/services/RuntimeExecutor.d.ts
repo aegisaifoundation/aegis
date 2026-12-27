@@ -8,6 +8,7 @@ export declare class RuntimeExecutor {
     execute(userInput: string, settings?: {
         temperature?: number;
         maxTokens?: number;
+        sessionModel?: string;
     }): Promise<void>;
     interrupt(): void;
 }

@@ -70,7 +70,12 @@ export class RuntimeExecutor {
             const executedActions = [];
             let assistantContent = '';
             // If using the local GGUF provider, run a direct chat generation and bypass cognitive agent steps
-            if (getProviderManager().getActiveProviderName() === 'local/gguf') {
+            const local = settings.sessionModel !== undefined;
+            if (local && (!getAgent().supportsSessionModels ||
+                !/^(local-actions|SmolLM2-135M-Instruct|smol-[a-f0-9]{12}\.gguf)$/.test(settings.sessionModel))) {
+                throw new Error('Unsupported local agent model');
+            }
+            if (!local && getProviderManager().getActiveProviderName() === 'local/gguf') {
                 this.status = 'THINKING';
                 eventBus.emit('execution_started', { input: userInput });
                 eventBus.emit('message_received', { role: 'user', content: userInput });
@@ -109,7 +114,7 @@ export class RuntimeExecutor {
             }
             signal.throwIfAborted();
             // 1. Goal Detection & Plan Generation (Only run if message assigns a task)
-            const isTask = isTaskAssignment(userInput);
+            const isTask = !local && isTaskAssignment(userInput);
             if (isTask) {
                 try {
                     const skillsList = getSkillRegistry().list().map((s) => `- ${s.name}: ${s.description}`).join('\n') || 'None';
@@ -176,9 +181,12 @@ User Message: "${userInput}"
                 signal.throwIfAborted();
                 this.status = 'THINKING';
                 eventBus.emit('response_started');
+                const intent = local && step === 1 ? getAgent().localIntent?.(userInput) : undefined;
+                const requestTool = local && step === 1 && (intent?.kind === 'workspace' ||
+                    intent?.kind === 'stats' || /^\/stats(?:\s|$)/.test(userInput.trim()));
                 assistantContent = '';
                 try {
-                    const stream = getAgent().streamChat(messages, sessionId, { ...settings, signal });
+                    const stream = requestTool ? [] : getAgent().streamChat(messages, sessionId, { ...settings, signal });
                     for await (const chunk of stream) {
                         if (this.status === 'INTERRUPTED') {
                             break;
@@ -196,20 +204,30 @@ User Message: "${userInput}"
                 if (this.status === 'INTERRUPTED') {
                     break;
                 }
-                eventBus.emit('response_finished', assistantContent);
-                eventBus.emit('message_received', { role: 'assistant', content: assistantContent });
+                if (!requestTool) {
+                    eventBus.emit('response_finished', assistantContent);
+                    eventBus.emit('message_received', { role: 'assistant', content: assistantContent });
+                    await getConversationContext().addMessage('assistant', assistantContent, undefined, sessionId);
+                }
                 eventBus.emit('thinking_finished');
-                // Add assistant response to history
-                await getConversationContext().addMessage('assistant', assistantContent, undefined, sessionId);
                 signal.throwIfAborted();
-                // Parse tool calls from the assistant response
-                const toolCalls = toolParser.parse(assistantContent);
+                // Only recognized user requests can authorize local tool calls.
+                const toolCalls = requestTool
+                    ? [intent?.kind === 'workspace'
+                            ? { name: 'WorkspaceList', input: JSON.stringify({ action: 'list' }) }
+                            : { name: 'SystemTool', input: JSON.stringify({ action: 'stats' }) }]
+                    : local ? [] : toolParser.parse(assistantContent);
                 if (toolCalls.length > 0) {
                     this.status = 'EXECUTING_TOOL';
                     for (const toolCall of toolCalls) {
                         if (this.status === 'INTERRUPTED')
                             break;
-                        const tool = getToolRegistry().getTool(toolCall.name);
+                        const registry = getToolRegistry();
+                        let tool = registry.getTool(toolCall.name);
+                        if (requestTool && !tool && !registry.getToolState(toolCall.name) && serviceRegistry.has('toolLoader')) {
+                            // Load only for this request. Never change the user's enabled tools.
+                            tool = await serviceRegistry.get('toolLoader').loadTool('shared/' + toolCall.name);
+                        }
                         eventBus.emit('tool_started', { name: toolCall.name, input: toolCall.input });
                         let observation = '';
                         if (!tool) {

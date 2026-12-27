@@ -92,13 +92,30 @@ def prompt_ids(tokenizer, prompt):
     return tokenizer.encode(text, add_special_tokens=False)
 
 
-def answer(model, prompt):
+def agent_answer(model, messages):
+    if not isinstance(messages, list) or not messages or messages[-1].get("role") != "user":
+        raise ValueError("Expected session history ending with a user message")
+    if not all(isinstance(m, dict) and m.get("role") in ("user", "assistant")
+               and isinstance(m.get("content"), str) for m in messages):
+        raise ValueError("Invalid session messages")
+    return answer(model, messages[-1]["content"], messages)
+
+
+def answer(model, prompt, history=None):
     if not isinstance(prompt, str) or not prompt.strip() or len(prompt) > 4096:
         raise ValueError("Provide a short, non-empty test prompt")
+    messages = history or [{"role": "user", "content": prompt}]
     if model == BASE:
         import torch
         base, tokenizer = load_base()
-        tokens = torch.tensor([prompt_ids(tokenizer, prompt)], device=base.device)
+        def encode():
+            text = tokenizer.apply_chat_template(messages, tokenize=False, add_generation_prompt=True)
+            return tokenizer.encode(text, add_special_tokens=False)
+        ids = encode()
+        while len(ids) > 1900 and len(messages) > 1:
+            messages = messages[2:] if len(messages) > 2 else messages[-1:]
+            ids = encode()
+        tokens = torch.tensor([ids], device=base.device)
         if tokens.shape[1] > 1900:
             raise ValueError("Prompt too long")
         with torch.inference_mode():
@@ -109,7 +126,9 @@ def answer(model, prompt):
         raise ValueError("Invalid session model")
     from llama_cpp import Llama
     with closing(Llama(model_path=str(MODELS / model), n_ctx=2048, n_threads=6, verbose=False)) as llm:
-        response = llm.create_chat_completion(messages=[{"role":"user","content":prompt}],
+        while len(messages) > 1 and sum(len(llm.tokenize(m["content"].encode())) + 12 for m in messages) > 1800:
+            messages = messages[2:] if len(messages) > 2 else messages[-1:]
+        response = llm.create_chat_completion(messages=messages,
                                               max_tokens=64, temperature=0, repeat_penalty=1.0)
         return response["choices"][0]["message"]["content"].strip()
 
@@ -253,10 +272,15 @@ def cli():
     ask = commands.add_parser("chat", help="Compare a base model or exported GGUF")
     ask.add_argument("--model", default=BASE)
     ask.add_argument("--prompt", help="Defaults to standard input")
-    commands.add_parser("export", help="Export a saved session adapter").add_argument("job")
+    ask.add_argument("--history", action="store_true", help="Read agent chat messages as JSON from stdin")
+    export = commands.add_parser("export", help="Export a saved session adapter")
+    export.add_argument("job")
+    export.add_argument("--scale", type=float, default=1.0, help="LoRA strength (0, 1]. Reduced strengths create a separate GGUF")
     args = parser.parse_args()
     if args.action == "train":
         train(args)
+    elif args.action == "chat" and args.history:
+        emit(answer=agent_answer(args.model, json.load(sys.stdin)))
     elif args.action == "chat":
         emit(answer=answer(args.model, args.prompt or sys.stdin.buffer.read().decode("utf8")))
     elif args.action == "list":
@@ -267,4 +291,15 @@ def cli():
             raise ValueError("Invalid job")
         from peft import PeftModel
         model, _ = load_base()
-        publish(PeftModel.from_pretrained(model, RUNS / args.job), args.job)
+        from peft.tuners.lora import LoraLayer
+        if not 0 < args.scale <= 1:
+            raise ValueError("Scale must be greater than 0 and at most 1")
+        adapter = PeftModel.from_pretrained(model, RUNS / args.job)
+        job = args.job
+        if args.scale != 1:
+            for layer in adapter.modules():
+                if isinstance(layer, LoraLayer):
+                    layer.set_scale("default", args.scale)
+            job = "smol-" + uuid.uuid4().hex[:12]
+            emit(source=args.job, scale=args.scale, job=job)
+        publish(adapter, job)

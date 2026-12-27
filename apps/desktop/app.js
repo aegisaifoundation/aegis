@@ -1716,7 +1716,7 @@ async function loadProviders() {
 
     const providerSelect = document.getElementById("provider-select");
     if (providerSelect) {
-      const tests = providerSelect.querySelector("optgroup[data-tests]");
+      const tests = Array.from(providerSelect.querySelectorAll("optgroup[data-tests]"));
       const previous = providerSelect.value;
       providerSelect.innerHTML = "";
       data.list.forEach(p => {
@@ -1726,8 +1726,8 @@ async function loadProviders() {
         if (p === data.active) opt.selected = true;
         providerSelect.appendChild(opt);
       });
-      if (tests) providerSelect.appendChild(tests);
-      if (previous?.startsWith("test:") && tests) providerSelect.value = previous;
+      tests.forEach(group => providerSelect.appendChild(group));
+      if (/^(test|agent):/.test(previous) && tests.length) providerSelect.value = previous;
     }
 
     updateProviderView(providerSelect?.value || data.active);
@@ -2549,18 +2549,24 @@ async function sendMessage() {
       finishGeneration();
     }
   } else if (currentProvider === "local/gguf") {
-    await streamGGUFResponse(text);
+    // The standalone GGUF stream has no session store. Send recognized local
+    // requests through the agent while leaving ordinary GGUF chat unchanged.
+    const actions = cachedProviders.sessionModels
+      ? await import("./modules/LocalIntent.js?v=1").catch(() => null) : null;
+    if (actions?.localIntent(text)) await streamAgentResponse(text, "local-actions");
+    else await streamGGUFResponse(text);
   } else {
-    await streamAgentResponse(text);
+    await streamAgentResponse(text, currentProvider?.startsWith("agent:") ? currentProvider.slice(6) : undefined);
   }
 }
 
-async function streamAgentResponse(message) {
+async function streamAgentResponse(message, sessionModel) {
   try {
+    if (sessionModel && !cachedProviders?.sessionModels) throw new Error("Local agent unavailable. Refresh the dashboard.");
     const response = await localFetch(`${API_BASE}/chat`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ message, ...generationSettings() }),
+      body: JSON.stringify({ message, sessionModel, ...generationSettings() }),
       signal: abortController.signal
     });
 
@@ -2873,6 +2879,11 @@ function initProviderSelector() {
 
   providerSelect.addEventListener("change", async () => {
     const selectedProvider = providerSelect.value;
+    if (selectedProvider.startsWith("agent:")) {
+      updateProviderView(selectedProvider);
+      showToast("Try “How much RAM do I have?” or “Remember my favorite color is green.”", "info");
+      return;
+    }
     if (selectedProvider.startsWith("test:")) {
       updateProviderView(selectedProvider);
       showToast("Local test · current prompt only · no tools or session history", "info");
@@ -3120,14 +3131,22 @@ async function refreshSessionModels() {
   const { base, gguf } = await response.json();
   if (!provider || !Array.isArray(gguf)) return;
   const selected = provider.value;
-  provider.querySelector("optgroup[data-tests]")?.remove();
+  provider.querySelectorAll("optgroup[data-tests]").forEach(item => item.remove());
   const group = document.createElement("optgroup");
   group.dataset.tests = "local";
   group.label = "Local test · one prompt";
   if (base) group.appendChild(new Option("Base · " + base, "test:" + base));
   for (const file of gguf) group.appendChild(new Option("GGUF · " + file, "test:" + file));
+  if (cachedProviders?.sessionModels) {
+    const agents = document.createElement("optgroup");
+    agents.label = "Local agent · session memory and system tools";
+    if (base) agents.appendChild(new Option("Agent · Base " + base, "agent:" + base));
+    for (const file of gguf) agents.appendChild(new Option("Agent · " + file, "agent:" + file));
+    agents.dataset.tests = "agents";
+    if (agents.children.length) provider.appendChild(agents);
+  }
   if (group.children.length) provider.appendChild(group);
-  if (selected?.startsWith("test:") && !Array.from(provider.options).some(o => o.value === selected)) {
+  if (/^(test|agent):/.test(selected) && !Array.from(provider.options).some(o => o.value === selected)) {
     provider.appendChild(new Option("Local test unavailable", selected));
   }
   if (selected) provider.value = selected;

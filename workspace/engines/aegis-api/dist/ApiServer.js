@@ -345,6 +345,7 @@ export async function startApiServer({ getStatus, requestShutdown, port = PORT }
                 res.writeHead(200);
                 res.end(JSON.stringify({
                     active: providerManager.getActiveProviderName(),
+                    sessionModels: serviceRegistry.has('agent') && !!serviceRegistry.get('agent').supportsSessionModels,
                     list: providerRegistry.listNames()
                 }));
                 return;
@@ -373,7 +374,22 @@ export async function startApiServer({ getStatus, requestShutdown, port = PORT }
             }
             // Endpoint: POST /api/chat
             if (pathname === '/api/chat' && req.method === 'POST') {
-                const { message } = parsedBody;
+                const { message, sessionModel } = parsedBody;
+                if (sessionModel !== undefined) {
+                    const port = process.env.AEGIS_DESKTOP_PORT || '5001';
+                    const origin = req.headers.origin;
+                    const hosts = ['127.0.0.1', 'localhost'];
+                    if (!hosts.some(host => req.headers.host === host + ':' + req.socket.localPort) ||
+                        (origin && !hosts.some(host => origin === 'http://' + host + ':' + port))) {
+                        res.writeHead(403);
+                        return res.end();
+                    }
+                    if (typeof message !== 'string' || typeof sessionModel !== 'string' ||
+                        !/^(local-actions|SmolLM2-135M-Instruct|smol-[a-f0-9]{12}\.gguf)$/.test(sessionModel)) {
+                        res.writeHead(400);
+                        return res.end();
+                    }
+                }
                 if (!message) {
                     res.setHeader('Content-Type', 'application/json');
                     res.writeHead(400);
@@ -428,7 +444,7 @@ export async function startApiServer({ getStatus, requestShutdown, port = PORT }
                     eventBus.off('execution_completed', onCompleted);
                 };
                 // Run the agent executor
-                runtimeExecutor.execute(message).catch((err) => {
+                runtimeExecutor.execute(message, { sessionModel }).catch((err) => {
                     sendEvent('runtime_error', { error: err.message || String(err) });
                     cleanup();
                     res.end();

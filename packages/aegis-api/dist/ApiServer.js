@@ -404,6 +404,7 @@ export async function startApiServer({ getStatus, requestShutdown, port = PORT }
                 res.writeHead(200);
                 res.end(JSON.stringify({
                     active: providerManager.getActiveProviderName(),
+                    sessionModels: serviceRegistry.has('agent') && !!serviceRegistry.get('agent').supportsSessionModels,
                     list: providerRegistry.listNames()
                 }));
                 return;
@@ -439,7 +440,11 @@ export async function startApiServer({ getStatus, requestShutdown, port = PORT }
                     res.end(JSON.stringify({ error: 'message is required' }));
                     return;
                 }
-                const { temperature, maxTokens } = parsedBody;
+                const { temperature, maxTokens, sessionModel } = parsedBody;
+                if (sessionModel !== undefined && (typeof sessionModel !== 'string' ||
+                    !/^(local-actions|SmolLM2-135M-Instruct|smol-[a-f0-9]{12}\.gguf)$/.test(sessionModel))) {
+                    return fail(400, 'Invalid local agent model');
+                }
                 if ((temperature !== undefined && (!Number.isFinite(temperature) || temperature < 0 || temperature > 1)) ||
                     (maxTokens !== undefined && (!Number.isInteger(maxTokens) || maxTokens < 1 || maxTokens > 32768))) {
                     return fail(400, 'Invalid generation settings');
@@ -499,7 +504,7 @@ export async function startApiServer({ getStatus, requestShutdown, port = PORT }
                 };
                 // Run the agent executor
                 res.once('close', onDisconnect);
-                runtimeExecutor.execute(message, { temperature, maxTokens }).catch((err) => {
+                runtimeExecutor.execute(message, { temperature, maxTokens, sessionModel }).catch((err) => {
                     sendEvent('runtime_error', { error: err.message || String(err) });
                     cleanup();
                     res.end();
