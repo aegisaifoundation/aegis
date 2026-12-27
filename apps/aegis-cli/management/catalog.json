@@ -1,0 +1,890 @@
+{
+  "agent benchmark": {
+    "description": "Send one prompt to the active session using the selected CLI model and time it",
+    "usage": "[--prompt PROMPT]"
+  },
+  "agent clone": {
+    "description": "Copy the active conversation into a fresh session and profile",
+    "usage": "[--yes] profile"
+  },
+  "agent configure": {
+    "description": "Change the CLI model assigned to a named profile",
+    "usage": "profile model"
+  },
+  "agent create": {
+    "description": "Bind a new CLI profile to the active session with optional --model",
+    "usage": "[--model MODEL] profile"
+  },
+  "agent delete": {
+    "description": "Inspect, activate or remove a profile. Deletion keeps the underlying chat",
+    "usage": "[--yes] profile"
+  },
+  "agent export": {
+    "description": "Save profile metadata without conversation contents",
+    "usage": "profile file"
+  },
+  "agent history": {
+    "description": "Read the active chat, count roles, validate or extract recent user prompts",
+    "usage": "[--limit LIMIT]"
+  },
+  "agent import": {
+    "description": "Register an exported profile for an existing local session",
+    "usage": "profile file"
+  },
+  "agent info": {
+    "description": "Inspect, activate or remove a profile. Deletion keeps the underlying chat",
+    "usage": "[--yes] profile"
+  },
+  "agent interrupt": {
+    "description": "Pause or resume new API chat turns, interrupt a turn or inspect executor state",
+    "usage": ""
+  },
+  "agent list": {
+    "description": "List local named agent profiles and their sessions",
+    "usage": ""
+  },
+  "agent logs": {
+    "description": "Read the tail of the most recent local runtime log",
+    "usage": "[--lines LINES]"
+  },
+  "agent memory archive": {
+    "description": "Archive the current session through the memory engine",
+    "usage": "[--yes]"
+  },
+  "agent memory backup": {
+    "description": "Write a new JSON chat export or a compressed gzip copy",
+    "usage": "file"
+  },
+  "agent memory compress": {
+    "description": "Write a new JSON chat export or a compressed gzip copy",
+    "usage": "file"
+  },
+  "agent memory export": {
+    "description": "Write a new JSON chat export or a compressed gzip copy",
+    "usage": "file"
+  },
+  "agent memory forget": {
+    "description": "Recall or suppress a note. Forget leaves earlier transcript entries intact",
+    "usage": "key"
+  },
+  "agent memory fork": {
+    "description": "Fork session state without copying chat history",
+    "usage": "session"
+  },
+  "agent memory import": {
+    "description": "Create a new active session from JSON or .gz. Repair skips malformed rows",
+    "usage": "[--yes] file"
+  },
+  "agent memory inspect": {
+    "description": "Read the active chat, count roles, validate or extract recent user prompts",
+    "usage": "[--limit LIMIT]"
+  },
+  "agent memory merge": {
+    "description": "Combine two exports in a review archive, keeping source sessions separate",
+    "usage": "first second output"
+  },
+  "agent memory pin": {
+    "description": "Record a named fact in the active chat",
+    "usage": "key value"
+  },
+  "agent memory recall": {
+    "description": "Recall or suppress a note. Forget leaves earlier transcript entries intact",
+    "usage": "key"
+  },
+  "agent memory remember": {
+    "description": "Record a named fact in the active chat",
+    "usage": "key value"
+  },
+  "agent memory repair": {
+    "description": "Create a new active session from JSON or .gz. Repair skips malformed rows",
+    "usage": "[--yes] file"
+  },
+  "agent memory search": {
+    "description": "Find matching messages in the active chat",
+    "usage": "[--limit LIMIT] text"
+  },
+  "agent memory stats": {
+    "description": "Read the active chat, count roles, validate or extract recent user prompts",
+    "usage": "[--limit LIMIT]"
+  },
+  "agent memory summarize": {
+    "description": "Read the active chat, count roles, validate or extract recent user prompts",
+    "usage": "[--limit LIMIT]"
+  },
+  "agent memory verify": {
+    "description": "Read the active chat, count roles, validate or extract recent user prompts",
+    "usage": "[--limit LIMIT]"
+  },
+  "agent monitor": {
+    "description": "Pause or resume new API chat turns, interrupt a turn or inspect executor state",
+    "usage": ""
+  },
+  "agent pause": {
+    "description": "Pause or resume new API chat turns, interrupt a turn or inspect executor state",
+    "usage": ""
+  },
+  "agent reset": {
+    "description": "Open a fresh conversation without erasing previous sessions",
+    "usage": "[--yes]"
+  },
+  "agent resume": {
+    "description": "Pause or resume new API chat turns, interrupt a turn or inspect executor state",
+    "usage": ""
+  },
+  "agent select": {
+    "description": "Inspect, activate or remove a profile. Deletion keeps the underlying chat",
+    "usage": "[--yes] profile"
+  },
+  "agent test": {
+    "description": "Send one prompt to the active session using the selected CLI model and time it",
+    "usage": "[--prompt PROMPT]"
+  },
+  "backup create": {
+    "description": "Snapshot config and CLI settings, optionally including dashboard assets",
+    "usage": "[--desktop]"
+  },
+  "backup delete": {
+    "description": "Move a selected snapshot to local trash",
+    "usage": "[--yes] id"
+  },
+  "backup inspect": {
+    "description": "Validate snapshot hashes, restore only with --yes",
+    "usage": "[--yes] id"
+  },
+  "backup list": {
+    "description": "List local recovery snapshots",
+    "usage": ""
+  },
+  "backup restore": {
+    "description": "Validate snapshot hashes, restore only with --yes",
+    "usage": "[--yes] id"
+  },
+  "backup schedule": {
+    "description": "Preview a Windows daily settings backup. Use --yes to register it, or --remove --yes",
+    "usage": "[--at AT] [--remove] [--yes]"
+  },
+  "backup verify": {
+    "description": "Validate snapshot hashes, restore only with --yes",
+    "usage": "[--yes] id"
+  },
+  "config backup": {
+    "description": "Inspect redacted settings, validate or create a configuration snapshot",
+    "usage": ""
+  },
+  "config diff": {
+    "description": "Compare or apply supported scalar settings from a JSON file",
+    "usage": "[--yes] file"
+  },
+  "config edit": {
+    "description": "Apply one configuration setting, identical to config set",
+    "usage": "[--yes] [--dry-run] key value"
+  },
+  "config export": {
+    "description": "Export a redacted JSON copy to a new file",
+    "usage": "file"
+  },
+  "config get": {
+    "description": "Read a redacted top-level configuration value",
+    "usage": "key"
+  },
+  "config import": {
+    "description": "Compare or apply supported scalar settings from a JSON file",
+    "usage": "[--yes] file"
+  },
+  "config list": {
+    "description": "Inspect redacted settings, validate or create a configuration snapshot",
+    "usage": ""
+  },
+  "config reset": {
+    "description": "Reset provider and safety flags, leaving secrets and engine registrations alone",
+    "usage": "[--yes] [--dry-run]"
+  },
+  "config restore": {
+    "description": "Validate snapshot hashes, restore only with --yes",
+    "usage": "[--yes] id"
+  },
+  "config set": {
+    "description": "Change provider or boolean settings with automatic backup",
+    "usage": "[--dry-run] [--yes] key value"
+  },
+  "config validate": {
+    "description": "Inspect redacted settings, validate or create a configuration snapshot",
+    "usage": ""
+  },
+  "dashboard status": {
+    "description": "Report installation paths, resource usage and service availability",
+    "usage": ""
+  },
+  "dashboard sync": {
+    "description": "Compare frontend assets to a trusted checkout, sync with --source PATH --yes",
+    "usage": "[--source SOURCE] [--yes]"
+  },
+  "dashboard verify": {
+    "description": "Compare frontend assets to a trusted checkout, sync with --source PATH --yes",
+    "usage": "[--source SOURCE] [--yes]"
+  },
+  "dataset anonymize": {
+    "description": "Write a new file. Anonymize masks emails and phone-like strings only",
+    "usage": "file output"
+  },
+  "dataset clean": {
+    "description": "Write a new file. Anonymize masks emails and phone-like strings only",
+    "usage": "file output"
+  },
+  "dataset create": {
+    "description": "Normalize one session JSON file as a new named local dataset",
+    "usage": "file dataset"
+  },
+  "dataset deduplicate": {
+    "description": "Write a new file. Anonymize masks emails and phone-like strings only",
+    "usage": "file output"
+  },
+  "dataset delete": {
+    "description": "Archive a managed dataset with --yes",
+    "usage": "[--yes] dataset"
+  },
+  "dataset export": {
+    "description": "Write a new file. Anonymize masks emails and phone-like strings only",
+    "usage": "file output"
+  },
+  "dataset from-session": {
+    "description": "Prepare the history of exactly one session ID",
+    "usage": "session dataset"
+  },
+  "dataset import": {
+    "description": "Normalize one session JSON file as a new named local dataset",
+    "usage": "file dataset"
+  },
+  "dataset inspect": {
+    "description": "Validate one session file, report pair counts or preview three pairs",
+    "usage": "file"
+  },
+  "dataset list": {
+    "description": "List prepared local session files",
+    "usage": ""
+  },
+  "dataset preview": {
+    "description": "Validate one session file, report pair counts or preview three pairs",
+    "usage": "file"
+  },
+  "dataset split": {
+    "description": "Split unique prompts into two new files using a held-out fraction",
+    "usage": "[--fraction FRACTION] file train validation"
+  },
+  "dataset stats": {
+    "description": "Validate one session file, report pair counts or preview three pairs",
+    "usage": "file"
+  },
+  "dataset validate": {
+    "description": "Validate one session file, report pair counts or preview three pairs",
+    "usage": "file"
+  },
+  "diagnostics": {
+    "description": "Report installation paths, resource usage and service availability",
+    "usage": ""
+  },
+  "gguf activate": {
+    "description": "Select the CLI agent model without switching the global provider",
+    "usage": "model"
+  },
+  "gguf benchmark": {
+    "description": "Generate a short answer and measure elapsed seconds including load",
+    "usage": "[--prompt PROMPT] model"
+  },
+  "gguf convert": {
+    "description": "Convert the installed, verified base to a new F16 GGUF",
+    "usage": ""
+  },
+  "gguf inspect": {
+    "description": "Read model metadata without running inference",
+    "usage": "model"
+  },
+  "gguf list": {
+    "description": "List local model files",
+    "usage": ""
+  },
+  "gguf load": {
+    "description": "Test-load a model and select it for CLI agent chat",
+    "usage": "model"
+  },
+  "gguf quantize": {
+    "description": "Create a separate validated Q4_K_M, Q5_K_M or Q8_0 GGUF",
+    "usage": "[--format FORMAT] model"
+  },
+  "gguf unload": {
+    "description": "Clear the CLI model override. Local inference exits after each turn",
+    "usage": ""
+  },
+  "gguf validate": {
+    "description": "Check base file hashes or load GGUF and report its SHA-256",
+    "usage": "model"
+  },
+  "gpu benchmark": {
+    "description": "Time 50 float32 matrix multiplies of size 1024 using PyTorch",
+    "usage": ""
+  },
+  "gpu diagnose": {
+    "description": "Probe CPU, NVIDIA GPUs and optional ML dependencies",
+    "usage": ""
+  },
+  "gpu list": {
+    "description": "Probe CPU, NVIDIA GPUs and optional ML dependencies",
+    "usage": ""
+  },
+  "gpu memory": {
+    "description": "Probe CPU, NVIDIA GPUs and optional ML dependencies",
+    "usage": ""
+  },
+  "gpu monitor": {
+    "description": "Sample NVIDIA GPU metrics for a bounded interval",
+    "usage": "[--samples SAMPLES] [--seconds SECONDS]"
+  },
+  "gpu select": {
+    "description": "Select a GPU index, cpu, or auto for future local SmolLM2 PyTorch runs",
+    "usage": "device"
+  },
+  "gpu status": {
+    "description": "Probe CPU, NVIDIA GPUs and optional ML dependencies",
+    "usage": ""
+  },
+  "hardware benchmark": {
+    "description": "Time 50 float32 matrix multiplies of size 1024 using PyTorch",
+    "usage": ""
+  },
+  "hardware compatibility": {
+    "description": "Probe CPU, NVIDIA GPUs and optional ML dependencies",
+    "usage": ""
+  },
+  "hardware info": {
+    "description": "Probe CPU, NVIDIA GPUs and optional ML dependencies",
+    "usage": ""
+  },
+  "hardware recommend": {
+    "description": "Probe CPU, NVIDIA GPUs and optional ML dependencies",
+    "usage": ""
+  },
+  "health": {
+    "description": "Report installation paths, resource usage and service availability",
+    "usage": ""
+  },
+  "init": {
+    "description": "Initialize missing management folders without overwriting current settings",
+    "usage": ""
+  },
+  "lora attach": {
+    "description": "Control a legacy desktop GGUF adapter, attach with --file NAME",
+    "usage": "[--file FILE]"
+  },
+  "lora compare": {
+    "description": "Compare saved adapter metrics or run one local prompt through both adapters",
+    "usage": "[--prompt PROMPT] first second"
+  },
+  "lora detach": {
+    "description": "Control a legacy desktop GGUF adapter, attach with --file NAME",
+    "usage": "[--file FILE]"
+  },
+  "lora export": {
+    "description": "Merge a saved SmolLM2 adapter to GGUF with optional --scale",
+    "usage": "[--scale SCALE] job"
+  },
+  "lora info": {
+    "description": "Inspect a saved LoRA adapter",
+    "usage": "job"
+  },
+  "lora list": {
+    "description": "List saved session adapters and training metrics",
+    "usage": ""
+  },
+  "lora merge": {
+    "description": "Merge a saved SmolLM2 adapter to GGUF with optional --scale",
+    "usage": "[--scale SCALE] job"
+  },
+  "lora scale": {
+    "description": "Merge a saved SmolLM2 adapter to GGUF with optional --scale",
+    "usage": "[--scale SCALE] job"
+  },
+  "model active": {
+    "description": "Show the local model override for aegis agent chat",
+    "usage": ""
+  },
+  "model benchmark": {
+    "description": "Generate a short answer and measure elapsed seconds including load",
+    "usage": "[--prompt PROMPT] model"
+  },
+  "model compare": {
+    "description": "Ask two local models the same prompt",
+    "usage": "[--prompt PROMPT] first second"
+  },
+  "model convert": {
+    "description": "Convert the installed, verified base to a new F16 GGUF",
+    "usage": ""
+  },
+  "model download": {
+    "description": "Fetch and verify the pinned SmolLM2 base, or verify an existing copy",
+    "usage": ""
+  },
+  "model import": {
+    "description": "Copy a trusted compatible SmolLM2 GGUF under a fresh model ID",
+    "usage": "file"
+  },
+  "model info": {
+    "description": "Read model metadata without running inference",
+    "usage": "model"
+  },
+  "model list": {
+    "description": "List local model files",
+    "usage": ""
+  },
+  "model load": {
+    "description": "Test-load a model and select it for CLI agent chat",
+    "usage": "model"
+  },
+  "model quantize": {
+    "description": "Create a separate validated Q4_K_M, Q5_K_M or Q8_0 GGUF",
+    "usage": "[--format FORMAT] model"
+  },
+  "model remove": {
+    "description": "Archive an inactive local GGUF with --yes",
+    "usage": "[--yes] model"
+  },
+  "model rollback": {
+    "description": "Restore the previous CLI model choice",
+    "usage": ""
+  },
+  "model search": {
+    "description": "Search the supported local model catalog",
+    "usage": "[--query QUERY]"
+  },
+  "model test": {
+    "description": "Generate a short answer and measure elapsed seconds including load",
+    "usage": "[--prompt PROMPT] model"
+  },
+  "model unload": {
+    "description": "Clear the CLI model override. Local inference exits after each turn",
+    "usage": ""
+  },
+  "model update": {
+    "description": "Verify the supported base revision. Repair damaged files with --yes and keep the old directory",
+    "usage": "[--yes]"
+  },
+  "model use": {
+    "description": "Select the CLI agent model without switching the global provider",
+    "usage": "model"
+  },
+  "model verify": {
+    "description": "Check base file hashes or load GGUF and report its SHA-256",
+    "usage": "model"
+  },
+  "permission grant": {
+    "description": "Inspect or change an agent tool restriction. Grant removes a denial, without enabling a tool",
+    "usage": "[--yes] tool"
+  },
+  "permission inspect": {
+    "description": "Inspect or change an agent tool restriction. Grant removes a denial, without enabling a tool",
+    "usage": "[--yes] tool"
+  },
+  "permission list": {
+    "description": "Show the workspace agent tool policy",
+    "usage": ""
+  },
+  "permission reset": {
+    "description": "Block all agent tool dispatch, lift lockdown or clear rules, with --yes",
+    "usage": "[--yes]"
+  },
+  "permission revoke": {
+    "description": "Inspect or change an agent tool restriction. Grant removes a denial, without enabling a tool",
+    "usage": "[--yes] tool"
+  },
+  "plugin create": {
+    "description": "Scaffold a new standalone source directory outside the shared runtime",
+    "usage": "package folder"
+  },
+  "plugin disable": {
+    "description": "Change the running capability and its autoload entry after explicit confirmation",
+    "usage": "[--yes] package"
+  },
+  "plugin enable": {
+    "description": "Change the running capability and its autoload entry after explicit confirmation",
+    "usage": "[--yes] package"
+  },
+  "plugin info": {
+    "description": "Inspect manifest and permissions. Test checks entry syntax without executing package code",
+    "usage": "package"
+  },
+  "plugin install": {
+    "description": "Install a trusted local package directory. Updating an inactive package archives its old files",
+    "usage": "[--yes] folder"
+  },
+  "plugin list": {
+    "description": "List local capability packages without executing them",
+    "usage": ""
+  },
+  "plugin permissions": {
+    "description": "Inspect manifest and permissions. Test checks entry syntax without executing package code",
+    "usage": "package"
+  },
+  "plugin remove": {
+    "description": "Archive an inactive package with --yes",
+    "usage": "[--yes] package"
+  },
+  "plugin test": {
+    "description": "Inspect manifest and permissions. Test checks entry syntax without executing package code",
+    "usage": "package"
+  },
+  "plugin update": {
+    "description": "Install a trusted local package directory. Updating an inactive package archives its old files",
+    "usage": "[--yes] folder"
+  },
+  "plugin validate": {
+    "description": "Inspect manifest and permissions. Test checks entry syntax without executing package code",
+    "usage": "package"
+  },
+  "provider active": {
+    "description": "Read configured provider names and active selection from the running agent",
+    "usage": ""
+  },
+  "provider fallback": {
+    "description": "Change provider fallback using true or false with --yes",
+    "usage": "[--yes] value"
+  },
+  "provider health": {
+    "description": "Read configured provider names and active selection from the running agent",
+    "usage": ""
+  },
+  "provider latency": {
+    "description": "Send a test to the active provider in the active chat with --yes, potentially using the network",
+    "usage": "[--prompt PROMPT] [--yes]"
+  },
+  "provider list": {
+    "description": "Read configured provider names and active selection from the running agent",
+    "usage": ""
+  },
+  "provider models": {
+    "description": "Show configured provider model names and local weights without contacting external APIs",
+    "usage": ""
+  },
+  "provider test": {
+    "description": "Send a test to the active provider in the active chat with --yes, potentially using the network",
+    "usage": "[--prompt PROMPT] [--yes]"
+  },
+  "provider use": {
+    "description": "Switch the runtime provider using the existing agent API",
+    "usage": "provider"
+  },
+  "recovery diagnose": {
+    "description": "Report installation paths, resource usage and service availability",
+    "usage": ""
+  },
+  "recovery repair": {
+    "description": "Restore a verified settings snapshot with --yes and an undo backup",
+    "usage": "[--yes] id"
+  },
+  "recovery restore": {
+    "description": "Validate snapshot hashes, restore only with --yes",
+    "usage": "[--yes] id"
+  },
+  "recovery safe-mode": {
+    "description": "Enable tool lockdown and pause new API chats. Resume and unlock explicitly",
+    "usage": "[--yes]"
+  },
+  "recovery status": {
+    "description": "List local recovery snapshots",
+    "usage": ""
+  },
+  "runtime checkpoint": {
+    "description": "Snapshot configuration, management settings and dashboard assets",
+    "usage": ""
+  },
+  "runtime config": {
+    "description": "Show redacted runtime configuration",
+    "usage": ""
+  },
+  "runtime events": {
+    "description": "Read recent local runtime and tool-dispatch events as JSON",
+    "usage": "[--limit LIMIT]"
+  },
+  "runtime health": {
+    "description": "Report installation paths, resource usage and service availability",
+    "usage": ""
+  },
+  "runtime logs": {
+    "description": "Read the tail of the most recent local runtime log",
+    "usage": "[--lines LINES]"
+  },
+  "runtime metrics": {
+    "description": "Show executor state and local AEGIS processes",
+    "usage": ""
+  },
+  "runtime monitor": {
+    "description": "Show executor state and local AEGIS processes",
+    "usage": ""
+  },
+  "runtime processes": {
+    "description": "Show executor state and local AEGIS processes",
+    "usage": ""
+  },
+  "runtime recover": {
+    "description": "Restore a verified settings snapshot with --yes and an undo backup",
+    "usage": "[--yes] id"
+  },
+  "runtime restore": {
+    "description": "Restore a verified settings snapshot with --yes and an undo backup",
+    "usage": "[--yes] id"
+  },
+  "secret list": {
+    "description": "List saved DPAPI secret labels only",
+    "usage": ""
+  },
+  "secret remove": {
+    "description": "Manage Windows user-encrypted values. Read a hidden prompt or --stdin. Rotate and remove require --yes",
+    "usage": "[--yes] [--stdin] key"
+  },
+  "secret rotate": {
+    "description": "Manage Windows user-encrypted values. Read a hidden prompt or --stdin. Rotate and remove require --yes",
+    "usage": "[--yes] [--stdin] key"
+  },
+  "secret set": {
+    "description": "Manage Windows user-encrypted values. Read a hidden prompt or --stdin. Rotate and remove require --yes",
+    "usage": "[--yes] [--stdin] key"
+  },
+  "security audit": {
+    "description": "Check local capability manifest structure and current dispatch restrictions",
+    "usage": ""
+  },
+  "security lockdown": {
+    "description": "Block all agent tool dispatch, lift lockdown or clear rules, with --yes",
+    "usage": "[--yes]"
+  },
+  "security permissions": {
+    "description": "Show the workspace agent tool policy",
+    "usage": ""
+  },
+  "security policies": {
+    "description": "Show the workspace agent tool policy",
+    "usage": ""
+  },
+  "security sandbox": {
+    "description": "Show local tool boundaries and current workspace",
+    "usage": ""
+  },
+  "security status": {
+    "description": "Show the workspace agent tool policy",
+    "usage": ""
+  },
+  "security unlock": {
+    "description": "Block all agent tool dispatch, lift lockdown or clear rules, with --yes",
+    "usage": "[--yes]"
+  },
+  "security verify": {
+    "description": "Check local capability manifest structure and current dispatch restrictions",
+    "usage": ""
+  },
+  "setup": {
+    "description": "Initialize missing management folders without overwriting current settings",
+    "usage": ""
+  },
+  "skill create": {
+    "description": "Scaffold a new standalone source directory outside the shared runtime",
+    "usage": "package folder"
+  },
+  "skill disable": {
+    "description": "Change the running capability and its autoload entry after explicit confirmation",
+    "usage": "[--yes] package"
+  },
+  "skill enable": {
+    "description": "Change the running capability and its autoload entry after explicit confirmation",
+    "usage": "[--yes] package"
+  },
+  "skill info": {
+    "description": "Inspect manifest and permissions. Test checks entry syntax without executing package code",
+    "usage": "package"
+  },
+  "skill install": {
+    "description": "Install a trusted local package directory. Updating an inactive package archives its old files",
+    "usage": "[--yes] folder"
+  },
+  "skill list": {
+    "description": "List local capability packages without executing them",
+    "usage": ""
+  },
+  "skill permissions": {
+    "description": "Inspect manifest and permissions. Test checks entry syntax without executing package code",
+    "usage": "package"
+  },
+  "skill remove": {
+    "description": "Archive an inactive package with --yes",
+    "usage": "[--yes] package"
+  },
+  "skill test": {
+    "description": "Inspect manifest and permissions. Test checks entry syntax without executing package code",
+    "usage": "package"
+  },
+  "skill update": {
+    "description": "Install a trusted local package directory. Updating an inactive package archives its old files",
+    "usage": "[--yes] folder"
+  },
+  "skill validate": {
+    "description": "Inspect manifest and permissions. Test checks entry syntax without executing package code",
+    "usage": "package"
+  },
+  "status": {
+    "description": "Report installation paths, resource usage and service availability",
+    "usage": ""
+  },
+  "system check": {
+    "description": "Combine system, capability and ML dependency checks",
+    "usage": ""
+  },
+  "system dependencies": {
+    "description": "Report installation paths, resource usage and service availability",
+    "usage": ""
+  },
+  "system info": {
+    "description": "Report installation paths, resource usage and service availability",
+    "usage": ""
+  },
+  "system resources": {
+    "description": "Report installation paths, resource usage and service availability",
+    "usage": ""
+  },
+  "tool create": {
+    "description": "Scaffold a new standalone source directory outside the shared runtime",
+    "usage": "package folder"
+  },
+  "tool disable": {
+    "description": "Change the running capability and its autoload entry after explicit confirmation",
+    "usage": "[--yes] package"
+  },
+  "tool enable": {
+    "description": "Change the running capability and its autoload entry after explicit confirmation",
+    "usage": "[--yes] package"
+  },
+  "tool history": {
+    "description": "Show recent dispatch decisions since the tool policy was initialized",
+    "usage": "[--limit LIMIT]"
+  },
+  "tool info": {
+    "description": "Inspect manifest and permissions. Test checks entry syntax without executing package code",
+    "usage": "package"
+  },
+  "tool install": {
+    "description": "Install a trusted local package directory. Updating an inactive package archives its old files",
+    "usage": "[--yes] folder"
+  },
+  "tool list": {
+    "description": "List local capability packages without executing them",
+    "usage": ""
+  },
+  "tool logs": {
+    "description": "Show recent dispatch decisions since the tool policy was initialized",
+    "usage": "[--limit LIMIT]"
+  },
+  "tool permissions": {
+    "description": "Inspect manifest and permissions. Test checks entry syntax without executing package code",
+    "usage": "package"
+  },
+  "tool remove": {
+    "description": "Archive an inactive package with --yes",
+    "usage": "[--yes] package"
+  },
+  "tool run": {
+    "description": "Invoke SystemTool or WorkspaceList via the active agent without arbitrary filesystem or shell input",
+    "usage": "tool"
+  },
+  "tool test": {
+    "description": "Inspect manifest and permissions. Test checks entry syntax without executing package code",
+    "usage": "package"
+  },
+  "tool update": {
+    "description": "Install a trusted local package directory. Updating an inactive package archives its old files",
+    "usage": "[--yes] folder"
+  },
+  "tool validate": {
+    "description": "Inspect manifest and permissions. Test checks entry syntax without executing package code",
+    "usage": "package"
+  },
+  "training activate": {
+    "description": "Select the CLI agent model without switching the global provider",
+    "usage": "model"
+  },
+  "training checkpoint": {
+    "description": "Read job events, follow state until exit, or inspect its automatic epoch checkpoint",
+    "usage": "job"
+  },
+  "training compare": {
+    "description": "Ask two local models the same prompt",
+    "usage": "[--prompt PROMPT] first second"
+  },
+  "training datasets": {
+    "description": "List prepared local session files",
+    "usage": ""
+  },
+  "training delete": {
+    "description": "Archive an inactive job and its adapter. Standalone GGUF files remain available",
+    "usage": "[--yes] job"
+  },
+  "training doctor": {
+    "description": "Probe CPU, NVIDIA GPUs and optional ML dependencies",
+    "usage": ""
+  },
+  "training download": {
+    "description": "Fetch and verify the pinned SmolLM2 base, or verify an existing copy",
+    "usage": ""
+  },
+  "training evaluate": {
+    "description": "Exact answer match on a selected evaluation file, limited to 20 prompts by default",
+    "usage": "[--limit LIMIT] model file"
+  },
+  "training history": {
+    "description": "List saved session adapters and training metrics",
+    "usage": ""
+  },
+  "training logs": {
+    "description": "Read job events, follow state until exit, or inspect its automatic epoch checkpoint",
+    "usage": "job"
+  },
+  "training monitor": {
+    "description": "Read job events, follow state until exit, or inspect its automatic epoch checkpoint",
+    "usage": "job"
+  },
+  "training pause": {
+    "description": "Request cooperative interruption after the current epoch",
+    "usage": "job"
+  },
+  "training prepare": {
+    "description": "Normalize one session JSON file as a new named local dataset",
+    "usage": "file dataset"
+  },
+  "training quantize": {
+    "description": "Create a separate validated Q4_K_M, Q5_K_M or Q8_0 GGUF",
+    "usage": "[--format FORMAT] model"
+  },
+  "training restore": {
+    "description": "Continue in a new job from the last epoch with the identical --file or --session",
+    "usage": "[--file FILE] [--session SESSION] job"
+  },
+  "training resume": {
+    "description": "Continue in a new job from the last epoch with the identical --file or --session",
+    "usage": "[--file FILE] [--session SESSION] job"
+  },
+  "training rollback": {
+    "description": "Restore the previous CLI model choice",
+    "usage": ""
+  },
+  "training status": {
+    "description": "Show one job with --job ID, or all saved job states",
+    "usage": "[--job JOB]"
+  },
+  "training stop": {
+    "description": "Request cooperative interruption after the current epoch",
+    "usage": "job"
+  },
+  "training validate": {
+    "description": "Validate one session file, report pair counts or preview three pairs",
+    "usage": "file"
+  },
+  "troubleshoot": {
+    "description": "Combine system, capability and ML dependency checks",
+    "usage": ""
+  }
+}

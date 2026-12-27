@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { registerManagement } from './management.js';
 import { Command } from 'commander';
 import fs from 'fs';
 import path from 'path';
@@ -60,16 +61,23 @@ function getPackageManager() {
     return packageManager;
 }
 const program = new Command();
-program.command('training')
+const trainingCommands = program.command('training')
     .description('Train on one session, export GGUF, list models or compare answers')
-    .helpOption(false).allowUnknownOption().argument('[args...]')
-    .action(async (args) => {
-    const python = process.env.AEGIS_PYTHON || (process.platform === 'win32' ? 'python' : 'python3');
-    const service = path.join(repoRoot, 'packages', 'aegis-training-engine', 'python', 'training_service.py');
-    const child = spawn(python, ['-X', 'utf8', '-B', '-u', service, ...(args.length ? args : ['--help'])], { stdio: 'inherit', windowsHide: true });
-    const [code] = await once(child, 'close');
-    process.exitCode = code ?? 1;
-});
+    .action(() => trainingCommands.help());
+for (const [op, detail] of Object.entries({
+    train: 'Train on --session ID or --file JSON', list: 'List base and exported models',
+    chat: 'Generate with --model NAME --prompt TEXT', export: 'Merge adapter JOB with optional --scale'
+})) {
+    trainingCommands.command(op).description(detail)
+        .helpOption(false).allowUnknownOption().argument('[args...]')
+        .action(async (args) => {
+        const python = process.env.AEGIS_PYTHON || (process.platform === 'win32' ? 'python' : 'python3');
+        const service = path.join(repoRoot, 'packages', 'aegis-training-engine', 'python', 'training_service.py');
+        const child = spawn(python, ['-X', 'utf8', '-B', '-u', service, op, ...args], { stdio: 'inherit', windowsHide: true });
+        const [code] = await once(child, 'close');
+        process.exitCode = code ?? 1;
+    });
+}
 program
     .name('aegis')
     .description('AEGIS Core Platform Command-Line Interface')
@@ -668,6 +676,30 @@ registerAgentCommands(program, {
     workspacePath: () => workspaceManager.getWorkspacePath(),
     desktop: new DesktopAgent(repoRoot, workspaceManager.getWorkspacePath())
 });
+runtime.command('reload').description('Reload enabled engines in this workspace')
+    .option('--yes', 'Confirm reload of live engines')
+    .action(async ({ yes }) => {
+    if (!yes || !await pingRuntime())
+        throw new Error('Provide --yes with this workspace runtime active.');
+    console.log(await sendIpcCommand('reload'));
+});
+runtime.command('restart').description('Gracefully stop and relaunch this workspace runtime')
+    .option('--yes', 'Confirm interruption of running engines')
+    .action(async ({ yes }) => {
+    if (!yes)
+        throw new Error('Check for running tasks first, then supply --yes.');
+    if (await pingRuntime()) {
+        await sendIpcCommand('shutdown', {}, 2000);
+        for (let attempt = 0; attempt < 40 && await pingRuntime(); attempt++) {
+            await new Promise(resolve => setTimeout(resolve, 500));
+        }
+        if (await pingRuntime())
+            throw new Error('Timed out waiting for shutdown');
+        await new Promise(resolve => setTimeout(resolve, 1500));
+    }
+    await launchRuntime();
+});
+registerManagement(program, repoRoot, workspaceManager.getWorkspacePath());
 void program.parseAsync(process.argv).catch(error => {
     console.error('[CLI]', error instanceof Error ? error.message : String(error));
     process.exitCode = 1;

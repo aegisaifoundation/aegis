@@ -1,3 +1,4 @@
+import { manage, managementBusy } from './Management.js';
 import http from 'http';
 import fs from 'fs/promises';
 import { existsSync } from 'fs';
@@ -109,6 +110,26 @@ export async function startApiServer({ getStatus, requestShutdown, port = PORT }
                         }
                     }
                 }
+            }
+            if (pathname === '/api/manage' && req.method === 'POST') {
+                res.setHeader('Content-Type', 'application/json');
+                if (req.headers.origin) {
+                    res.writeHead(403);
+                    return res.end(JSON.stringify({ error: 'CLI only' }));
+                }
+                try {
+                    const result = await manage(parsedBody.ticket);
+                    return res.end(JSON.stringify(result));
+                }
+                catch {
+                    res.writeHead(409);
+                    return res.end(JSON.stringify({ error: 'Invalid management request or agent busy' }));
+                }
+            }
+            if (req.method === 'POST' && (managementBusy() || (pathname === '/api/chat' &&
+                existsSync(path.join(workspaceManager.getWorkspacePath(), '.aegis/management/paused'))))) {
+                res.writeHead(409);
+                return res.end(JSON.stringify({ error: 'Agent paused or importing history' }));
             }
             // Endpoint: GET /api/health
             if (pathname === '/api/health' && req.method === 'GET') {

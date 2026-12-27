@@ -9,7 +9,10 @@ function sessionNotes(messages) {
         if (message.role !== 'user')
             continue;
         const command = /^\/remember ([\w.-]{1,64})=(.{1,256})$/.exec(message.content.trim());
-        if (command)
+        const forget = /^\/forget ([\w .-]{1,64})$/.exec(message.content.trim());
+        if (forget)
+            notes.delete(forget[1]);
+        else if (command)
             notes.set(command[1], command[2]);
         else {
             const note = localIntent(message.content);
@@ -65,8 +68,9 @@ async function localReply(messages, model, signal) {
         const entries = [...sessionNotes(messages)];
         return entries.length ? entries.map(([key, value]) => key + ': ' + value).join('\n\n') : 'No notes in this session.';
     }
-    if (model === 'local-actions' && !intent)
-        throw new Error('Unrecognized local request');
+    const forget = /^\/forget ([\w .-]{1,64})$/.exec(user);
+    if (forget)
+        return 'Note removed from recall. Earlier chat messages remain.';
     const save = /^\/remember ([\w.-]{1,64})=(.{1,256})$/.exec(user);
     if (save)
         return 'Saved in this session: ' + save[1];
@@ -75,6 +79,8 @@ async function localReply(messages, model, signal) {
         const key = intent?.kind === 'recall' ? intent.key : recall[1];
         return sessionNotes(messages).get(key) ?? 'No matching note in this session.';
     }
+    if (model === 'local-actions')
+        throw new Error('Unrecognized local request');
     const history = [];
     // Keep complete exchanges. Raw tool transcripts cause small models to imitate calls.
     for (let i = 0; i < messages.length - 1; i++) {

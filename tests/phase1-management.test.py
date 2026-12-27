@@ -1,0 +1,114 @@
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+import json
+import os
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "apps/aegis-cli/management"))
+tmp = tempfile.TemporaryDirectory()
+base = Path(tmp.name)
+os.environ.update(AEGIS_WORKSPACE_ROOT=str(base/"workspace"), AEGIS_CONFIG_PATH=str(base/"config.json"))
+import main
+from core import invoke, read, write, CONFIG, HOME
+
+
+class Checks(unittest.TestCase):
+    def test_catalog(self):
+        self.assertEqual(main.catalog(), read(main.HERE / 'catalog.json'))
+        for route in main.catalog():
+            self.assertTrue(route.strip())
+
+    def test_configuration(self):
+        seed = {'defaultProvider':'original', 'apiKey':'private', 'allowProviderFallback':False}
+        write(CONFIG, seed)
+        self.assertNotIn('private', str(invoke('config list', [])))
+        invoke('config set',['defaultProvider','mock','--dry-run'])
+        self.assertEqual(seed,read(CONFIG))
+        with self.assertRaises(ValueError):
+            invoke('config set',['requireSignature','42','--yes'])
+        result = invoke('config set',['defaultProvider','mock','--yes'])
+        self.assertEqual('mock',read(CONFIG)['defaultProvider'])
+        invoke('backup restore',[result['backup'],'--yes'])
+        self.assertEqual(seed,read(CONFIG))
+        (HOME/'backups'/result['backup']/'0').write_bytes(b'invalid')
+        with self.assertRaises(ValueError):
+            invoke('backup restore',[result['backup'],'--yes'])
+        self.assertEqual(seed,read(CONFIG))
+        with self.assertRaises(ValueError):
+            invoke('backup delete',['../invalid','--yes'])
+
+    def test_selection(self):
+        import models
+        from unittest.mock import patch
+        folder=base/'models'
+        folder.mkdir(exist_ok=True)
+        model='smol-123456789abc.gguf'
+        (folder/model).touch()
+        with patch.object(models,'MODELS',folder):
+            self.assertEqual(invoke('model use',[model])['active'],model)
+            with self.assertRaises(ValueError):
+                invoke('model remove',[model,'--yes'])
+            self.assertIsNone(invoke('model rollback',[])['active'])
+            with self.assertRaises(ValueError):
+                invoke('model use',['../'+model])
+            self.assertEqual(invoke('gguf list',[]),[model])
+
+    def test_datasets(self):
+        file=str(ROOT/'tests/badge-session.json')
+        saved=invoke('dataset import',[file,'one'])['saved']
+        self.assertEqual(invoke('dataset stats',[saved])['pairs'],6)
+        self.assertIn('warning',invoke('dataset stats',[saved]))
+        with self.assertRaises(FileExistsError):
+            invoke('dataset import',[file,'one'])
+        files=[str(base/'train.json'),str(base/'evaluation.json')]
+        invoke('dataset split',[file,*files])
+        a,b=[read(Path(f))['messages'] for f in files]
+        self.assertEqual(len(a)+len(b),12)
+        self.assertFalse({m['content'] for m in a[::2]} & {m['content'] for m in b[::2]})
+        self.assertIn('one.json',invoke('training datasets',[]))
+
+    def test_jobs(self):
+        import session_training as st
+        job='smol-000000000000'
+        write(st.RUNS/job/'status.json',{'state':'running'})
+        invoke('training pause',[job])
+        self.assertEqual((st.RUNS/job/'request').read_text(),'pause')
+        with self.assertRaises(ValueError):
+            invoke('training delete',[job,'--yes'])
+
+    def test_session_files(self):
+        import agents
+        payload={'messages':[{'role':'user','content':'hi'},{'role':'tool','content':'result'}]}
+        self.assertEqual(len(agents.messages(payload)),1)
+        with self.assertRaises(ValueError):
+            agents.messages({'sessions':[payload,payload]})
+        self.assertFalse(agents.messages({'messages':[None]},True))
+        self.assertEqual(agents.add('sample','s1','default')['sessionId'],'s1')
+        with self.assertRaises(ValueError):
+            agents.add('sample','s2','default')
+        self.assertEqual(invoke('agent info',['sample'])['sessionId'],'s1')
+
+    def test_capabilities(self):
+        import capabilities
+        from unittest.mock import patch
+        with patch.object(capabilities,'ROOT',base):
+            for kind in ['tool','plugin','skill']:
+                (base/(kind+'s')/'shared').mkdir(parents=True,exist_ok=True)
+                source=str(base/(kind+'-source'))
+                invoke(kind+' create',['demo',source])
+                invoke(kind+' install',[source,'--yes'])
+                self.assertEqual(invoke(kind+' test',['demo'])['syntax'],'valid')
+            invoke('permission revoke',['demo','--yes'])
+            self.assertTrue(invoke('permission inspect',['demo'])['denied'])
+            invoke('permission grant',['demo','--yes'])
+            self.assertFalse(invoke('permission inspect',['demo'])['denied'])
+            invoke('security lockdown',['--yes'])
+            self.assertTrue(invoke('permission inspect',['demo'])['denied'])
+            invoke('security unlock',['--yes'])
+            self.assertFalse(invoke('security audit',[])['manifestErrors'])
+
+
+if __name__ == '__main__':
+    unittest.main()

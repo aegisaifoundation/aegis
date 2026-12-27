@@ -77,7 +77,16 @@ def load_base():
     from transformers import AutoModelForCausalLM, AutoTokenizer
     torch.set_num_threads(min(6, os.cpu_count() or 1))
     torch.manual_seed(42)
-    device = "cuda" if torch.cuda.is_available() else "cpu"
+    pref = WORKSPACE / ".aegis/management/device.json"
+    selected = json.loads(pref.read_text(encoding="utf8"))["device"] if pref.exists() else "auto"
+    if selected == "auto":
+        device = "cuda" if torch.cuda.is_available() else "cpu"
+    elif selected == "cpu":
+        device = "cpu"
+    elif str(selected).isdigit() and int(selected) < torch.cuda.device_count():
+        device = "cuda:" + str(selected)
+    else:
+        raise ValueError("Selected GPU unavailable. Run aegis gpu select auto.")
     path = MODELS / BASE
     tokenizer = AutoTokenizer.from_pretrained(path, local_files_only=True)
     model = AutoModelForCausalLM.from_pretrained(
@@ -192,6 +201,17 @@ def train(args):
     if not (1 <= args.epochs <= 100 and 0 < args.lr <= .01 and 1 <= args.batch <= 8 and
             1 <= args.rank <= 64 and 1 <= args.alpha <= 256 and 0 < args.threshold <= 100):
         raise ValueError("Invalid training settings")
+    from training_job import Job
+    job = Job(RUNS, args, session, pairs)
+    emit(job=job.id, message="Training job " + job.id)
+    try:
+        _fit(args, job, session, pairs)
+    except BaseException as error:
+        job.update("failed", error=type(error).__name__)
+        raise
+
+
+def _fit(args, run, session, pairs):
     import torch
     from peft import LoraConfig, get_peft_model
     model, tokenizer = load_base()
@@ -207,8 +227,10 @@ def train(args):
             raise ValueError("Each training pair must fit in 512 tokens")
         samples.append((prompt + target, [-100] * len(prompt) + target))
     optimizer = torch.optim.AdamW((p for p in model.parameters() if p.requires_grad), lr=args.lr)
+    metrics = run.restore(model, optimizer)
     model.train()
-    for epoch in range(1, args.epochs + 1):
+    run.update("running", **metrics)
+    for epoch in range(metrics.get("epoch", 0) + 1, args.epochs + 1):
         loss_sum = correct = count = 0
         for start in range(0, len(samples), args.batch):
             batch = samples[start:start+args.batch]
@@ -230,18 +252,22 @@ def train(args):
             loss_sum += n * out.loss.item()
             correct += (out.logits[:, :-1].detach().argmax(-1) == labels[:, 1:]).sum().item()
         metrics = dict(epoch=epoch, totalEpochs=args.epochs, loss=loss_sum/count, accuracy=correct/count)
+        if run.checkpoint(model, optimizer, metrics):
+            emit(job=run.id, error="Training " + run.meta["state"] + " after epoch " + str(epoch))
+            return
         emit(**metrics)
     if metrics["loss"] > args.threshold:
         raise ValueError("Training loss above the requested threshold. No model published.")
-    job = "smol-" + uuid.uuid4().hex[:12]
-    directory = RUNS / job
-    directory.mkdir(parents=True, exist_ok=False)
+    job = run.id
+    directory = run.dir
     model.save_pretrained(directory, safe_serialization=True)
     report = dict(job=job, session=session, examples=len(samples), base=BASE,
-                  settings={k: v for k,v in vars(args).items() if k not in ("file","session")}, **metrics)
+                  settings=run.meta["settings"], **metrics)
     (directory / "metrics.json").write_text(json.dumps(report, indent=2), encoding="utf8")
     emit(message="Merging LoRA weights and writing GGUF", job=job)
+    run.update("exporting")
     publish(model, job)
+    run.update("completed", gguf=job + ".gguf")
 
 
 def publish(model, job):

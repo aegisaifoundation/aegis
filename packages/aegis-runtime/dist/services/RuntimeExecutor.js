@@ -1,3 +1,4 @@
+import { toolAllowed, recordTool } from './ToolPolicy.js';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -222,15 +223,20 @@ User Message: "${userInput}"
                     for (const toolCall of toolCalls) {
                         if (this.status === 'INTERRUPTED')
                             break;
+                        const allowed = toolAllowed(workspaceManager.getWorkspacePath(), toolCall.name);
                         const registry = getToolRegistry();
-                        let tool = registry.getTool(toolCall.name);
-                        if (requestTool && !tool && !registry.getToolState(toolCall.name) && serviceRegistry.has('toolLoader')) {
+                        let tool = allowed ? registry.getTool(toolCall.name) : undefined;
+                        if (allowed && requestTool && !tool && !registry.getToolState(toolCall.name) && serviceRegistry.has('toolLoader')) {
                             // Load only for this request. Never change the user's enabled tools.
                             tool = await serviceRegistry.get('toolLoader').loadTool('shared/' + toolCall.name);
                         }
                         eventBus.emit('tool_started', { name: toolCall.name, input: toolCall.input });
                         let observation = '';
-                        if (!tool) {
+                        recordTool(workspaceManager.getWorkspacePath(), toolCall.name, !allowed ? 'denied' : tool ? 'dispatch' : 'missing');
+                        if (!allowed) {
+                            observation = 'Error: Tool denied by agent policy.';
+                        }
+                        else if (!tool) {
                             observation = `Error: Tool '${toolCall.name}' not found.`;
                         }
                         else {

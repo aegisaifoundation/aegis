@@ -31,6 +31,41 @@ try {
   const url='http://127.0.0.1:'+server.address().port+'/api';
   const provider = async () => (await (await fetch(url+'/providers')).json()).active;
   const original=await provider();
+  if (process.env.TEST_MANAGEMENT) {
+    const {execFile}=await import('node:child_process');
+    const {promisify}=await import('node:util');
+    const run=async (route,...args)=>{
+      const result=await promisify(execFile)(process.platform==='win32'?'python':'python3',
+        ['-B','apps/aegis-cli/management/main.py',route,...args],
+        {env:{...process.env,AEGIS_MANAGEMENT_PORT:String(server.address().port)}});
+      return JSON.parse(result.stdout);
+    };
+    await sessions.createNewSession();
+    await run('agent memory remember','gem','Jade');
+    assert.equal(await run('agent memory recall','gem'),'Jade');
+    const file=path.join(tmp,'session.json');
+    await run('agent memory export',file);
+    await run('agent create','demo');
+    await run('agent memory forget','gem');
+    assert.match(await run('agent memory recall','gem'),/No matching/);
+    await run('agent memory import',file,'--yes');
+    assert.equal(await run('agent memory recall','gem'),'Jade');
+    await run('agent select','demo');
+    assert.match(await run('agent memory recall','gem'),/No matching/);
+    assert((await run('agent pause')).paused);
+    assert.equal((await fetch(url+'/chat',{method:'POST',body:JSON.stringify({message:'blocked'})})).status,409);
+    assert(!(await run('agent resume')).paused);
+    assert.equal((await fetch(url+'/manage',{method:'POST',body:JSON.stringify({ticket:'invalid'})})).status,409);
+    await run('permission revoke','SystemTool','--yes');
+    assert.match(await run('tool run','SystemTool'),/denied/);
+    await run('permission grant','SystemTool','--yes');
+    assert.match(await run('tool run','SystemTool'),/Platform/);
+    await run('security lockdown','--yes');
+    assert.match(await run('tool run','WorkspaceList'),/denied/);
+    await run('security unlock','--yes');
+    assert((await run('tool logs')).some(row=>row.decision==='denied'));
+    console.log('Management integration passed');
+  }
   async function ask(sessionModel,message) {
     const response=await fetch(url+'/chat',{method:'POST', headers:{'Content-Type':'application/json'},
       body:JSON.stringify({sessionModel,message})});
@@ -101,4 +136,3 @@ try {
   await kernel.shutdown();
 }
 process.exit(0);
-

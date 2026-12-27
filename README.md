@@ -1,4 +1,6 @@
 # AEGIS
+
+[CLI command reference and examples](docs/AEGIS-COMMANDS.md)
 See the [1.0.0 LAN setup and two-computer test](docs/LAN.md) for discovery, connection approval, training and federated learning.
 
 ### Advanced Enterprise General Intelligence System

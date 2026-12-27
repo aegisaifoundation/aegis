@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import type { Command } from 'commander';
 
 const AGENT_ID = 'aegis-agent';
@@ -117,7 +119,11 @@ export function registerAgentCommands(program: Command, control: AgentControl): 
 
     const response = await fetch(API_URL + route, {
       method: body ? 'POST' : 'GET',
-      headers: body ? { 'Content-Type': 'application/json' } : undefined,
+      headers: {
+        ...(body ? { 'Content-Type': 'application/json' } : {}),
+        ...(process.env.AEGIS_API_TOKEN ? { Authorization: 'Bearer ' + process.env.AEGIS_API_TOKEN } : {})
+      },
+      redirect: 'error',
       body: body ? JSON.stringify(body) : undefined,
       signal: AbortSignal.timeout(route === '/chat' ? 600_000 : 30_000)
     }).catch(error => { throw new Error(`Could not reach the Agent API at ${API_URL}.`, { cause: error }); });
@@ -162,7 +168,12 @@ export function registerAgentCommands(program: Command, control: AgentControl): 
   agent.command('chat <message...>').alias('ask').description('Send a message and stream the Agent reply').action(async (words: string[]) => {
     const message = words.join(' ').trim();
     if (!message) throw new Error('Enter a message for the Agent.');
-    await printChat(await request('/chat', { message }));
+    const state = path.join(control.workspacePath(), '.aegis/management/selection.json');
+    const selected = fs.existsSync(state) ? JSON.parse(fs.readFileSync(state, 'utf8')).active : null;
+    if (selected && !(await (await request('/providers')).json()).sessionModels) {
+      throw new Error('Local models unavailable. Use aegis model use default to clear the override.');
+    }
+    await printChat(await request('/chat', selected ? {message, sessionModel:selected} : {message}));
   });
 
   const memory = agent.command('memory').description('Manage Agent sessions and conversation memory');

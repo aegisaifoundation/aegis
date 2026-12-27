@@ -1,0 +1,569 @@
+# AEGIS command reference
+
+This inventory covers the CLI in this checkout and the Windows installation checked against it. **281 command paths** are registered in the installed command tree. The source tree registers **296 paths** including 15 additional peer and learning commands. Counts include aliases registered as separate commands and exclude help pages. Each row shows one invocation pattern. A command being registered does not guarantee that a model, peer, optional dependency or service is available.
+
+- **Existing** is a command available before the CLI expansion. **New** is a management command added in phases 0–5. **Source** is available in this checkout only.
+- Use `aegis commands` for the live list, `aegis commands --json` for an inventory and `aegis GROUP --help` to browse a group. Some older Windows builds print a service-registration line before the JSON. In PowerShell use `aegis commands --json | Where-Object { $_.StartsWith('[{') } | ConvertFrom-Json`.
+- Replace values in angle brackets and uppercase placeholders. Square brackets mark optional arguments. Quote multi-word values. Most new commands return JSON. Use the individual command with `--help` before a change.
+- In the **Source** rows replace `aegis` with `node C:\aegis\apps\aegis-cli\dist\index.js`. The source checkout and installed app have separate models, settings and history. Use the installed command for the running desktop. Do not start a second daemon on the same port.
+- Use Python 3.11 or later for management. Set `AEGIS_PYTHON` to a compatible interpreter if necessary. ML operations depend on the packages shown by `aegis training doctor`. Sessions, providers, agent tool execution and profile selection require the running API.
+
+## Quick start
+
+```powershell
+aegis agent status
+aegis agent start
+aegis health
+aegis system check
+aegis agent memory list
+aegis agent provider list
+aegis model list
+aegis training doctor
+aegis commands
+```
+
+Open [the dashboard](http://127.0.0.1:5001/) or use the URL shown by `aegis agent status`. The CLI override is separate from the top-right dropdown. Commands below write to the active chat. Use a new session for a test and switch back with `aegis agent memory checkout SESSION_ID`.
+
+```powershell
+aegis agent memory new
+aegis model use smol-4a615515112f.gguf
+aegis agent chat "Remember that my favorite gem is Jade."
+aegis agent ask "What is my favorite gem?"
+aegis agent chat "How much RAM do I have?"
+aegis tool run WorkspaceList
+aegis agent memory export .\selected-session.json
+aegis model use default
+```
+
+The installed base is `SmolLM2-135M-Instruct`. The original badge GGUF is `smol-deaca1711307.gguf`. The reduced-strength export is `smol-4a615515112f.gguf`. The latter performed better on the earlier recall check. This is a small test model. The CLI selects a model for subsequent agent chat turns. It does not keep weights resident. A saved profile binds one session to a CLI model selection. It does not run a separate daemon.
+
+## Training one session
+
+Use one JSON file **or** one session ID. The following example uses the synthetic session in this checkout. It writes separate train and evaluation files. Use new file names if they already exist. The six example prompts all have the same answer, so evaluation on these prompts cannot demonstrate broad reasoning ability.
+
+```powershell
+Set-Location C:\aegis
+aegis training validate tests/badge-session.json
+aegis dataset split tests/badge-session.json train-one.json eval-one.json --fraction 0.2
+aegis training train --file train-one.json --epochs 10 --lr 0.001 --batch 2 --rank 8 --alpha 16 --threshold 2
+aegis training history
+aegis model list
+```
+
+After a job starts, copy its printed job ID. Use another terminal to check progress or request interruption. Pause and stop take effect at epoch boundaries. Both keep the last checkpoint. Resume creates a new job and requires the same normalized session, settings and prompt pairs. Only newly created jobs have resumable checkpoints. The trainer validates training loss before exporting. Overfitting warnings are heuristics. Run separate evaluation and unrelated control prompts before selecting a new model.
+
+```powershell
+aegis training status --job JOB_ID
+aegis training logs JOB_ID
+aegis training pause JOB_ID
+aegis training checkpoint JOB_ID
+aegis training resume JOB_ID --file train-one.json
+aegis training evaluate MODEL.gguf eval-one.json
+aegis training compare SmolLM2-135M-Instruct MODEL.gguf --prompt "What is the capital of France?"
+aegis training export JOB_ID --scale 0.3
+aegis gguf quantize MODEL.gguf --format Q4_K_M
+```
+
+Supported quantization targets are Q4_K_M, Q5_K_M and Q8_0. The converter may choose fallback formats for individual tensors. A merged GGUF is standalone. The desktop LoRA attach command accepts a separate GGUF adapter for the legacy model. Adapter jobs and model files are stored separately. The downloader and training path currently support the pinned SmolLM2-135M-Instruct revision.
+
+## Backups, updates and permissions
+
+```powershell
+aegis backup create --desktop
+aegis backup list
+aegis backup verify BACKUP_ID
+aegis config set allowProviderFallback false --dry-run
+aegis dashboard verify --source C:\aegis
+aegis dashboard sync --source C:\aegis
+aegis permission inspect SystemTool
+aegis security audit
+```
+
+- Configuration changes, imports, restores, removals, runtime restart and tool restrictions may need `--yes`. Dashboard sync and Windows backup scheduling preview by default. Sync copies the frontend assets only. Review the preview before applying it.
+- Settings snapshots include unredacted configuration and existing CLI settings. Protect the backup folder as private. They omit model weights, training data and chats. Back up chats separately. Restore writes only the files present in the snapshot and creates an undo snapshot of existing targets. Restart the affected service to reload its settings.
+- The CLI stores management state under `workspace/.aegis/management`. Memory export includes user and assistant text. Compression writes gzip. Import and repair open a new session. Forget suppresses future direct note recall and leaves the conversation intact. Dataset anonymization masks only email and phone-like patterns. Always review files before sharing.
+- Lockdown blocks agent tool dispatch, including automatic tools. It does not sandbox external processes or existing plugins. Safe mode also pauses API chat. Recovery uses `aegis agent resume` and `aegis security unlock --yes`. Grant removes a denial and does not install or enable a capability. Only use trusted local packages. Syntax checks do not prove a package safe.
+- Windows secret commands require pywin32. They protect values under the current user's Windows account. Secret labels alone do not configure providers. Do not put tokens on the command line.
+- `aegis train` is the source-only byte-pair model. `aegis training` manages local LoRA jobs. These are independent.
+
+## Command index
+
+[core](#core) · [agent](#agent) · [backup](#backup) · [config](#config) · [dashboard](#dashboard) · [dataset](#dataset) · [engine](#engine) · [fl](#fl) · [gguf](#gguf) · [gpu](#gpu) · [hardware](#hardware) · [lora](#lora) · [model](#model) · [node](#node) · [permission](#permission) · [plugin](#plugin) · [provider](#provider) · [recovery](#recovery) · [repository](#repository) · [runtime](#runtime) · [secret](#secret) · [security](#security) · [skill](#skill) · [system](#system) · [tool](#tool) · [train](#train) · [training](#training)
+
+### core
+
+| Command | Availability | Purpose |
+|---|---|---|
+| `aegis commands [--json]` | New | List this installation’s command paths and usage |
+| `aegis connect <nodeId>` | Source | Request approval from a nearby node |
+| `aegis diagnostics` | New | Report installation paths, resource usage and service availability |
+| `aegis disconnect <nodeId>` | Source | Disconnect a LAN peer |
+| `aegis doctor` | Existing | Run platform verification checks |
+| `aegis health` | New | Report installation paths, resource usage and service availability |
+| `aegis infer <nodeId> <prefix>` | Source | Send a prefix to a connected LAN peer for a next-byte prediction |
+| `aegis info <packageId>` | Existing | Show detailed info for an installed package |
+| `aegis init` | New | Initialize missing management folders without overwriting current settings |
+| `aegis install <packagePathOrId> [--version <ver>] [--repo <repoId>] [--force]` | Existing | Install an AEGIS package |
+| `aegis list` | Existing | List all installed packages |
+| `aegis peers` | Source | List nearby and connected LAN nodes |
+| `aegis remove <packageId> [--force]` | Existing | Remove an installed package |
+| `aegis repair <packageId>` | Existing | Repair integrity violations of an installed package |
+| `aegis rollback <txId>` | Existing | Rollback runtime environment state to transaction backup |
+| `aegis setup` | New | Initialize missing management folders without overwriting current settings |
+| `aegis status` | New | Report installation paths, resource usage and service availability |
+| `aegis troubleshoot` | New | Combine system, capability and ML dependency checks |
+| `aegis update <packageId> [--version <ver>] [--repo <repoId>]` | Existing | Update an installed package |
+| `aegis verify <packageId>` | Existing | Verify integrity and signature of an installed package |
+| `aegis version` | New | Print the CLI version |
+
+### agent
+
+| Command | Availability | Purpose |
+|---|---|---|
+| `aegis agent benchmark [--prompt PROMPT]` | New | Send one prompt to the active session using the selected CLI model and time it |
+| `aegis agent capability add <type> <name>` | Existing | Add a shared tool, skill, or plugin |
+| `aegis agent capability list` | Existing | List capabilities |
+| `aegis agent capability remove <type> <name>` | Existing | Remove a shared tool, skill, or plugin |
+| `aegis agent chat <message...>` | Existing | Send a message and stream the Agent reply · alias ask |
+| `aegis agent clone [--yes] <profile>` | New | Copy the active conversation into a fresh session and profile |
+| `aegis agent configure <profile> <model>` | New | Change the CLI model assigned to a named profile |
+| `aegis agent create [--model MODEL] <profile>` | New | Bind a new CLI profile to the active session with optional --model |
+| `aegis agent delete [--yes] <profile>` | New | Inspect, activate or remove a profile. Deletion keeps the underlying chat |
+| `aegis agent export <profile> <file>` | New | Save profile metadata without conversation contents |
+| `aegis agent history [--limit LIMIT]` | New | Read the active chat, count roles, validate or extract recent user prompts |
+| `aegis agent import <profile> <file>` | New | Register an exported profile for an existing local session |
+| `aegis agent info [--yes] <profile>` | New | Inspect, activate or remove a profile. Deletion keeps the underlying chat |
+| `aegis agent interrupt` | New | Pause or resume new API chat turns, interrupt a turn or inspect executor state |
+| `aegis agent list` | New | List local named agent profiles and their sessions |
+| `aegis agent logs [--lines LINES]` | New | Read the tail of the most recent local runtime log |
+| `aegis agent memory active` | Existing | Show the active session, state and history |
+| `aegis agent memory archive [--yes]` | New | Archive the current session through the memory engine |
+| `aegis agent memory backup <file>` | New | Write a new JSON chat export or a compressed gzip copy |
+| `aegis agent memory checkout <sessionId>` | Existing | Switch to a session |
+| `aegis agent memory compress <file>` | New | Write a new JSON chat export or a compressed gzip copy |
+| `aegis agent memory delete <sessionId>` | Existing | Move a session to trash |
+| `aegis agent memory export <file>` | New | Write a new JSON chat export or a compressed gzip copy |
+| `aegis agent memory forget <key>` | New | Recall or suppress a note. Forget leaves earlier transcript entries intact |
+| `aegis agent memory fork <session>` | New | Fork session state without copying chat history |
+| `aegis agent memory import [--yes] <file>` | New | Create a new active session from JSON or .gz. Repair skips malformed rows |
+| `aegis agent memory inspect [--limit LIMIT]` | New | Read the active chat, count roles, validate or extract recent user prompts |
+| `aegis agent memory list` | Existing | List sessions |
+| `aegis agent memory merge <first> <second> <output>` | New | Combine two exports in a review archive, keeping source sessions separate |
+| `aegis agent memory new` | Existing | Create and activate a session |
+| `aegis agent memory pin <key> <value>` | New | Record a named fact in the active chat |
+| `aegis agent memory recall <key>` | New | Recall or suppress a note. Forget leaves earlier transcript entries intact |
+| `aegis agent memory remember <key> <value>` | New | Record a named fact in the active chat |
+| `aegis agent memory rename <sessionId> <name...>` | Existing | Rename a session |
+| `aegis agent memory repair [--yes] <file>` | New | Create a new active session from JSON or .gz. Repair skips malformed rows |
+| `aegis agent memory restore <sessionId>` | Existing | Restore and activate a session from trash |
+| `aegis agent memory search [--limit LIMIT] <text>` | New | Find matching messages in the active chat |
+| `aegis agent memory stats [--limit LIMIT]` | New | Read the active chat, count roles, validate or extract recent user prompts |
+| `aegis agent memory summarize [--limit LIMIT]` | New | Read the active chat, count roles, validate or extract recent user prompts |
+| `aegis agent memory trash` | Existing | List sessions in trash |
+| `aegis agent memory verify [--limit LIMIT]` | New | Read the active chat, count roles, validate or extract recent user prompts |
+| `aegis agent models` | Existing | List model directories visible to the API |
+| `aegis agent monitor` | New | Pause or resume new API chat turns, interrupt a turn or inspect executor state |
+| `aegis agent pause` | New | Pause or resume new API chat turns, interrupt a turn or inspect executor state |
+| `aegis agent provider list` | Existing | List providers and the active provider |
+| `aegis agent provider use <provider>` | Existing | Switch the active provider |
+| `aegis agent reset [--yes]` | New | Open a fresh conversation without erasing previous sessions |
+| `aegis agent restart` | Existing | Restart the desktop Agent and its runtime engine |
+| `aegis agent resume` | New | Pause or resume new API chat turns, interrupt a turn or inspect executor state |
+| `aegis agent select [--yes] <profile>` | New | Inspect, activate or remove a profile. Deletion keeps the underlying chat |
+| `aegis agent start [--engine-only]` | Existing | Start the desktop Agent and its runtime engine |
+| `aegis agent status` | Existing | Show runtime and Agent status |
+| `aegis agent stop` | Existing | Stop the desktop dashboard and the Agent engine |
+| `aegis agent test [--prompt PROMPT]` | New | Send one prompt to the active session using the selected CLI model and time it |
+
+### backup
+
+| Command | Availability | Purpose |
+|---|---|---|
+| `aegis backup create [--desktop]` | New | Snapshot config and CLI settings, optionally including dashboard assets |
+| `aegis backup delete [--yes] <id>` | New | Move a selected snapshot to local trash |
+| `aegis backup inspect [--yes] <id>` | New | Validate snapshot hashes, restore only with --yes |
+| `aegis backup list` | New | List local recovery snapshots |
+| `aegis backup restore [--yes] <id>` | New | Validate snapshot hashes, restore only with --yes |
+| `aegis backup schedule [--at AT] [--remove] [--yes]` | New | Preview a Windows daily settings backup. Use --yes to register it, or --remove --yes |
+| `aegis backup verify [--yes] <id>` | New | Validate snapshot hashes, restore only with --yes |
+
+### config
+
+| Command | Availability | Purpose |
+|---|---|---|
+| `aegis config backup` | New | Inspect redacted settings, validate or create a configuration snapshot |
+| `aegis config diff [--yes] <file>` | New | Compare or apply supported scalar settings from a JSON file |
+| `aegis config edit [--yes] [--dry-run] <key> <value>` | New | Apply one configuration setting, identical to config set |
+| `aegis config export <file>` | New | Export a redacted JSON copy to a new file |
+| `aegis config get <key>` | New | Read a redacted top-level configuration value |
+| `aegis config import [--yes] <file>` | New | Compare or apply supported scalar settings from a JSON file |
+| `aegis config list` | New | Inspect redacted settings, validate or create a configuration snapshot |
+| `aegis config reset [--yes] [--dry-run]` | New | Reset provider and safety flags, leaving secrets and engine registrations alone |
+| `aegis config restore [--yes] <id>` | New | Validate snapshot hashes, restore only with --yes |
+| `aegis config set [--dry-run] [--yes] <key> <value>` | New | Change provider or boolean settings with automatic backup |
+| `aegis config validate` | New | Inspect redacted settings, validate or create a configuration snapshot |
+
+### dashboard
+
+| Command | Availability | Purpose |
+|---|---|---|
+| `aegis dashboard status` | New | Report installation paths, resource usage and service availability |
+| `aegis dashboard sync [--source SOURCE] [--yes]` | New | Compare frontend assets to a trusted checkout, sync with --source PATH --yes |
+| `aegis dashboard verify [--source SOURCE] [--yes]` | New | Compare frontend assets to a trusted checkout, sync with --source PATH --yes |
+
+### dataset
+
+| Command | Availability | Purpose |
+|---|---|---|
+| `aegis dataset anonymize <file> <output>` | New | Write a new file. Anonymize masks emails and phone-like strings only |
+| `aegis dataset clean <file> <output>` | New | Write a new file. Anonymize masks emails and phone-like strings only |
+| `aegis dataset create <file> <dataset>` | New | Normalize one session JSON file as a new named local dataset |
+| `aegis dataset deduplicate <file> <output>` | New | Write a new file. Anonymize masks emails and phone-like strings only |
+| `aegis dataset delete [--yes] <dataset>` | New | Archive a managed dataset with --yes |
+| `aegis dataset export <file> <output>` | New | Write a new file. Anonymize masks emails and phone-like strings only |
+| `aegis dataset from-session <session> <dataset>` | New | Prepare the history of exactly one session ID |
+| `aegis dataset import <file> <dataset>` | New | Normalize one session JSON file as a new named local dataset |
+| `aegis dataset inspect <file>` | New | Validate one session file, report pair counts or preview three pairs |
+| `aegis dataset list` | New | List prepared local session files |
+| `aegis dataset preview <file>` | New | Validate one session file, report pair counts or preview three pairs |
+| `aegis dataset split [--fraction FRACTION] <file> <train> <validation>` | New | Split unique prompts into two new files using a held-out fraction |
+| `aegis dataset stats <file>` | New | Validate one session file, report pair counts or preview three pairs |
+| `aegis dataset validate <file>` | New | Validate one session file, report pair counts or preview three pairs |
+
+### engine
+
+| Command | Availability | Purpose |
+|---|---|---|
+| `aegis engine disable <engineId>` | Existing | Disable a registered engine package |
+| `aegis engine enable <engineId>` | Existing | Enable a registered engine package |
+| `aegis engine info <engineId>` | Existing | Display detailed registry metadata for an engine |
+| `aegis engine list` | Existing | List all registered engines from the registry |
+| `aegis engine ping <nodeId> <engineId>` | Source | Check an engine on an approved LAN peer |
+| `aegis engine reload` | Existing | Hot-reload all registered and enabled engines in the runtime daemon |
+| `aegis engine reload-engine <engineId>` | Existing | Hot-reload a single registered engine in the runtime daemon |
+| `aegis engine start-engine <engineId>` | Existing | Start a single registered engine in the runtime daemon |
+| `aegis engine status` | Existing | Get granular engine statuses from in-memory runtime daemon |
+| `aegis engine stop-engine <engineId>` | Existing | Stop a single registered engine in the runtime daemon |
+
+### fl
+
+| Command | Availability | Purpose |
+|---|---|---|
+| `aegis fl initiate [nodeId]` | Source | Share local counts with one connected peer and combine models · also accepts FL initiate |
+
+### gguf
+
+| Command | Availability | Purpose |
+|---|---|---|
+| `aegis gguf activate <model>` | New | Select the CLI agent model without switching the global provider |
+| `aegis gguf benchmark [--prompt PROMPT] <model>` | New | Generate a short answer and measure elapsed seconds including load |
+| `aegis gguf convert` | New | Convert the installed, verified base to a new F16 GGUF |
+| `aegis gguf inspect <model>` | New | Read model metadata without running inference |
+| `aegis gguf list` | New | List local model files |
+| `aegis gguf load <model>` | New | Test-load a model and select it for CLI agent chat |
+| `aegis gguf quantize [--format FORMAT] <model>` | New | Create a separate validated Q4_K_M, Q5_K_M or Q8_0 GGUF |
+| `aegis gguf unload` | New | Clear the CLI model override. Local inference exits after each turn |
+| `aegis gguf validate <model>` | New | Check base file hashes or load GGUF and report its SHA-256 |
+
+### gpu
+
+| Command | Availability | Purpose |
+|---|---|---|
+| `aegis gpu benchmark` | New | Time 50 float32 matrix multiplies of size 1024 using PyTorch |
+| `aegis gpu diagnose` | New | Probe CPU, NVIDIA GPUs and optional ML dependencies |
+| `aegis gpu list` | New | Probe CPU, NVIDIA GPUs and optional ML dependencies |
+| `aegis gpu memory` | New | Probe CPU, NVIDIA GPUs and optional ML dependencies |
+| `aegis gpu monitor [--samples SAMPLES] [--seconds SECONDS]` | New | Sample NVIDIA GPU metrics for a bounded interval |
+| `aegis gpu select <device>` | New | Select a GPU index, cpu, or auto for future local SmolLM2 PyTorch runs |
+| `aegis gpu status` | New | Probe CPU, NVIDIA GPUs and optional ML dependencies |
+
+### hardware
+
+| Command | Availability | Purpose |
+|---|---|---|
+| `aegis hardware benchmark` | New | Time 50 float32 matrix multiplies of size 1024 using PyTorch |
+| `aegis hardware compatibility` | New | Probe CPU, NVIDIA GPUs and optional ML dependencies |
+| `aegis hardware info` | New | Probe CPU, NVIDIA GPUs and optional ML dependencies |
+| `aegis hardware recommend` | New | Probe CPU, NVIDIA GPUs and optional ML dependencies |
+
+### lora
+
+| Command | Availability | Purpose |
+|---|---|---|
+| `aegis lora attach [--file FILE]` | New | Control a legacy desktop GGUF adapter, attach with --file NAME |
+| `aegis lora compare [--prompt PROMPT] <first> <second>` | New | Compare saved adapter metrics or run one local prompt through both adapters |
+| `aegis lora detach [--file FILE]` | New | Control a legacy desktop GGUF adapter, attach with --file NAME |
+| `aegis lora export [--scale SCALE] <job>` | New | Merge a saved SmolLM2 adapter to GGUF with optional --scale |
+| `aegis lora info <job>` | New | Inspect a saved LoRA adapter |
+| `aegis lora list` | New | List saved session adapters and training metrics |
+| `aegis lora merge [--scale SCALE] <job>` | New | Merge a saved SmolLM2 adapter to GGUF with optional --scale |
+| `aegis lora scale [--scale SCALE] <job>` | New | Merge a saved SmolLM2 adapter to GGUF with optional --scale |
+
+### model
+
+| Command | Availability | Purpose |
+|---|---|---|
+| `aegis model active` | New | Show the local model override for aegis agent chat |
+| `aegis model benchmark [--prompt PROMPT] <model>` | New | Generate a short answer and measure elapsed seconds including load |
+| `aegis model compare [--prompt PROMPT] <first> <second>` | New | Ask two local models the same prompt |
+| `aegis model convert` | New | Convert the installed, verified base to a new F16 GGUF |
+| `aegis model download` | New | Fetch and verify the pinned SmolLM2 base, or verify an existing copy |
+| `aegis model import <file>` | New | Copy a trusted compatible SmolLM2 GGUF under a fresh model ID |
+| `aegis model info <model>` | New | Read model metadata without running inference |
+| `aegis model list` | New | List local model files |
+| `aegis model load <model>` | New | Test-load a model and select it for CLI agent chat |
+| `aegis model quantize [--format FORMAT] <model>` | New | Create a separate validated Q4_K_M, Q5_K_M or Q8_0 GGUF |
+| `aegis model remove [--yes] <model>` | New | Archive an inactive local GGUF with --yes |
+| `aegis model rollback` | New | Restore the previous CLI model choice |
+| `aegis model search [--query QUERY]` | New | Search the supported local model catalog |
+| `aegis model test [--prompt PROMPT] <model>` | New | Generate a short answer and measure elapsed seconds including load |
+| `aegis model unload` | New | Clear the CLI model override. Local inference exits after each turn |
+| `aegis model update [--yes]` | New | Verify the supported base revision. Repair damaged files with --yes and keep the old directory |
+| `aegis model use <model>` | New | Select the CLI agent model without switching the global provider |
+| `aegis model verify <model>` | New | Check base file hashes or load GGUF and report its SHA-256 |
+
+### node
+
+| Command | Availability | Purpose |
+|---|---|---|
+| `aegis node accept <requestId>` | Existing | Accept an incoming connection request by ID |
+| `aegis node capabilities <nodeId>` | Source | Ask a peer for its advertised capabilities |
+| `aegis node clear-requests` | Existing | Clear all stored connection requests |
+| `aegis node connect <nodeId>` | Existing | Request a direct connection to a node |
+| `aegis node list` | Existing | List all registered remote nodes |
+| `aegis node register <nodeId> <host> <port>` | Existing | Register details of a remote peer node |
+| `aegis node requests` | Existing | List incoming and outgoing connection requests |
+| `aegis node resources <nodeId>` | Source | Ask a peer for logical CPU count and free memory |
+| `aegis node send-message <nodeId> <message>` | Existing | Send a chat message to a peer node via AEGIS communication |
+| `aegis node trust <nodeId>` | Source | Mark an approved peer trusted for engine trust checks until disconnect |
+| `aegis node unregister <nodeId>` | Existing | Unregister a peer node |
+| `aegis node untrust <nodeId>` | Source | Revoke engine trust for this peer |
+
+### permission
+
+| Command | Availability | Purpose |
+|---|---|---|
+| `aegis permission grant [--yes] <tool>` | New | Inspect or change an agent tool restriction. Grant removes a denial, without enabling a tool |
+| `aegis permission inspect [--yes] <tool>` | New | Inspect or change an agent tool restriction. Grant removes a denial, without enabling a tool |
+| `aegis permission list` | New | Show the workspace agent tool policy |
+| `aegis permission reset [--yes]` | New | Block all agent tool dispatch, lift lockdown or clear rules, with --yes |
+| `aegis permission revoke [--yes] <tool>` | New | Inspect or change an agent tool restriction. Grant removes a denial, without enabling a tool |
+
+### plugin
+
+| Command | Availability | Purpose |
+|---|---|---|
+| `aegis plugin create <package> <folder>` | New | Scaffold a new standalone source directory outside the shared runtime |
+| `aegis plugin disable [--yes] <package>` | New | Change the running capability and its autoload entry after explicit confirmation |
+| `aegis plugin enable [--yes] <package>` | New | Change the running capability and its autoload entry after explicit confirmation |
+| `aegis plugin info <package>` | New | Inspect manifest and permissions. Test checks entry syntax without executing package code |
+| `aegis plugin install [--yes] <folder>` | New | Install a trusted local package directory. Updating an inactive package archives its old files |
+| `aegis plugin list` | New | List local capability packages without executing them |
+| `aegis plugin permissions <package>` | New | Inspect manifest and permissions. Test checks entry syntax without executing package code |
+| `aegis plugin remove [--yes] <package>` | New | Archive an inactive package with --yes |
+| `aegis plugin test <package>` | New | Inspect manifest and permissions. Test checks entry syntax without executing package code |
+| `aegis plugin update [--yes] <folder>` | New | Install a trusted local package directory. Updating an inactive package archives its old files |
+| `aegis plugin validate <package>` | New | Inspect manifest and permissions. Test checks entry syntax without executing package code |
+
+### provider
+
+| Command | Availability | Purpose |
+|---|---|---|
+| `aegis provider active` | New | Read configured provider names and active selection from the running agent |
+| `aegis provider fallback [--yes] <value>` | New | Change provider fallback using true or false with --yes |
+| `aegis provider health` | New | Read configured provider names and active selection from the running agent |
+| `aegis provider latency [--prompt PROMPT] [--yes]` | New | Send a test to the active provider in the active chat with --yes, potentially using the network |
+| `aegis provider list` | New | Read configured provider names and active selection from the running agent |
+| `aegis provider models` | New | Show configured provider model names and local weights without contacting external APIs |
+| `aegis provider test [--prompt PROMPT] [--yes]` | New | Send a test to the active provider in the active chat with --yes, potentially using the network |
+| `aegis provider use <provider>` | New | Switch the runtime provider using the existing agent API |
+
+### recovery
+
+| Command | Availability | Purpose |
+|---|---|---|
+| `aegis recovery diagnose` | New | Report installation paths, resource usage and service availability |
+| `aegis recovery repair [--yes] <id>` | New | Restore a verified settings snapshot with --yes and an undo backup |
+| `aegis recovery restore [--yes] <id>` | New | Validate snapshot hashes, restore only with --yes |
+| `aegis recovery safe-mode [--yes]` | New | Enable tool lockdown and pause new API chats. Resume and unlock explicitly |
+| `aegis recovery status` | New | List local recovery snapshots |
+
+### repository
+
+| Command | Availability | Purpose |
+|---|---|---|
+| `aegis repository add <id> <type> <url>` | Existing | Add a new package repository |
+| `aegis repository list` | Existing | List configured repositories |
+| `aegis repository remove <id>` | Existing | Remove a configured package repository |
+
+### runtime
+
+| Command | Availability | Purpose |
+|---|---|---|
+| `aegis runtime checkpoint` | New | Snapshot configuration, management settings and dashboard assets |
+| `aegis runtime communication` | Source | Show engine communication status |
+| `aegis runtime config` | New | Show redacted runtime configuration |
+| `aegis runtime events [--limit LIMIT]` | New | Read recent local runtime and tool-dispatch events as JSON |
+| `aegis runtime find node` | Source | Advertise and accept LAN requests |
+| `aegis runtime health` | New | Report installation paths, resource usage and service availability |
+| `aegis runtime logs [--lines LINES]` | New | Read the tail of the most recent local runtime log |
+| `aegis runtime metrics` | New | Show executor state and local AEGIS processes |
+| `aegis runtime monitor` | New | Show executor state and local AEGIS processes |
+| `aegis runtime processes` | New | Show executor state and local AEGIS processes |
+| `aegis runtime recover [--yes] <id>` | New | Restore a verified settings snapshot with --yes and an undo backup |
+| `aegis runtime reload [--yes]` | New | Reload enabled engines in this workspace |
+| `aegis runtime restart [--yes]` | New | Gracefully stop and relaunch this workspace runtime |
+| `aegis runtime restore [--yes] <id>` | New | Restore a verified settings snapshot with --yes and an undo backup |
+| `aegis runtime start` | Existing | Start the runtime service |
+| `aegis runtime status` | Existing | Get runtime status |
+| `aegis runtime stop` | Existing | Stop the runtime service |
+
+### secret
+
+| Command | Availability | Purpose |
+|---|---|---|
+| `aegis secret list` | New | List saved DPAPI secret labels only |
+| `aegis secret remove [--yes] [--stdin] <key>` | New | Manage Windows user-encrypted values. Read a hidden prompt or --stdin. Rotate and remove require --yes |
+| `aegis secret rotate [--yes] [--stdin] <key>` | New | Manage Windows user-encrypted values. Read a hidden prompt or --stdin. Rotate and remove require --yes |
+| `aegis secret set [--yes] [--stdin] <key>` | New | Manage Windows user-encrypted values. Read a hidden prompt or --stdin. Rotate and remove require --yes |
+
+### security
+
+| Command | Availability | Purpose |
+|---|---|---|
+| `aegis security audit` | New | Check local capability manifest structure and current dispatch restrictions |
+| `aegis security lockdown [--yes]` | New | Block all agent tool dispatch, lift lockdown or clear rules, with --yes |
+| `aegis security permissions` | New | Show the workspace agent tool policy |
+| `aegis security policies` | New | Show the workspace agent tool policy |
+| `aegis security sandbox` | New | Show local tool boundaries and current workspace |
+| `aegis security status` | New | Show the workspace agent tool policy |
+| `aegis security unlock [--yes]` | New | Block all agent tool dispatch, lift lockdown or clear rules, with --yes |
+| `aegis security verify` | New | Check local capability manifest structure and current dispatch restrictions |
+
+### skill
+
+| Command | Availability | Purpose |
+|---|---|---|
+| `aegis skill create <package> <folder>` | New | Scaffold a new standalone source directory outside the shared runtime |
+| `aegis skill disable [--yes] <package>` | New | Change the running capability and its autoload entry after explicit confirmation |
+| `aegis skill enable [--yes] <package>` | New | Change the running capability and its autoload entry after explicit confirmation |
+| `aegis skill info <package>` | New | Inspect manifest and permissions. Test checks entry syntax without executing package code |
+| `aegis skill install [--yes] <folder>` | New | Install a trusted local package directory. Updating an inactive package archives its old files |
+| `aegis skill list` | New | List local capability packages without executing them |
+| `aegis skill permissions <package>` | New | Inspect manifest and permissions. Test checks entry syntax without executing package code |
+| `aegis skill remove [--yes] <package>` | New | Archive an inactive package with --yes |
+| `aegis skill test <package>` | New | Inspect manifest and permissions. Test checks entry syntax without executing package code |
+| `aegis skill update [--yes] <folder>` | New | Install a trusted local package directory. Updating an inactive package archives its old files |
+| `aegis skill validate <package>` | New | Inspect manifest and permissions. Test checks entry syntax without executing package code |
+
+### system
+
+| Command | Availability | Purpose |
+|---|---|---|
+| `aegis system check` | New | Combine system, capability and ML dependency checks |
+| `aegis system dependencies` | New | Report installation paths, resource usage and service availability |
+| `aegis system info` | New | Report installation paths, resource usage and service availability |
+| `aegis system resources` | New | Report installation paths, resource usage and service availability |
+
+### tool
+
+| Command | Availability | Purpose |
+|---|---|---|
+| `aegis tool create <package> <folder>` | New | Scaffold a new standalone source directory outside the shared runtime |
+| `aegis tool disable [--yes] <package>` | New | Change the running capability and its autoload entry after explicit confirmation |
+| `aegis tool enable [--yes] <package>` | New | Change the running capability and its autoload entry after explicit confirmation |
+| `aegis tool history [--limit LIMIT]` | New | Show recent dispatch decisions since the tool policy was initialized |
+| `aegis tool info <package>` | New | Inspect manifest and permissions. Test checks entry syntax without executing package code |
+| `aegis tool install [--yes] <folder>` | New | Install a trusted local package directory. Updating an inactive package archives its old files |
+| `aegis tool list` | New | List local capability packages without executing them |
+| `aegis tool logs [--limit LIMIT]` | New | Show recent dispatch decisions since the tool policy was initialized |
+| `aegis tool permissions <package>` | New | Inspect manifest and permissions. Test checks entry syntax without executing package code |
+| `aegis tool remove [--yes] <package>` | New | Archive an inactive package with --yes |
+| `aegis tool run <tool>` | New | Invoke SystemTool or WorkspaceList via the active agent without arbitrary filesystem or shell input |
+| `aegis tool test <package>` | New | Inspect manifest and permissions. Test checks entry syntax without executing package code |
+| `aegis tool update [--yes] <folder>` | New | Install a trusted local package directory. Updating an inactive package archives its old files |
+| `aegis tool validate <package>` | New | Inspect manifest and permissions. Test checks entry syntax without executing package code |
+
+### train
+
+| Command | Availability | Purpose |
+|---|---|---|
+| `aegis train predict <prefix> [--federated]` | Source | Predict the next byte from a prefix |
+| `aegis train start [--file <path>]` | Source | Fit the CPU byte-pair model from a file or agent history |
+| `aegis train status [--federated]` | Source | Show byte-pair model status |
+
+### training
+
+| Command | Availability | Purpose |
+|---|---|---|
+| `aegis training activate <model>` | New | Select the CLI agent model without switching the global provider |
+| `aegis training chat [--model NAME] [--prompt TEXT] [--history]` | Existing | Generate with --model NAME --prompt TEXT |
+| `aegis training checkpoint <job>` | New | Read job events, follow state until exit, or inspect its automatic epoch checkpoint |
+| `aegis training compare [--prompt PROMPT] <first> <second>` | New | Ask two local models the same prompt |
+| `aegis training datasets` | New | List prepared local session files |
+| `aegis training delete [--yes] <job>` | New | Archive an inactive job and its adapter. Standalone GGUF files remain available |
+| `aegis training doctor` | New | Probe CPU, NVIDIA GPUs and optional ML dependencies |
+| `aegis training download` | New | Fetch and verify the pinned SmolLM2 base, or verify an existing copy |
+| `aegis training evaluate [--limit LIMIT] <model> <file>` | New | Exact answer match on a selected evaluation file, limited to 20 prompts by default |
+| `aegis training export JOB [--scale FACTOR]` | Existing | Merge adapter JOB with optional --scale |
+| `aegis training history` | New | List saved session adapters and training metrics |
+| `aegis training list` | Existing | List base and exported models |
+| `aegis training logs <job>` | New | Read job events, follow state until exit, or inspect its automatic epoch checkpoint |
+| `aegis training monitor <job>` | New | Read job events, follow state until exit, or inspect its automatic epoch checkpoint |
+| `aegis training pause <job>` | New | Request cooperative interruption after the current epoch |
+| `aegis training prepare <file> <dataset>` | New | Normalize one session JSON file as a new named local dataset |
+| `aegis training quantize [--format FORMAT] <model>` | New | Create a separate validated Q4_K_M, Q5_K_M or Q8_0 GGUF |
+| `aegis training restore [--file FILE] [--session SESSION] <job>` | New | Continue in a new job from the last epoch with the identical --file or --session |
+| `aegis training resume [--file FILE] [--session SESSION] <job>` | New | Continue in a new job from the last epoch with the identical --file or --session |
+| `aegis training rollback` | New | Restore the previous CLI model choice |
+| `aegis training status [--job JOB]` | New | Show one job with --job ID, or all saved job states |
+| `aegis training stop <job>` | New | Request cooperative interruption after the current epoch |
+| `aegis training train (--file FILE \| --session SESSION) [--epochs N] [--lr RATE] [--batch N] [--rank N] [--alpha N] [--threshold LOSS]` | Existing | Train on --session ID or --file JSON |
+| `aegis training validate <file>` | New | Validate one session file, report pair counts or preview three pairs |
+
+## Local agent chat shortcuts
+
+Use these inside Local agent chat. Natural language is also supported. These are separate from terminal commands.
+
+- `/remember gem=Jade` saves a note in this session.
+- `/recall gem` retrieves it. `/forget gem` suppresses it in note recall and keeps older transcript messages.
+- `/stats` displays system statistics. Append `platform`, `cpu`, `cores` or `uptime` for exact fields.
+- `/stats Which platform am I using?` asks the selected model to interpret the result.
+
+## Legacy runtime slash-command manifests
+
+The repository also ships the following command manifests. These require a compatible runtime command shell. They are not registered as terminal subcommands or verified in desktop chat. Check the shell’s /help first. Some historical modules reference the previous core layout.
+
+| Manifest or declared usage | Purpose |
+|---|---|
+| `/add <tool\|plugin\|skill\|provider> <path>` | Add a tool or plugin capability dynamically, e.g., /add plugin shared/analytics |
+| `/archive <session-id> or archive current session.` | Archive a cognitive session to transition its state to ARCHIVED. |
+| `/checkout <session-id>` | Switch runtime cognition to another session. |
+| `/clear` | Clear the active conversation context and memory. |
+| `/create-snapshot <session-id> [history \| sessionMemory \| workingMemory]` | Create a snapshot of session memory files. |
+| `/current` | Display active session information, workflows, and memory size metrics. |
+| `/delete-session <session-id>` | Soft delete a session by moving it to the trash folder. |
+| `/delete-snapshot <session-id> <snapshot-file-name \| all>` | Delete a snapshot file or all snapshots for a session. |
+| `/engine info` | Show detailed information about a specific engine. |
+| `/engine list` | List all registered engines, their status, version, PID, and uptime. |
+| `/engine restart` | Gracefully restart a running engine by ID. |
+| `/engine start` | Start a registered engine by ID. |
+| `/engine stop` | Stop a running engine by ID. |
+| `/exit` | Gracefully shut down the AEGIS runtime. |
+| `/fork-session <session-id>` | Fork an existing session context into a new session branch. |
+| `/help` | Show available commands |
+| `/new` | Create a completely fresh cognitive session context. |
+| `/plugins` | List loaded plugins and their states |
+| `/provider` | Show available model providers and highlight the active one. |
+| `/purge-session <session-id \| all> [--force \| -f \| -y]` | Permanently delete a session from the trash folder with confirmation prompts. |
+| `/reload` | Reload a specific command or all registered commands dynamically. |
+| `/remove <tool\|plugin\|skill\|provider> <path>` | Remove a tool or plugin capability dynamically, e.g., /remove plugin shared/analytics |
+| `/rename-session <session-id> "<display-name>" "<description>"` | Rename a cognitive session by assigning a display name and description. |
+| `/resume <session-id>` | Restore an archived or soft-deleted session back to ACTIVE. |
+| `/runtime-status` | Inspect AEGIS stabilized runtime status, active session, checkpoint, health, and lock state. |
+| `/sessions` | List cognitive sessions with optional filtering and sorting. |
+| `/skills` | List loaded skills and their states |
+| `/status` | Show runtime status, model configuration, and active services. |
+| `/switch <provider-name>` | Switch the active model provider. |
+| `/tools` | List active tools |
+| `/update <tool\|plugin\|skill\|provider> <path>` | Update a tool or plugin capability dynamically, e.g., /update plugin shared/analytics |
