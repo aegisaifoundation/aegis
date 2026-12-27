@@ -9,6 +9,7 @@ import readline from 'node:readline';
 import { createHash, X509Certificate, randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import { generate } from 'selfsigned';
+import { PeerTasks } from './peerTasks.js';
 import { Training, merge, validate } from './training.js';
 const group = '239.255.98.89';
 const port = 9889;
@@ -70,9 +71,37 @@ async function find(root) {
     const connected = new Map();
     const trusted = new Set();
     const dialing = new Set();
-    const interfaces = Object.values(os.networkInterfaces())
+    const pins = path.join(root, 'lan', 'remembered.json');
+    const remembered = new Set();
+    if (fs.existsSync(pins)) {
+        const saved = JSON.parse(fs.readFileSync(pins, 'utf8'));
+        if (!Array.isArray(saved) || !saved.every(id => typeof id === 'string' && idPattern.test(id)))
+            throw new Error('Invalid remembered device list.');
+        for (const id of saved)
+            remembered.add(id);
+    }
+    const paused = new Set();
+    const retry = new Map();
+    const latency = new Map();
+    const probes = new Map();
+    function remember(id, enabled) {
+        const next = new Set(remembered);
+        if (enabled)
+            next.add(id);
+        else
+            next.delete(id);
+        const tmp = pins + '.' + randomUUID();
+        fs.writeFileSync(tmp, JSON.stringify([...next]), { flag: 'wx', mode: 0o600 });
+        fs.renameSync(tmp, pins);
+        if (enabled)
+            remembered.add(id);
+        else
+            remembered.delete(id);
+    }
+    const readInterfaces = () => Object.values(os.networkInterfaces())
         .flatMap((n) => n ?? [])
         .filter((n) => n.family === 'IPv4' && !n.internal && n.netmask !== '255.255.255.255');
+    let interfaces = readInterfaces();
     const local = (ip) => net.isIPv4(ip) &&
         (ip === '127.0.0.1' ||
             interfaces.some((n) => ip.split('.').every((v, i) => ((+v ^ +n.address.split('.')[i]) & +n.netmask.split('.')[i]) === 0)));
@@ -92,7 +121,7 @@ async function find(root) {
             done(yes);
         }
         socket.once('close', cancel);
-        question = { socket, answer };
+        question = { key: randomUUID(), label, socket, answer };
         console.log(label + ' [yes/no] (60 seconds)');
     }
     input.on('line', (line) => {
@@ -109,6 +138,19 @@ async function find(root) {
     let kernel;
     const links = new Map();
     const address = (id) => 'aegis://' + id;
+    const tasks = new PeerTasks(root, () => [...connected.keys()], latency, async (id, request) => {
+        const link = links.get(id);
+        if (!link)
+            throw new Error('Peer disconnected');
+        return link.call(new MessageFactory(address(me)).createMessage({
+            sourceEngine: 'terminal', targetNodeId: address(id), targetEngine: 'terminal',
+            messageType: 'task', payload: request, ttlMs: 90000
+        }), 70000);
+    }, (id, data) => {
+        const socket = connected.get(id);
+        if (socket)
+            send(socket, data);
+    });
     function publish() {
         if (kernel)
             send(kernel.socket, {
@@ -148,6 +190,25 @@ async function find(root) {
         return link.call(e, 220000);
     }
     async function terminal(s, id, topic, payload) {
+        if (topic === 'task')
+            return tasks.receive(id, payload, async (label, signal) => {
+                const busy = Boolean(question);
+                if (busy)
+                    throw new Error("Device busy");
+                const pending = approve(s, label);
+                const current = question;
+                const cancel = () => {
+                    if (current && current.socket === s && question === current && current.label === label)
+                        current.answer(false);
+                };
+                signal.addEventListener('abort', cancel, { once: true });
+                try {
+                    await pending;
+                }
+                finally {
+                    signal.removeEventListener('abort', cancel);
+                }
+            });
         if (topic === 'send' && typeof payload === 'string' && payload.length <= 4096) {
             console.log(id + ' > ' + payload.replace(/[\p{Cc}\p{Cf}]/gu, ' '));
             return true;
@@ -176,6 +237,8 @@ async function find(root) {
         s.setTimeout(0);
         s.setKeepAlive(true, 10000);
         connected.set(id, s);
+        paused.delete(id);
+        retry.delete(id);
         links.set(id, new SessionRpc(s, async (e) => {
             validateDelivery(e, address(id), address(me));
             if (seen.isDuplicate(address(id), e.messageId))
@@ -201,14 +264,17 @@ async function find(root) {
         publish();
         console.log('Successfully connected to ' + id);
         s.once('close', () => {
+            tasks.disconnected(id);
             connected.delete(id);
+            probes.delete(id);
+            latency.delete(id);
             links.delete(id);
             trusted.delete(id);
             publish();
             console.log('Disconnected from ' + id);
         });
     }
-    function peer(s, id, outgoing) {
+    function peer(s, id, outgoing, resume = false) {
         let waiting = false;
         frames(s, (p) => {
             if (connected.get(id) !== s) {
@@ -216,6 +282,8 @@ async function find(root) {
                     return s.destroy();
                 waiting = true;
                 if (outgoing) {
+                    if (resume && (!remembered.has(id) || paused.has(id)))
+                        return s.destroy();
                     if (p.type === 'accepted') {
                         attach(s, id);
                         outgoing();
@@ -224,6 +292,12 @@ async function find(root) {
                         outgoing('Connection declined or receiver busy.');
                         s.destroy();
                     }
+                }
+                else if (p.type === 'resume' && !dialing.has(id)) {
+                    if (!remembered.has(id) || paused.has(id))
+                        return s.end('{"type":"declined"}\n');
+                    attach(s, id);
+                    send(s, { type: 'accepted' });
                 }
                 else if (p.type === 'connect' && !dialing.has(id)) {
                     ask(s, id + ' wants to connect. Do you want to connect?', (yes) => {
@@ -237,12 +311,28 @@ async function find(root) {
                     s.destroy();
                 return;
             }
+            if (p.type === 'task-running' || p.type === 'task-cancel')
+                tasks.event(id, p);
+            if (p.type === 'probe' && typeof p.nonce === 'string' && p.nonce.length === 36)
+                send(s, { type: 'echo', nonce: p.nonce });
+            if (p.type === 'echo') {
+                const sample = probes.get(id);
+                if (sample && sample.nonce === p.nonce) {
+                    latency.set(id, Math.max(0, Date.now() - sample.sent));
+                    probes.delete(id);
+                }
+            }
+            if (p.type === 'bye') {
+                paused.add(id);
+                tasks.stop(id);
+                s.end();
+            }
             if (p.type === 'engine') {
                 links.get(id)?.receive(p);
             }
         });
     }
-    function connect(id) {
+    function connect(id, resume = false) {
         const node = nearby.get(id);
         if (!node)
             throw new Error('Node not found. Check the nearby list on both computers.');
@@ -281,12 +371,34 @@ async function find(root) {
                 peer(s, id, (error) => {
                     s.off('close', closed);
                     finish(error);
-                });
-                send(s, { type: 'connect' });
+                }, resume);
+                send(s, { type: resume ? 'resume' : 'connect' });
             });
         });
     }
-    async function execute({ op, id, message }) {
+    async function execute({ op, id, message, kind, session }) {
+        if (op === 'submit' && id && kind)
+            return JSON.stringify(tasks.submit(id, kind, message, session));
+        if (op === 'cancel' && id)
+            return JSON.stringify(tasks.cancel(id));
+        if (op === 'jobs')
+            return JSON.stringify(tasks.list());
+        if (op === 'inspect')
+            return JSON.stringify({
+                me, jobs: tasks.list(), attached: !!kernel, interfaces: interfaces.length,
+                question: question && { key: question.key, label: question.label },
+                peers: [...new Set([...nearby.keys(), ...connected.keys(), ...remembered])].map(key => ({
+                    id: key, connected: connected.has(key), nearby: nearby.has(key), trusted: trusted.has(key),
+                    remembered: remembered.has(key), paused: paused.has(key), latency: latency.get(key) ?? null,
+                    lastSeen: nearby.get(key)?.time ?? null
+                }))
+            });
+        if (op === 'answer') {
+            if (!question || question.key !== id || !['yes', 'no'].includes(message ?? ''))
+                throw new Error('Approval expired or invalid.');
+            question.answer(message === 'yes');
+            return 'Answered';
+        }
         if (op === 'status')
             return kernel
                 ? 'Runtime attached. ' + connected.size + ' approved peers.'
@@ -303,9 +415,22 @@ async function find(root) {
             throw new Error('Specify one LAN node ID.');
         if (op === 'connect')
             return connect(id);
+        if (op === 'forget') {
+            remember(id, false);
+            paused.add(id);
+            tasks.stop(id);
+            trusted.delete(id);
+            connected.get(id)?.destroy();
+            publish();
+            return 'Removed connection permission for ' + id;
+        }
         const s = connected.get(id);
         if (!s)
             throw new Error('Connect to this node first.');
+        if (op === 'remember') {
+            remember(id, true);
+            return 'Remembered for reconnection only. Run the same command on the other device.';
+        }
         if (op === 'trust' || op === 'untrust') {
             if (op === 'trust')
                 trusted.add(id);
@@ -341,7 +466,9 @@ async function find(root) {
             return message + ' is running on ' + id;
         }
         if (op === 'disconnect') {
-            s.destroy();
+            tasks.stop(id);
+            paused.add(id);
+            s.end('{"type":"bye"}\n');
             return 'Disconnected from ' + id;
         }
         if (op === 'fl' && learning)
@@ -443,6 +570,7 @@ async function find(root) {
             s.destroy();
     });
     const udp = dgram.createSocket({ type: 'udp4', reuseAddr: true });
+    let stopped = false;
     try {
         ipc.listen(pipe(root));
         await once(ipc, 'listening');
@@ -452,20 +580,37 @@ async function find(root) {
         await once(udp, 'listening');
         udp.setMulticastTTL(1);
         udp.setMulticastLoopback(true);
-        const addresses = interfaces.map((n) => n.address);
-        if (!addresses.length)
-            addresses.push('127.0.0.1');
-        const joined = addresses.filter((ip) => {
-            try {
-                udp.addMembership(group, ip);
-                return true;
+        const joined = new Set();
+        function refreshInterfaces() {
+            interfaces = readInterfaces();
+            const addresses = new Set(interfaces.map(n => n.address));
+            if (!addresses.size)
+                addresses.add('127.0.0.1');
+            for (const ip of joined) {
+                if (!addresses.has(ip)) {
+                    try {
+                        udp.dropMembership(group, ip);
+                    }
+                    catch { }
+                    joined.delete(ip);
+                }
             }
-            catch {
-                return false;
+            for (const ip of addresses) {
+                if (joined.has(ip))
+                    continue;
+                try {
+                    udp.addMembership(group, ip);
+                    joined.add(ip);
+                }
+                catch { }
             }
-        });
-        if (!joined.length)
-            throw new Error('No multicast-capable LAN interface.');
+            for (const [id, node] of nearby)
+                if (!local(node.host))
+                    nearby.delete(id);
+            if (!joined.size)
+                console.error('No multicast-capable LAN interface. Retrying.');
+        }
+        refreshInterfaces();
         const packet = Buffer.from(JSON.stringify({ protocol: 'aegis-lan-2', id: me, port: server.address().port }));
         udp.on('message', (buf, info) => {
             if (buf.length > 256 || !local(info.address))
@@ -490,33 +635,70 @@ async function find(root) {
             catch { }
         });
         udp.on('error', (e) => console.error('Discovery: ' + e.message));
-        function announce() {
-            for (const [id, node] of nearby)
-                if (Date.now() - node.time > 9000) {
-                    nearby.delete(id);
-                    console.log('No longer advertising: ' + id);
+        let announcing = false;
+        async function announce() {
+            if (announcing || stopped)
+                return;
+            announcing = true;
+            try {
+                refreshInterfaces();
+                for (const [id, node] of nearby)
+                    if (Date.now() - node.time > 9000) {
+                        nearby.delete(id);
+                        console.log('No longer advertising: ' + id);
+                    }
+                for (const [id, socket] of connected) {
+                    const sample = probes.get(id);
+                    if (!sample) {
+                        const nonce = randomUUID();
+                        probes.set(id, { nonce, sent: Date.now() });
+                        send(socket, { type: 'probe', nonce });
+                    }
+                    else if (Date.now() - sample.sent > 15000 && latency.has(id))
+                        socket.destroy();
                 }
-            for (const ip of joined) {
-                try {
-                    udp.setMulticastInterface(ip);
-                    udp.send(packet, port, group);
+                for (const id of remembered) {
+                    if (me < id && nearby.has(id) && !connected.has(id) && !dialing.has(id) &&
+                        !paused.has(id) && Date.now() >= (retry.get(id) ?? 0)) {
+                        retry.set(id, Date.now() + 12000);
+                        void Promise.resolve(connect(id, true)).catch(() => { });
+                    }
                 }
-                catch {
-                    console.error('Network changed. Restart discovery.');
+                for (const ip of joined) {
+                    if (stopped)
+                        break;
+                    try {
+                        udp.setMulticastInterface(ip);
+                        await new Promise((resolve, reject) => udp.send(packet, port, group, (err) => (err ? reject(err) : resolve())));
+                    }
+                    catch {
+                        joined.delete(ip);
+                        try {
+                            udp.dropMembership(group, ip);
+                        }
+                        catch { }
+                        if (!stopped)
+                            console.error('Network changed. Retrying discovery.');
+                    }
                 }
+            }
+            finally {
+                announcing = false;
             }
         }
         console.log('Your node ID: ' +
             me +
             '\nFinding nearby nodes. Leave this running. In another terminal use aegis connect <nodeId>. Ctrl+C stops the session.');
-        announce();
-        const timer = setInterval(announce, 2000);
+        void announce();
+        const timer = setInterval(() => void announce(), 2000);
         input.on('SIGINT', () => input.close());
         if (!input.closed)
             await once(input, 'close');
         clearInterval(timer);
     }
     finally {
+        stopped = true;
+        tasks.stop();
         input.close();
         for (const s of sockets)
             s.destroy();
@@ -555,6 +737,17 @@ export function registerLan(program, runtime, root) {
         .command('infer <nodeId> <prefix>')
         .description('Send a prefix to a connected LAN peer for a next-byte prediction')
         .action((id, message) => run({ op: 'predict', id, message }));
+    const lan = program.command('lan').description('Local network connections and permissions');
+    lan.command('inspect').description('Show device IDs, connection state, approvals and latency').action(() => run({ op: 'inspect' }));
+    lan.command('remember <nodeId>').description('Allow automatic reconnection when both sides opt in').action(id => run({ op: 'remember', id }));
+    lan.command('forget <nodeId>').description('Revoke reconnection permission and close this connection').action(id => run({ op: 'forget', id }));
+    lan.command('answer <request> <decision>').description('Answer a pending approval with yes or no').action((id, message) => run({ op: 'answer', id, message }));
+    const task = program.command('task').description('Approved peer tasks');
+    task.command('run <peer> <kind>').description('Submit resources or text-stats to a peer ID or auto')
+        .option('--text <text>').option('--session <id>')
+        .action((id, kind, opts) => run({ op: 'submit', id, kind, message: opts.text, session: opts.session }));
+    task.command('list').description('Show progress and results in this discovery session').action(() => run({ op: 'jobs' }));
+    task.command('cancel <job>').description('Cancel an outstanding peer task').action(id => run({ op: 'cancel', id }));
     const cmd = program.command('train').description('Fit or query the CPU byte-pair model');
     cmd
         .command('start')

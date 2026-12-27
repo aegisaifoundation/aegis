@@ -4,7 +4,24 @@
    ========================================================================== */
 
 const API_BASE = "http://127.0.0.1:3005/api";
-const GGUF_API_BASE = "http://127.0.0.1:5001/api/gguf";
+const GGUF_API_BASE = (window.location?.origin?.startsWith("http://127.0.0.1:") ||
+  window.location?.origin?.startsWith("http://localhost:"))
+  ? window.location.origin + "/api/gguf" : "http://127.0.0.1:5001/api/gguf";
+
+// Keep optional API credentials in this tab only.
+let apiToken = "";
+async function localFetch(url, init = {}) {
+  if (!url.startsWith(API_BASE + "/")) return fetch(url, init);
+  const request = () => fetch(url, {
+    ...init, redirect: "error",
+    headers: { ...init.headers, ...(apiToken ? { Authorization: "Bearer " + apiToken } : {}) }
+  });
+  const previous = apiToken;
+  const response = await request();
+  if (response.status !== 401) return response;
+  if (apiToken === previous) apiToken = window.prompt("Enter your local AEGIS API token") || "";
+  return apiToken ? request() : response;
+}
 
 // Global Workspace State
 let activeSessionId = null;
@@ -159,15 +176,17 @@ function showConfirmModal(title, message, onProceed) {
   if (titleEl) titleEl.textContent = title;
   if (msgEl) msgEl.textContent = message;
 
-  modal.classList.add("active");
+  modal.showModal();
 
   const cleanup = () => {
-    modal.classList.remove("active");
+    modal.close();
+    modal.oncancel = null;
     btnProceed.onclick = null;
     btnCancel.onclick = null;
     btnClose.onclick = null;
   };
 
+  modal.oncancel = cleanup;
   btnCancel.onclick = cleanup;
   btnClose.onclick = cleanup;
   btnProceed.onclick = () => {
@@ -186,7 +205,8 @@ document.addEventListener("DOMContentLoaded", () => {
   initLiveActivityTracker();
   initProviderSelector();
   initUnifiedActions();
-  initSidebarToggles();
+  initWorkspace();
+  renderChatHistory([]);
   initLocalTraining();
   initPageControllers();
   initSettingsPage();
@@ -266,8 +286,10 @@ function activatePage(targetPageId, routeHash) {
       (routeHash === "#/home" && target === "page-home")
     ) {
       btn.classList.add("active");
+      btn.setAttribute("aria-current", "page");
     } else {
       btn.classList.remove("active");
+      btn.removeAttribute("aria-current");
     }
   });
 
@@ -466,11 +488,12 @@ function initSessions() {
   const btnPageRefresh = document.getElementById("btn-sessions-page-refresh");
 
   const createHandler = async () => {
+    if (abortController) return showToast('Stop the current message first', 'warning');
     try {
       if (btnNewSession) btnNewSession.disabled = true;
       if (btnPageNew) btnPageNew.disabled = true;
 
-      const response = await fetch(`${API_BASE}/sessions`, { method: 'POST' });
+      const response = await localFetch(`${API_BASE}/sessions`, { method: 'POST' });
       if (!response.ok) throw new Error("Failed to create session");
       const session = await response.json();
 
@@ -535,17 +558,17 @@ function initSessions() {
   });
 }
 
-async function loadSessions() {
+async function loadSessions(refreshChat = true) {
   try {
-    const response = await fetch(`${API_BASE}/sessions`);
+    const response = await localFetch(`${API_BASE}/sessions`);
     if (!response.ok) throw new Error("Failed to fetch sessions");
     const { sessions, activeSessionId: currentActive } = await response.json();
 
     cachedSessions = sessions || [];
-    activeSessionId = currentActive;
+    selectDraft(currentActive);
     renderSidebarSessionsList(cachedSessions);
 
-    if (activeSessionId && currentRoute === "#/home") {
+    if (refreshChat && activeSessionId && currentRoute === "#/home") {
       loadActiveSession();
     }
   } catch (err) {
@@ -563,7 +586,8 @@ function renderSidebarSessionsList(sessions) {
     return;
   }
 
-  sessions.forEach(session => {
+  const pinned = session => localStorage.getItem("aegis.pin." + session.sessionId) === "1";
+  [...sessions].sort((a, b) => Number(pinned(b)) - Number(pinned(a))).forEach(session => {
     const formattedDate = new Date(session.updatedAt || session.createdAt).toLocaleDateString(undefined, {
       month: 'short',
       day: 'numeric',
@@ -577,23 +601,33 @@ function renderSidebarSessionsList(sessions) {
     const li = document.createElement("li");
     li.className = `session-item ${isCurrent ? 'active' : ''}`;
     li.setAttribute("data-id", session.sessionId);
-
-    li.innerHTML = `
-      <div class="session-info">
-        <span class="session-name">${escapeHtml(name)}</span>
-        <span class="session-meta">${escapeHtml(formattedDate)}</span>
-      </div>
-    `;
-
-    li.addEventListener("click", () => {
+    const open = document.createElement("button");
+    open.className = "session-info";
+    open.title = name;
+    open.innerHTML = '<span class="session-name"></span><span class="session-meta"></span>';
+    open.firstElementChild.textContent = name;
+    open.lastElementChild.textContent = formattedDate;
+    open.onclick = () => {
       checkoutSession(session.sessionId);
-      if (window.location.hash !== "#/home") {
-        window.location.hash = "#/home";
-      }
-    });
-
+      window.location.hash = "#/home";
+    };
+    const pin = document.createElement("button");
+    pin.className = "session-pin";
+    pin.setAttribute("aria-pressed", String(pinned(session)));
+    pin.title = (pinned(session) ? "Unpin " : "Pin ") + name;
+    pin.textContent = pinned(session) ? "★" : "☆";
+    pin.onclick = () => {
+      const key = "aegis.pin." + session.sessionId;
+      if (pinned(session)) localStorage.removeItem(key);
+      else localStorage.setItem(key, "1");
+      renderSidebarSessionsList(cachedSessions);
+      Array.from(list.children).find(item => item.dataset.id === session.sessionId)?.querySelector(".session-pin").focus();
+    };
+    li.append(open, pin);
+    li.onclick = event => { if (event.target === li) open.click(); };
     list.appendChild(li);
   });
+  filterSessions();
 }
 
 async function loadSessionsPage() {
@@ -759,9 +793,13 @@ window.promptDeleteSession = async function (sessionId) {
 
 window.exportSessionById = async function (sessionId) {
   try {
-    const response = await fetch(`${API_BASE}/sessions/active`);
+    const response = await localFetch(`${API_BASE}/sessions/active`);
     if (!response.ok) throw new Error("Export failed");
     const sessionDetails = await response.json();
+    if (sessionDetails.activeSessionId !== sessionId) {
+      showToast("Open the selected session before exporting its JSON", "warning");
+      return;
+    }
     const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(sessionDetails, null, 2));
     const downloadAnchor = document.createElement('a');
     downloadAnchor.setAttribute("href", dataStr);
@@ -786,7 +824,7 @@ async function renameSession(sessionId, currentName) {
   }
 
   try {
-    const response = await fetch(`${API_BASE}/sessions/rename`, {
+    const response = await localFetch(`${API_BASE}/sessions/rename`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ sessionId, displayName: trimmed })
@@ -810,13 +848,16 @@ async function deleteSession(sessionId, name = "this session") {
 
   showConfirmModal("Delete Session", `Are you sure you want to delete "${name}"? It will move to Trash.`, async () => {
     try {
-      const response = await fetch(`${API_BASE}/sessions/delete`, {
+      if (abortController) return showToast('Stop the current message first', 'warning');
+      const response = await localFetch(`${API_BASE}/sessions/delete`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ sessionId })
       });
       if (!response.ok) throw new Error("Delete failed");
 
+      forgetSessionUI(sessionId);
+      ggufTurns.delete(sessionId);
       localStorage.removeItem(`display_name_${sessionId}`);
       recordSystemLog("warn", "agent", "SessionDeleted", `Session deleted: ${sessionId}`, sessionId);
       showToast("Session moved to Trash", "info");
@@ -831,15 +872,16 @@ async function deleteSession(sessionId, name = "this session") {
 }
 
 async function checkoutSession(sessionId) {
+  if (abortController) return showToast('Stop the current message first', 'warning');
   try {
-    const response = await fetch(`${API_BASE}/sessions/checkout`, {
+    const response = await localFetch(`${API_BASE}/sessions/checkout`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ sessionId })
     });
     if (!response.ok) throw new Error("Checkout failed");
 
-    activeSessionId = sessionId;
+    selectDraft(sessionId);
 
     document.querySelectorAll(".session-item").forEach(item => {
       if (item.getAttribute("data-id") === sessionId) {
@@ -866,7 +908,7 @@ async function loadActiveSession() {
   }
 
   try {
-    const response = await fetch(`${API_BASE}/sessions/active`);
+    const response = await localFetch(`${API_BASE}/sessions/active`);
     if (!response.ok) throw new Error("Failed to load active session");
     const sessionDetails = await response.json();
 
@@ -881,7 +923,7 @@ async function loadActiveSession() {
     updateInspectorFields(id, metadata, state);
 
     // Render Conversation History
-    renderChatHistory(history);
+    if (id === activeSessionId && !abortController) renderChatHistory(history);
   } catch (err) {
     console.error("Could not load session details:", err);
   }
@@ -977,7 +1019,7 @@ const TOOL_DEFINITIONS = {
 
 async function loadCapabilities() {
   try {
-    const response = await fetch(`${API_BASE}/capabilities`);
+    const response = await localFetch(`${API_BASE}/capabilities`);
     if (!response.ok) throw new Error("Failed to load capabilities");
     const data = await response.json();
     cachedCapabilities = data;
@@ -1121,9 +1163,7 @@ window.inspectToolDetails = function (toolName) {
     btnSandbox.onclick = () => openToolInSandbox(toolName);
   }
 
-  // Open right sidebar if collapsed
-  const appContainer = document.getElementById("app-container");
-  if (appContainer) appContainer.classList.remove("collapsed-right");
+
   showToast(`Inspecting ${toolName}`, "info");
 };
 
@@ -1555,7 +1595,7 @@ window.toggleCapability = async function (type, name, currentIsActive) {
   const actionLabel = currentIsActive ? "disable" : "enable";
 
   try {
-    const response = await fetch(endpoint, {
+    const response = await localFetch(endpoint, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ type, name })
@@ -1583,7 +1623,7 @@ async function loadModelsPage() {
 
   // Fetch models list from API
   try {
-    const response = await fetch(`${API_BASE}/models`);
+    const response = await localFetch(`${API_BASE}/models`);
     if (response.ok) {
       const data = await response.json();
       cachedModels = data.models || [];
@@ -1648,7 +1688,7 @@ function renderModelsCatalog() {
 
 window.switchModelProvider = async function (provider) {
   try {
-    const response = await fetch(`${API_BASE}/providers/switch`, {
+    const response = await localFetch(`${API_BASE}/providers/switch`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ provider })
@@ -1669,13 +1709,15 @@ window.switchModelProvider = async function (provider) {
    ========================================================================== */
 async function loadProviders() {
   try {
-    const response = await fetch(`${API_BASE}/providers`);
+    const response = await localFetch(`${API_BASE}/providers`);
     if (!response.ok) throw new Error("Failed to fetch providers");
     const data = await response.json();
     cachedProviders = data;
 
     const providerSelect = document.getElementById("provider-select");
     if (providerSelect) {
+      const tests = Array.from(providerSelect.querySelectorAll("optgroup[data-tests]"));
+      const previous = providerSelect.value;
       providerSelect.innerHTML = "";
       data.list.forEach(p => {
         const opt = document.createElement("option");
@@ -1684,9 +1726,12 @@ async function loadProviders() {
         if (p === data.active) opt.selected = true;
         providerSelect.appendChild(opt);
       });
+      tests.forEach(group => providerSelect.appendChild(group));
+      if (/^(test|agent):/.test(previous) && tests.length) providerSelect.value = previous;
     }
 
-    updateProviderView(data.active);
+    updateProviderView(providerSelect?.value || data.active);
+    await refreshSessionModels();
   } catch (err) {
     console.error("Error loading providers:", err);
   }
@@ -1956,7 +2001,7 @@ window.resolveAlert = function (alertId) {
    ========================================================================== */
 async function loadTrash() {
   try {
-    const response = await fetch(`${API_BASE}/trash`);
+    const response = await localFetch(`${API_BASE}/trash`);
     if (!response.ok) throw new Error("Failed to load trash");
     const { sessions } = await response.json();
     cachedTrash = sessions || [];
@@ -2009,7 +2054,7 @@ async function loadTrashPage() {
 
 window.restoreTrashSession = async function (sessionId) {
   try {
-    const response = await fetch(`${API_BASE}/trash/restore`, {
+    const response = await localFetch(`${API_BASE}/trash/restore`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ sessionId })
@@ -2029,13 +2074,15 @@ window.restoreTrashSession = async function (sessionId) {
 window.deleteTrashSessionPermanently = async function (sessionId) {
   showConfirmModal("Permanently Purge Session", "Are you sure you want to permanently purge this session record? This action cannot be undone.", async () => {
     try {
-      const response = await fetch(`${API_BASE}/trash/delete`, {
+      const response = await localFetch(`${API_BASE}/trash/delete`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ sessionId })
       });
       if (!response.ok) throw new Error("Delete failed");
 
+      forgetSessionUI(sessionId);
+      ggufTurns.delete(sessionId);
       localStorage.removeItem(`display_name_${sessionId}`);
       recordSystemLog("warn", "memory", "SessionPurged", `Permanently purged session: ${sessionId}`, sessionId);
       showToast("Session permanently purged", "info");
@@ -2115,12 +2162,16 @@ function saveSettings() {
   const maxTokens = document.getElementById("setting-ai-tokens")?.value;
   const userName = document.getElementById("setting-user-name")?.value;
 
+  for (const id of ["setting-ai-temp", "setting-ai-tokens"]) {
+    if (document.getElementById(id)?.reportValidity() === false) return;
+  }
   if (sysName) localStorage.setItem("setting_system_name", sysName);
   if (fontSize) {
     localStorage.setItem("setting_font_size", fontSize);
     document.documentElement.style.fontSize = fontSize;
   }
   if (density) localStorage.setItem("setting_density", density);
+  applyReadingPreferences();
   if (aiTemp) localStorage.setItem("setting_ai_temp", aiTemp);
   if (maxTokens) localStorage.setItem("setting_ai_tokens", maxTokens);
   if (userName) {
@@ -2141,7 +2192,7 @@ function initModals() {
   const modalCap = document.getElementById("modal-add-capability");
 
   if (btnCloseCap && modalCap) {
-    btnCloseCap.onclick = () => modalCap.classList.remove("active");
+    btnCloseCap.onclick = () => modalCap.close();
   }
 
   const btnAddTool = document.getElementById("btn-open-add-tool-modal");
@@ -2171,7 +2222,7 @@ function initModals() {
     btnEmptyTrash.onclick = () => {
       showConfirmModal("Empty Trash", "Are you sure you want to permanently purge all items in the Trash?", async () => {
         try {
-          const response = await fetch(`${API_BASE}/trash/empty`, { method: 'POST' });
+          const response = await localFetch(`${API_BASE}/trash/empty`, { method: 'POST' });
           if (!response.ok) throw new Error("Empty trash failed");
           showToast("Trash successfully emptied", "success");
           recordSystemLog("warn", "memory", "TrashEmptied", "All trash session files purged.");
@@ -2212,7 +2263,7 @@ function openAddCapabilityModal(type) {
       `;
 
       row.querySelector("button").onclick = async () => {
-        modal.classList.remove("active");
+        modal.close();
         await toggleCapability(type, item.name, false);
       };
 
@@ -2220,7 +2271,7 @@ function openAddCapabilityModal(type) {
     });
   }
 
-  modal.classList.add("active");
+  modal.showModal();
 }
 
 function initPageControllers() {
@@ -2339,7 +2390,7 @@ function initChatInput() {
     });
 
     chatInput.addEventListener("keydown", (e) => {
-      if (e.key === "Enter" && !e.shiftKey) {
+      if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
         e.preventDefault();
         sendMessage();
       }
@@ -2363,17 +2414,24 @@ function initChatInput() {
 }
 
 function stopGeneration() {
-  if (abortController) {
-    abortController.abort();
-    abortController = null;
-  }
+  if (!abortController) return;
+  setAgentStatus("busy", "Stopping...");
+  abortController.abort();
+}
+
+function finishGeneration() {
+  const cancelled = abortController?.signal.aborted;
+  abortController = null;
+  if (activeToolCard) handleToolFinished("Tool", cancelled ? "Stopped" : "Interrupted", true);
+  if (currentBotBubble && !cancelled) window.AegisActivity?.onRuntimeError('Stream ended unexpectedly');
+  if (currentBotBubble) finalizeBotBubble(currentBotRawText + (cancelled ? "\n\n_Stopped._" : "\n\n_Stream ended unexpectedly._"));
   const btnStop = document.getElementById("btn-stop-generation");
   if (btnStop) btnStop.classList.remove("visible");
 
   showThinkingIndicator(false);
-  setAgentStatus("online", "Core Node Idle");
+  setAgentStatus("online", cancelled ? "Stop requested" : "Core Node Idle");
   if (window.AegisActivity) {
-    window.AegisActivity.completeExecution();
+    window.AegisActivity.completeExecution(cancelled ? 'cancelled' : 'completed');
   }
 }
 
@@ -2396,39 +2454,10 @@ function renderChatHistory(messages) {
   if (!container) return;
   container.innerHTML = "";
 
+  followChat = true;
+  document.getElementById("jump-latest").hidden = true;
   if (!messages || messages.length === 0) {
-    container.innerHTML = `
-      <div class="chat-empty-state" id="chat-empty-state">
-        <div class="empty-state-glow"></div>
-        <div class="empty-state-icon">
-          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
-            <path d="M12 2L2 7l10 5 10-5-10-5z"/>
-            <path d="M2 17l10 5 10-5"/>
-            <path d="M2 12l10 5 10-5"/>
-          </svg>
-        </div>
-        <h2 class="empty-state-title">Ready when you are.</h2>
-        <p class="empty-state-sub">Ask AEGIS anything — code, research, planning, or system tasks.</p>
-        <div class="empty-state-suggestions">
-          <button class="suggestion-chip" onclick="document.getElementById('chat-input').value='What can you do?'; document.getElementById('chat-input').focus();">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
-            What can you do?
-          </button>
-          <button class="suggestion-chip" onclick="document.getElementById('chat-input').value='/status'; document.getElementById('chat-input').focus();">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
-            System status
-          </button>
-          <button class="suggestion-chip" onclick="window.location.hash='#/tools';">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
-            Browse tools
-          </button>
-          <button class="suggestion-chip" onclick="window.location.hash='#/sessions';">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
-            View sessions
-          </button>
-        </div>
-      </div>
-    `;
+    container.appendChild(document.getElementById("welcome").content.cloneNode(true));
     return;
   }
 
@@ -2440,21 +2469,48 @@ function renderChatHistory(messages) {
     }
   });
 
-  scrollChatToBottom();
+  scrollChatToBottom(true);
+}
+
+function generationSettings() {
+  const settings = {};
+  const temp = localStorage.getItem("setting_ai_temp");
+  const tokens = localStorage.getItem("setting_ai_tokens");
+  if (temp && Number(temp) >= 0 && Number(temp) <= 1) settings.temperature = Number(temp);
+  if (tokens && Number.isInteger(Number(tokens)) && Number(tokens) > 0 && Number(tokens) <= 32768) {
+    settings.maxTokens = Number(tokens);
+  }
+  return settings;
+}
+
+// The direct Python chat endpoint is stateless. Keep recent turns in this tab only.
+const ggufTurns = new Map();
+function ggufMessages(session, message) {
+  const history = ggufTurns.get(session) || [];
+  const messages = [{ role: "user", content: message }];
+  let remaining = 4000 - message.length;
+  for (let i = history.length - 2; i >= 0; i -= 2) {
+    remaining -= history[i].content.length + history[i + 1].content.length;
+    if (remaining < 0) break;
+    messages.unshift(history[i], history[i + 1]);
+  }
+  return messages;
 }
 
 async function sendMessage() {
+  if (abortController) return;
   const chatInput = document.getElementById("chat-input");
   const text = chatInput ? chatInput.value.trim() : "";
   if (!text) return;
 
   chatInput.value = "";
+  drafts.delete(activeSessionId);
   chatInput.style.height = "auto";
   lastUserMessage = text;
 
   // Append user bubble
   appendMessageRow('user', text);
-  scrollChatToBottom();
+  scrollChatToBottom(true);
 
   // Create bot response bubble placeholder
   currentBotBubble = appendMessageRow('bot', '');
@@ -2470,32 +2526,53 @@ async function sendMessage() {
     window.AegisActivity.startExecution(text);
   }
 
-  recordSystemLog("info", "agent", "UserQuery", text.length > 50 ? text.slice(0, 47) + "..." : text, activeSessionId);
+  recordSystemLog("info", "agent", "UserQuery", "Message sent", activeSessionId);
 
   abortController = new AbortController();
 
   const providerSelect = document.getElementById("provider-select");
   const currentProvider = providerSelect ? providerSelect.value : cachedProviders.active;
 
-  if (currentProvider === "local/gguf") {
-    await streamGGUFResponse(text);
+  if (currentProvider?.startsWith("test:")) {
+    try {
+      const response = await localFetch("/api/training/chat", {
+        method: "POST", headers: trainingHeaders, signal: abortController.signal,
+        body: JSON.stringify({ modelId: currentProvider.slice(5), prompt: text })
+      });
+      if (!response.ok) throw new Error(response.status === 409 ? "Model busy" : "Check the model and use up to 1024 characters.");
+      const result = await response.json();
+      if (!result.answer) throw new Error(result.error || "Empty answer");
+      finalizeBotBubble(result.answer);
+    } catch (err) {
+      if (err.name !== "AbortError") finalizeBotBubble("Local test failed: " + err.message);
+    } finally {
+      finishGeneration();
+    }
+  } else if (currentProvider === "local/gguf") {
+    // The standalone GGUF stream has no session store. Send recognized local
+    // requests through the agent while leaving ordinary GGUF chat unchanged.
+    const actions = cachedProviders.sessionModels
+      ? await import("./modules/LocalIntent.js?v=1").catch(() => null) : null;
+    if (actions?.localIntent(text)) await streamAgentResponse(text, "local-actions");
+    else await streamGGUFResponse(text);
   } else {
-    await streamAgentResponse(text);
+    await streamAgentResponse(text, currentProvider?.startsWith("agent:") ? currentProvider.slice(6) : undefined);
   }
 }
 
-async function streamAgentResponse(message) {
+async function streamAgentResponse(message, sessionModel) {
   try {
-    const response = await fetch(`${API_BASE}/chat`, {
+    if (sessionModel && !cachedProviders?.sessionModels) throw new Error("Local agent unavailable. Refresh the dashboard.");
+    const response = await localFetch(`${API_BASE}/chat`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ message }),
+      body: JSON.stringify({ message, sessionModel, ...generationSettings() }),
       signal: abortController.signal
     });
 
     if (response.status === 409) {
+      window.AegisActivity?.onRuntimeError('Agent is busy');
       finalizeBotBubble("Agent is currently busy processing another instruction. Please wait.");
-      stopGeneration();
       return;
     }
 
@@ -2506,23 +2583,25 @@ async function streamAgentResponse(message) {
     await processEventStream(response);
   } catch (err) {
     if (err.name !== 'AbortError') {
+      window.AegisActivity?.onRuntimeError(err.message);
       finalizeBotBubble(`**System Communication Failure:** ${err.message}`);
       recordSystemLog("error", "agent", "StreamingError", err.message, activeSessionId);
     }
   } finally {
-    stopGeneration();
-    refreshSessionViews();
+    finishGeneration();
+    loadSessions(false);
   }
 }
 
 async function streamGGUFResponse(message) {
   try {
-    const messagesPayload = [{ role: 'user', content: message }];
+    const session = activeSessionId;
+    const messagesPayload = ggufMessages(session, message);
 
-    const response = await fetch(`${GGUF_API_BASE}/chat`, {
+    const response = await localFetch(`${GGUF_API_BASE}/chat`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ messages: messagesPayload }),
+      body: JSON.stringify({ messages: messagesPayload, ...generationSettings() }),
       signal: abortController.signal
     });
 
@@ -2541,18 +2620,24 @@ async function streamGGUFResponse(message) {
 
       const chunk = decoder.decode(value, { stream: true });
       currentBotRawText += chunk;
-      updateBotBubble(currentBotRawText);
-      scrollChatToBottom();
+      renderStreamFrame();
     }
 
+    currentBotRawText += decoder.decode();
+    if (currentBotRawText.includes("[Streaming Error:")) window.AegisActivity?.onRuntimeError('GGUF streaming failed');
+    else if (session && currentBotRawText && !abortController.signal.aborted) {
+      ggufTurns.set(session, [...messagesPayload, { role: 'assistant', content: currentBotRawText }].slice(-12));
+      if (ggufTurns.size > 16) ggufTurns.delete(ggufTurns.keys().next().value);
+    }
     finalizeBotBubble(currentBotRawText);
   } catch (err) {
     if (err.name !== 'AbortError') {
+      window.AegisActivity?.onRuntimeError(err.message);
       finalizeBotBubble(`**GGUF Model Execution Error:** ${err.message}`);
       recordSystemLog("error", "models", "GGUFStreamError", err.message, activeSessionId);
     }
   } finally {
-    stopGeneration();
+    finishGeneration();
   }
 }
 
@@ -2585,19 +2670,15 @@ async function processEventStream(response) {
       }
 
       if (eventDataStr) {
-        try {
-          const parsed = JSON.parse(eventDataStr);
-          handleEvent(eventType, parsed);
-        } catch (e) {
-          handleEvent(eventType, eventDataStr);
-        }
+        const parsed = JSON.parse(eventDataStr);
+        handleEvent(eventType, parsed);
       }
     }
   }
 }
 
 function handleEvent(eventType, data) {
-  const container = currentBotBubble ? currentBotBubble.querySelector(".bubble-content") : null;
+  const container = currentBotBubble ? currentBotBubble.querySelector(".msg-body") : null;
 
   switch (eventType) {
     case 'thinking_started':
@@ -2614,30 +2695,36 @@ function handleEvent(eventType, data) {
       showThinkingIndicator(false);
       const chunk = data.chunk || '';
       currentBotRawText += chunk;
-      updateBotBubble(currentBotRawText);
-      scrollChatToBottom();
+      renderStreamFrame();
       break;
 
     case 'tool_started':
       showThinkingIndicator(false);
-      handleToolStarted(data.tool, data.input, container);
+      handleToolStarted(data.name ?? data.tool ?? 'Tool', data.input, container);
       break;
 
     case 'tool_finished':
-      handleToolFinished(data.tool, data.output);
+      handleToolFinished(data.name ?? data.tool ?? 'Tool', data.output, Boolean(data.error) || /^Error[: ]/.test(data.output));
       break;
 
     case 'runtime_error':
       showThinkingIndicator(false);
       if (window.AegisActivity) window.AegisActivity.onRuntimeError(data.error);
       if (container) {
-        container.innerHTML += `<div class="aegis-callout callout-error"><div class="callout-header">Runtime Error</div><div class="callout-body">${escapeHtml(data.error)}</div></div>`;
+        const error = document.createElement("div");
+        error.className = "aegis-callout callout-error";
+        error.textContent = data.error || "Request failed";
+        container.appendChild(error);
       }
+      finalizeBotBubble(currentBotRawText || "Request failed.");
       break;
 
     case 'execution_completed':
       showThinkingIndicator(false);
-      finalizeBotBubble(currentBotRawText);
+      if (data?.status === 'INTERRUPTED') window.AegisActivity?.completeExecution('cancelled');
+      if (data?.status === 'ERROR') window.AegisActivity?.completeExecution('failed');
+      finalizeBotBubble(currentBotRawText || (data?.status === 'ERROR' ? "Request failed." :
+        data?.status === 'INTERRUPTED' ? "Stopped." : "Operation completed."));
       break;
   }
 }
@@ -2653,11 +2740,11 @@ function handleToolStarted(name, input, container) {
   }
 }
 
-function handleToolFinished(name, output) {
-  if (window.AegisActivity) window.AegisActivity.onToolFinished(name, output);
+function handleToolFinished(name, output, failed = false) {
+  if (window.AegisActivity) window.AegisActivity.onToolFinished(name, output, failed);
 
   if (activeToolCard && window.AegisTools) {
-    window.AegisTools.updateToolActivityCard(activeToolCard, output, false);
+    window.AegisTools.updateToolActivityCard(activeToolCard, output, failed);
     activeToolCard = null;
     scrollChatToBottom();
   }
@@ -2671,7 +2758,12 @@ function appendMessageRow(role, content) {
 
   const avatar = document.createElement("div");
   avatar.className = `msg-avatar ${role === 'user' ? 'user-avatar' : 'bot-avatar'}`;
-  avatar.textContent = role === 'user' ? 'OP' : 'AE';
+  if (role === 'user') avatar.textContent = 'OP';
+  else {
+    const mark = document.querySelector(".sidebar-brand .brand-mark").cloneNode(true);
+    mark.querySelector("img").alt = "AEGIS";
+    avatar.appendChild(mark);
+  }
 
   const body = document.createElement("div");
   body.className = `msg-body ${role === 'user' ? 'user-bubble' : 'bot-bubble'}`;
@@ -2686,11 +2778,24 @@ function appendMessageRow(role, content) {
   }
 
   body.appendChild(contentDiv);
+  attachMessageActions(row, body, role, content);
   row.appendChild(avatar);
   row.appendChild(body);
   thread.appendChild(row);
 
   return row;
+}
+
+let followChat = true;
+let streamFrame = null;
+function renderStreamFrame() {
+  if (!window.requestAnimationFrame) return updateBotBubble(currentBotRawText);
+  if (streamFrame !== null) return;
+  streamFrame = requestAnimationFrame(() => {
+    streamFrame = null;
+    updateBotBubble(currentBotRawText);
+    scrollChatToBottom();
+  });
 }
 
 function updateBotBubble(rawText) {
@@ -2707,18 +2812,27 @@ function updateBotBubble(rawText) {
 
 function finalizeBotBubble(rawText) {
   if (!currentBotBubble) return;
+  if (streamFrame !== null) {
+    cancelAnimationFrame(streamFrame);
+    streamFrame = null;
+  }
   const contentEl = currentBotBubble.querySelector(".bubble-content");
   if (contentEl && window.AegisMarkdown) {
     contentEl.innerHTML = window.AegisMarkdown.renderMarkdown(rawText || "Operation completed.");
   }
+  currentBotBubble.rawMessage = rawText;
   currentBotBubble = null;
   currentBotRawText = "";
+  scrollChatToBottom();
 }
 
-function scrollChatToBottom() {
+function scrollChatToBottom(force = false) {
   const container = document.getElementById("chat-messages");
   if (container) {
+    if (!force && !followChat) return;
+    followChat = true;
     container.scrollTop = container.scrollHeight;
+    document.getElementById("jump-latest").hidden = true;
   }
 }
 
@@ -2749,8 +2863,9 @@ function initLiveActivityTracker() {
   const header = document.getElementById("activity-header");
 
   if (header && tracker) {
+    header.addEventListener("keydown", activateWithKeyboard);
     header.addEventListener("click", () => {
-      tracker.classList.toggle("collapsed");
+      header.setAttribute("aria-expanded", String(!tracker.classList.toggle("collapsed")));
     });
   }
 }
@@ -2764,8 +2879,18 @@ function initProviderSelector() {
 
   providerSelect.addEventListener("change", async () => {
     const selectedProvider = providerSelect.value;
+    if (selectedProvider.startsWith("agent:")) {
+      updateProviderView(selectedProvider);
+      showToast("Try “How much RAM do I have?” or “Remember my favorite color is green.”", "info");
+      return;
+    }
+    if (selectedProvider.startsWith("test:")) {
+      updateProviderView(selectedProvider);
+      showToast("Local test · current prompt only · no tools or session history", "info");
+      return;
+    }
     try {
-      const response = await fetch(`${API_BASE}/providers/switch`, {
+      const response = await localFetch(`${API_BASE}/providers/switch`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ provider: selectedProvider })
@@ -2795,7 +2920,7 @@ function initProviderSelector() {
       }
       try {
         btnAttach.disabled = true;
-        const response = await fetch(`${GGUF_API_BASE}/lora/config`, {
+        const response = await localFetch(`${GGUF_API_BASE}/lora/config`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ action: "attach", path: selectedLora })
@@ -2818,7 +2943,7 @@ function initProviderSelector() {
     btnDetach.addEventListener("click", async () => {
       try {
         btnDetach.disabled = true;
-        const response = await fetch(`${GGUF_API_BASE}/lora/config`, {
+        const response = await localFetch(`${GGUF_API_BASE}/lora/config`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ action: "detach" })
@@ -2852,7 +2977,7 @@ function updateProviderView(activeProvider) {
 
 async function loadGGUFStatus() {
   try {
-    const response = await fetch(`${GGUF_API_BASE}/lora/status`);
+    const response = await localFetch(`${GGUF_API_BASE}/lora/status`);
     if (!response.ok) throw new Error("Failed to fetch GGUF status");
     const status = await response.json();
 
@@ -2907,15 +3032,7 @@ async function loadGGUFStatus() {
    ========================================================================== */
 function initUnifiedActions() {
   const searchInput = document.getElementById("session-search");
-  if (searchInput) {
-    searchInput.addEventListener("input", (e) => {
-      const query = e.target.value.toLowerCase();
-      document.querySelectorAll(".session-item").forEach(item => {
-        const name = item.querySelector(".session-name").textContent.toLowerCase();
-        item.style.display = name.includes(query) ? "flex" : "none";
-      });
-    });
-  }
+  searchInput.addEventListener("input", filterSessions);
 
   const btnCopySessionId = document.getElementById("btn-copy-session-id");
   if (btnCopySessionId) {
@@ -2946,8 +3063,8 @@ function initUnifiedActions() {
   if (btnClearMessages) {
     btnClearMessages.addEventListener("click", () => {
       showConfirmModal("Clear View", "Clear conversation messages from the active view?", () => {
-        const chatMsgs = document.getElementById("chat-messages");
-        if (chatMsgs) chatMsgs.innerHTML = "";
+        if (abortController) return showToast("Stop the current message first", "warning");
+        renderChatHistory([]);
         showToast("View messages cleared", "info");
       });
     });
@@ -2967,15 +3084,19 @@ function initUnifiedActions() {
     btnDeleteAllSessions.addEventListener("click", async () => {
       showConfirmModal("Delete All Sessions", "Are you sure you want to delete ALL sessions? They will be moved to the Trash.", async () => {
         try {
-          const res = await fetch(`${API_BASE}/sessions`);
+          if (abortController) return showToast('Stop the current message first', 'warning');
+          const res = await localFetch(`${API_BASE}/sessions`);
           if (!res.ok) throw new Error("Could not list sessions");
           const { sessions } = await res.json();
           for (const s of sessions) {
-            await fetch(`${API_BASE}/sessions/delete`, {
+            const deleted = await localFetch(`${API_BASE}/sessions/delete`, {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({ sessionId: s.sessionId })
             });
+            if (!deleted.ok) throw new Error('Session deletion failed');
+            forgetSessionUI(s.sessionId);
+            ggufTurns.delete(s.sessionId);
             localStorage.removeItem(`display_name_${s.sessionId}`);
           }
           showToast("All sessions moved to Trash", "info");
@@ -2988,9 +3109,9 @@ function initUnifiedActions() {
     });
   }
 
-  // Keyboard Shortcut: Cmd+N / Ctrl+N
+  // Alt+N also works when the browser reserves Ctrl+N.
   document.addEventListener("keydown", (e) => {
-    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'n') {
+    if ((e.metaKey || e.ctrlKey || e.altKey) && e.key.toLowerCase() === 'n' && !document.querySelector('dialog[open], .aegis-modal-overlay.active')) {
       e.preventDefault();
       const newSessionBtn = document.getElementById("btn-new-session");
       if (newSessionBtn && !newSessionBtn.disabled) newSessionBtn.click();
@@ -2998,60 +3119,49 @@ function initUnifiedActions() {
   });
 }
 
-function initSidebarToggles() {
-  const appContainer = document.getElementById("app-container");
-  if (!appContainer) return;
-
-  const btnToggleLeft = document.getElementById("btn-toggle-left-sidebar");
-  const btnToggleConsoleSidebar = document.getElementById("btn-toggle-console-sidebar");
-  const btnToggleChatInspector = document.getElementById("btn-toggle-chat-inspector") || document.getElementById("btn-toggle-right-sidebar");
-
-  if (localStorage.getItem("left_sidebar_collapsed") === "true") appContainer.classList.add("collapsed-left");
-  if (localStorage.getItem("right_sidebar_collapsed") === "true") appContainer.classList.add("collapsed-right");
-
-  const toggleLeftSidebar = () => {
-    appContainer.classList.toggle("collapsed-left");
-    localStorage.setItem("left_sidebar_collapsed", appContainer.classList.contains("collapsed-left"));
-  };
-
-  if (btnToggleLeft) btnToggleLeft.addEventListener("click", toggleLeftSidebar);
-  if (btnToggleConsoleSidebar) btnToggleConsoleSidebar.addEventListener("click", toggleLeftSidebar);
-
-  if (btnToggleChatInspector) {
-    btnToggleChatInspector.addEventListener("click", () => {
-      appContainer.classList.toggle("collapsed-right");
-      localStorage.setItem("right_sidebar_collapsed", appContainer.classList.contains("collapsed-right"));
-    });
-  }
-}
-
 /* ==========================================================================
    19. LOCAL LORA TRAINING CONTROLLER
    ========================================================================== */
+const trainingHeaders = { "Content-Type": "application/json", "X-Aegis-Training": "1" };
+
+async function refreshSessionModels() {
+  const provider = document.getElementById("provider-select");
+  const response = await localFetch("/api/training/models");
+  if (!response.ok) return;
+  const { base, gguf } = await response.json();
+  if (!provider || !Array.isArray(gguf)) return;
+  const selected = provider.value;
+  provider.querySelectorAll("optgroup[data-tests]").forEach(item => item.remove());
+  const group = document.createElement("optgroup");
+  group.dataset.tests = "local";
+  group.label = "Local test · one prompt";
+  if (base) group.appendChild(new Option("Base · " + base, "test:" + base));
+  for (const file of gguf) group.appendChild(new Option("GGUF · " + file, "test:" + file));
+  if (cachedProviders?.sessionModels) {
+    const agents = document.createElement("optgroup");
+    agents.label = "Local agent · session memory and system tools";
+    if (base) agents.appendChild(new Option("Agent · Base " + base, "agent:" + base));
+    for (const file of gguf) agents.appendChild(new Option("Agent · " + file, "agent:" + file));
+    agents.dataset.tests = "agents";
+    if (agents.children.length) provider.appendChild(agents);
+  }
+  if (group.children.length) provider.appendChild(group);
+  if (/^(test|agent):/.test(selected) && !Array.from(provider.options).some(o => o.value === selected)) {
+    provider.appendChild(new Option("Local test unavailable", selected));
+  }
+  if (selected) provider.value = selected;
+}
+
 async function loadTrainModels() {
   const select = document.getElementById("train-model-select");
   if (!select) return;
-
   try {
-    select.innerHTML = '<option value="" disabled selected>Loading models...</option>';
-    const response = await fetch(`${API_BASE}/models`);
-    if (!response.ok) throw new Error("Failed to load models");
-    const { models } = await response.json();
-
-    select.innerHTML = '';
-    if (models.length === 0) {
-      select.innerHTML = '<option value="" disabled selected>No base models found in models/ directory</option>';
-      return;
-    }
-
-    models.forEach(model => {
-      const opt = document.createElement("option");
-      opt.value = model;
-      opt.textContent = model;
-      select.appendChild(opt);
-    });
-  } catch (err) {
-    select.innerHTML = '<option value="" disabled>Error loading models</option>';
+    const response = await localFetch("/api/training/models");
+    if (!response.ok) throw new Error();
+    const { base } = await response.json();
+    select.replaceChildren(new Option(base || "Install SmolLM2-135M-Instruct first", base || ""));
+  } catch {
+    select.innerHTML = '<option value="">Local trainer unavailable</option>';
   }
 }
 
@@ -3074,6 +3184,11 @@ function initLocalTraining() {
       return;
     }
 
+    const source = document.getElementById("train-file").files[0];
+    if (!source || source.size > 2097152) {
+      showToast("Choose one session JSON file under 2 MiB", "warning");
+      return;
+    }
     btnStart.disabled = true;
 
     const statusIcon = document.getElementById("training-status-icon");
@@ -3087,7 +3202,7 @@ function initLocalTraining() {
     const progressAccuracy = document.getElementById("training-progress-accuracy");
 
     if (statusIcon) statusIcon.textContent = "⚙️";
-    if (statusLabel) statusLabel.textContent = "Preparing sovereign datasets & LoRA layers...";
+    if (statusLabel) statusLabel.textContent = "Preparing one session…";
     if (progressContainer) progressContainer.classList.remove("hidden");
     if (progressBar) progressBar.style.width = "0%";
     if (progressEpoch) progressEpoch.textContent = `Epoch 0 / ${epochs}`;
@@ -3098,10 +3213,11 @@ function initLocalTraining() {
     recordSystemLog("info", "models", "TrainingStarted", `Started LoRA training for ${modelId} (${epochs} epochs)`);
 
     try {
-      const response = await fetch(`${API_BASE}/train`, {
+      const file = JSON.parse(await source.text());
+      const response = await localFetch("/api/training/train", {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ modelId, epochs, learningRate, batchSize, rank, alpha, validationThreshold })
+        headers: trainingHeaders,
+        body: JSON.stringify({ file, modelId, epochs, learningRate, batchSize, rank, alpha, validationThreshold })
       });
 
       if (!response.ok) {
@@ -3111,7 +3227,7 @@ function initLocalTraining() {
 
       const reader = response.body.getReader();
       const decoder = new TextDecoder();
-      let buffer = "";
+      let buffer = "", exported = "";
 
       while (true) {
         const { value, done } = await reader.read();
@@ -3126,8 +3242,9 @@ function initLocalTraining() {
           if (trimmed.startsWith("data: ")) {
             const dataStr = trimmed.slice(5).trim();
             if (!dataStr) continue;
-            try {
+            {
               const parsed = JSON.parse(dataStr);
+              if (parsed.completed) { exported = parsed.gguf; continue; }
               if (parsed.error) throw new Error(parsed.error);
 
               if (parsed.message) {
@@ -3149,14 +3266,16 @@ function initLocalTraining() {
               if (accuracy !== null && progressAccuracy) progressAccuracy.textContent = `${(accuracy * 100).toFixed(2)}%`;
 
               if (statusLabel) statusLabel.textContent = `Training Epoch ${epoch} of ${total}...`;
-            } catch (e) {}
+            }
           }
         }
       }
 
+      if (!exported) throw new Error("Trainer ended without exporting a model");
+      refreshSessionModels().catch(console.error);
       if (statusIcon) statusIcon.textContent = "🏆";
       if (statusLabel) statusLabel.textContent = "Training Completed Successfully!";
-      if (statusSub) statusSub.textContent = "LoRA adapter generated and saved.";
+      if (statusSub) statusSub.textContent = "Saved " + exported + " · select GGUF in the chat provider menu";
       showToast("LoRA training completed successfully!", "success");
       recordSystemLog("info", "models", "TrainingComplete", `LoRA training finished for ${modelId}`);
     } catch (err) {
@@ -3182,3 +3301,147 @@ window.AegisChat = {
     }
   }
 };
+
+// A LAN response is untrusted. Only render plain text, never peer-supplied markup.
+;(() => {
+  const view = document.getElementById('lan-view');
+  if (!view) return;
+  const notice = document.getElementById('lan-notice');
+  let loading = false, pending = false, last = '';
+  const received = new Set();
+  const results = new Map();
+  function sessionResults() {
+    const box=document.getElementById('session-peer-results');
+    if (!box) return;
+    const result=results.get(current());
+    box.hidden=!result;
+    box.style.display=result?'grid':'none';
+    if (box.dataset.job===(result?.id||'')) return;
+    box.dataset.job=result?.id||'';
+    box.replaceChildren();
+    if (result) {
+      add(box,'span','Latest peer result','meta-label');
+      add(box,'span',result.summary,'meta-value');
+      add(box,'small',result.peer).style.overflowWrap='anywhere';
+    }
+  }
+  function summary(r,kind) {
+    return kind==='resources' ?
+      r.cpuCount+' logical CPUs · '+r.freeMiB+' / '+r.totalMiB+' MiB RAM free · '+Math.round(r.diskFreeMiB/1024)+' GiB disk free · '+
+      (r.gpuFreeMiB==null?'GPU unavailable':r.gpuFreeMiB+' MiB GPU free · '+(r.gpuLoad??'—')+'% GPU load') :
+      r.words+' words · '+r.characters+' characters · '+r.lines+' lines';
+  }
+  const current = () => activeSessionId || 'desktop';
+  async function request(op,id,extra={}) {
+    const response = await fetch('/api/lan', {
+      method:'POST', headers:{'Content-Type':'application/json','X-Aegis-LAN':'1'},
+      body:JSON.stringify({op,id,session:current(),...extra})
+    });
+    if (!response.ok) throw Error('Device controls unavailable. Restart the dashboard after upgrading.');
+    const data = await response.json();
+    if (data.error) throw Error(data.error);
+    return data;
+  }
+  function add(parent,tag,text,cls='') {
+    const el=document.createElement(tag);
+    el.className=cls;
+    el.textContent=text;
+    parent.append(el);
+    return el;
+  }
+  function button(parent,label,op,id,extra) {
+    const btn=add(parent,'button',label,'btn-secondary-action');
+    btn.type='button';
+    btn.onclick=async () => {
+      btn.disabled=true;
+      notice.textContent=op==='connect'?'Waiting for approval on the other computer…':'Updating…';
+      try {
+        const result=await request(op,id,extra);
+        notice.textContent=result.message;
+        if (op==='resources') pending=true;
+      } catch(e) {notice.textContent=e.message;}
+      finally {btn.disabled=false;last='';refresh();}
+    };
+  }
+  function render(data) {
+    const jobs=data.jobs || [];
+    const running=j=>['waiting','running','reconnecting'].includes(j.state);
+    pending=jobs.some(running);
+    for (const j of jobs) {
+      if (j.state==='completed' && !received.has(j.id)) {
+        received.add(j.id);
+        if (received.size>100) received.delete(received.values().next().value);
+        if ((results.get(j.session)?.started ?? 0) < j.started)
+          results.set(j.session,{id:j.id,started:j.started,peer:j.peer,summary:summary(j.result,j.kind)});
+        recordSystemLog('info','network','PeerTaskCompleted',j.kind+' completed on '+j.peer,j.session,j.result);
+      }
+    }
+    sessionResults();
+    const digest=JSON.stringify([current(),data.offline,data.owned,data.me,data.question,data.restore,data.attached,
+      data.peers?.map(({lastSeen,...peer})=>peer),jobs]);
+    if (digest===last) return;
+    last=digest;
+    const focused=view.contains(document.activeElement) ? [...view.querySelectorAll('button')].indexOf(document.activeElement) : -1;
+    view.replaceChildren();
+    const header=add(view,'div','','lan-row');
+    if (data.offline || !data.me) {
+      add(header,'strong',data.owned?'Starting discovery…':'Discovery off');
+      button(header,data.owned?'Stop':'Start discovery',data.owned?'stop':'start');
+      return;
+    }
+    add(header,'strong',data.attached?'Discovery on · Runtime attached':'Discovery on · Direct tasks available');
+    if (data.owned) button(header,'Stop discovery','stop');
+    add(view,'code',data.me);
+    if (data.owned) button(view,data.restore?'Disable discovery on dashboard startup':'Resume discovery on dashboard startup','restore',undefined,{enable:!data.restore});
+    if (data.question) {
+      const prompt=add(view,'div','','lan-item lan-request');
+      add(prompt,'strong',data.question.label);
+      const actions=add(prompt,'div','','lan-row');
+      button(actions,'Approve','yes',data.question.key);
+      button(actions,'Decline','no',data.question.key);
+    }
+    if (!data.peers.length) add(view,'p',data.interfaces?'No devices found. Start discovery on the other computer. Check private firewall permissions, guest Wi-Fi isolation and VPN settings.':'No active IPv4 network interface. Connect to a private network and restart discovery.');
+    const connected=data.peers.filter(p=>p.connected);
+    if (connected.length>1) button(view,'Check least busy device','resources','auto');
+    for (const peer of data.peers) {
+      const row=add(view,'div','','lan-item');
+      const state=peer.connected?'Connected':peer.nearby?'Nearby':'Offline';
+      add(row,'strong',[state,peer.remembered?'Remembered':'',peer.paused?'Reconnect paused':'',
+        peer.latency==null?'':peer.latency+' ms'].filter(Boolean).join(' · '));
+      add(row,'code',peer.id);
+      const actions=add(row,'div','','lan-row');
+      if (peer.connected) {
+        button(actions,'Request resources','resources',peer.id);
+        if (!peer.remembered) button(actions,'Remember','remember',peer.id);
+        button(actions,'Disconnect','disconnect',peer.id);
+      } else if (peer.nearby) button(actions,'Connect','connect',peer.id);
+      if (peer.remembered) button(actions,'Forget','forget',peer.id);
+    }
+    if (data.peers.length) add(view,'p','Remember on both devices for automatic reconnection. Each task still needs approval.');
+    const mine=jobs.filter(j=>j.session===current());
+    if (mine.length) add(view,'h4','Tasks for this session');
+    for (const job of mine) {
+      const row=add(view,'div','','lan-item');
+      add(row,'strong',job.kind+' · '+job.state+' · attempt '+job.attempt);
+      add(row,'code',job.peer);
+      if (running(job)) {
+        const bar=add(row,'progress','');
+        bar.max=100;bar.value=job.progress;
+        button(row,'Cancel','cancel',job.id);
+      }
+      const r=job.result;
+      if (r) add(row,'p',summary(r,job.kind));
+    }
+    if (focused>=0) view.querySelectorAll('button')[focused]?.focus({preventScroll:true});
+  }
+  async function refresh() {
+    if (loading || (!view.getClientRects().length && !pending)) return;
+    loading=true;
+    try {render(await request('inspect'));}
+    catch(e) {notice.textContent=e.message;}
+    finally {loading=false;}
+  }
+  document.querySelector('[data-settings-tab="networking"]')?.addEventListener('click',()=>setTimeout(refresh,0));
+  document.addEventListener('aegis-session-selected', sessionResults);
+  setInterval(refresh,4000);
+})();

@@ -1,5 +1,7 @@
 import type { Command } from 'commander';
 type Action = {
+    kind?: string;
+    session?: string;
     op: string;
     id?: string;
     message?: string;

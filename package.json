@@ -1,6 +1,10 @@
 {
   "name": "aegis-monorepo",
   "type": "module",
+  "scripts": {
+    "verify": "node tests/verify.mjs",
+    "typecheck": "node tests/verify.mjs --types"
+  },
   "workspaces": [
     "apps/*",
     "packages/*",

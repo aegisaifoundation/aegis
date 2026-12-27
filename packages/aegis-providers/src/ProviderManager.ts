@@ -1,4 +1,4 @@
-import { Provider, ChatMessage } from './Provider.js';
+import { Provider, ChatMessage, ChatOptions } from './Provider.js';
 import { providerLoader } from './ProviderLoader.js';
 import { providerRegistry } from './ProviderRegistry.js';
 import { ProviderState } from './ProviderState.js';
@@ -146,13 +146,13 @@ export class ProviderManager {
     }
   }
 
-  async *streamChat(messages: ChatMessage[]): AsyncGenerator<string> {
+  async *streamChat(messages: ChatMessage[], options?: ChatOptions): AsyncGenerator<string> {
     const providerName = this.getActiveProviderName();
     eventBus.emit('inference_started', { provider: providerName, messages });
     eventBus.emit('streaming_started', { provider: providerName });
 
     try {
-      const stream = this.provider.streamChat(messages);
+      const stream = this.provider.streamChat(messages, options);
       let content = '';
       for await (const chunk of stream) {
         content += chunk;
@@ -163,6 +163,7 @@ export class ProviderManager {
     } catch (err: any) {
       eventBus.emit('inference_completed', { provider: providerName, success: false, error: err.message });
       
+      options?.signal?.throwIfAborted();
       // Fallback routing
       if (this.allowProviderFallback && this.fallbackProviderName !== this.activeProviderName) {
         const fallback = providerRegistry.get(this.fallbackProviderName);
@@ -171,7 +172,7 @@ export class ProviderManager {
           eventBus.emit('inference_started', { provider: this.fallbackProviderName, messages, fallback: true });
           eventBus.emit('streaming_started', { provider: this.fallbackProviderName });
           try {
-            const stream = fallback.streamChat(messages);
+            const stream = fallback.streamChat(messages, options);
             let content = '';
             for await (const chunk of stream) {
               content += chunk;
@@ -190,16 +191,17 @@ export class ProviderManager {
     }
   }
 
-  async generate(prompt: string): Promise<string> {
+  async generate(prompt: string, signal?: AbortSignal): Promise<string> {
     const providerName = this.getActiveProviderName();
     eventBus.emit('inference_started', { provider: providerName, prompt });
     try {
-      const response = await this.provider.generate(prompt);
+      const response = await this.provider.generate(prompt, signal);
       eventBus.emit('inference_completed', { provider: providerName, success: true, responseLength: response.length });
       return response;
     } catch (err: any) {
       eventBus.emit('inference_completed', { provider: providerName, success: false, error: err.message });
       
+      signal?.throwIfAborted();
       // Fallback routing
       if (this.allowProviderFallback && this.fallbackProviderName !== this.activeProviderName) {
         const fallback = providerRegistry.get(this.fallbackProviderName);
@@ -207,7 +209,7 @@ export class ProviderManager {
           console.warn(`[ProviderManager] Active provider '${providerName}' failed. Falling back to '${this.fallbackProviderName}'...`);
           eventBus.emit('inference_started', { provider: this.fallbackProviderName, prompt, fallback: true });
           try {
-            const response = await fallback.generate(prompt);
+            const response = await fallback.generate(prompt, signal);
             eventBus.emit('inference_completed', { provider: this.fallbackProviderName, success: true, responseLength: response.length });
             return response;
           } catch (fallbackErr: any) {

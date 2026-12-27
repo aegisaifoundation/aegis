@@ -105,10 +105,10 @@
       this.render();
     }
 
-    onToolFinished(toolName, output) {
+    onToolFinished(toolName, output, failed = false) {
       const step = this.currentToolStep || this.steps.slice().reverse().find(s => s.toolName === toolName && s.status === 'running');
       if (step) {
-        step.status = 'completed';
+        step.status = failed ? 'failed' : 'completed';
         const dur = Date.now() - (step.startTime || Date.now());
         step.duration = dur;
         if (output) {
@@ -128,23 +128,24 @@
         status: 'failed',
         timestamp: Date.now()
       });
-      this.completeExecution();
+      this.completeExecution('failed');
     }
 
-    completeExecution() {
+    completeExecution(outcome = 'completed') {
+      if (!this.isExecuting) return;
       if (this.timerInterval) clearInterval(this.timerInterval);
       this.isExecuting = false;
       this.totalDurationMs = Date.now() - (this.startTime || Date.now());
 
-      // Mark all remaining running steps as completed
+      // Close each step once, preserving errors and interruptions.
       this.steps.forEach(s => {
-        if (s.status === 'running') s.status = 'completed';
+        if (s.status === 'running') s.status = outcome === 'completed' ? 'completed' : 'failed';
       });
 
       this.addStep({
         id: 'step-idle',
         label: 'Ready for next instruction',
-        detail: 'Turn completed successfully',
+        detail: outcome === 'cancelled' ? 'Stop requested' : outcome === 'failed' ? 'Request failed' : 'Turn completed successfully',
         status: 'idle',
         timestamp: Date.now()
       });

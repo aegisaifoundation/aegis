@@ -1,3 +1,4 @@
+import { manage, managementBusy } from './Management.js';
 import http from 'http';
 import fs from 'fs/promises';
 import { existsSync } from 'fs';
@@ -50,6 +51,25 @@ export async function startApiServer({ getStatus, requestShutdown, port = PORT }
                     res.end(JSON.stringify({ error: 'Invalid JSON body' }));
                     return;
                 }
+            }
+            if (pathname === '/api/manage' && req.method === 'POST') {
+              res.setHeader('Content-Type', 'application/json');
+              if (req.headers.origin) {
+                res.writeHead(403);
+                return res.end(JSON.stringify({error:'CLI only'}));
+              }
+              try {
+                const result = await manage(parsedBody.ticket);
+                return res.end(JSON.stringify(result));
+              } catch {
+                res.writeHead(409);
+                return res.end(JSON.stringify({error:'Invalid management request or agent busy'}));
+              }
+            }
+            if (req.method === 'POST' && (managementBusy() || (pathname === '/api/chat' &&
+                existsSync(path.join(workspaceManager.getWorkspacePath(), '.aegis/management/paused'))))) {
+              res.writeHead(409);
+              return res.end(JSON.stringify({error:'Agent paused or importing history'}));
             }
             // Endpoint: GET /api/health
             if (pathname === '/api/health' && req.method === 'GET') {
@@ -345,6 +365,7 @@ export async function startApiServer({ getStatus, requestShutdown, port = PORT }
                 res.writeHead(200);
                 res.end(JSON.stringify({
                     active: providerManager.getActiveProviderName(),
+                    sessionModels: serviceRegistry.has('agent') && !!serviceRegistry.get('agent').supportsSessionModels,
                     list: providerRegistry.listNames()
                 }));
                 return;
@@ -373,7 +394,22 @@ export async function startApiServer({ getStatus, requestShutdown, port = PORT }
             }
             // Endpoint: POST /api/chat
             if (pathname === '/api/chat' && req.method === 'POST') {
-                const { message } = parsedBody;
+                const { message, sessionModel } = parsedBody;
+                if (sessionModel !== undefined) {
+                    const port = process.env.AEGIS_DESKTOP_PORT || '5001';
+                    const origin = req.headers.origin;
+                    const hosts = ['127.0.0.1', 'localhost'];
+                    if (!hosts.some(host => req.headers.host === host + ':' + req.socket.localPort) ||
+                        (origin && !hosts.some(host => origin === 'http://' + host + ':' + port))) {
+                        res.writeHead(403);
+                        return res.end();
+                    }
+                    if (typeof message !== 'string' || typeof sessionModel !== 'string' ||
+                        !/^(local-actions|SmolLM2-135M-Instruct|smol-[a-f0-9]{12}\.gguf)$/.test(sessionModel)) {
+                        res.writeHead(400);
+                        return res.end();
+                    }
+                }
                 if (!message) {
                     res.setHeader('Content-Type', 'application/json');
                     res.writeHead(400);
@@ -428,7 +464,7 @@ export async function startApiServer({ getStatus, requestShutdown, port = PORT }
                     eventBus.off('execution_completed', onCompleted);
                 };
                 // Run the agent executor
-                runtimeExecutor.execute(message).catch((err) => {
+                runtimeExecutor.execute(message, { sessionModel }).catch((err) => {
                     sendEvent('runtime_error', { error: err.message || String(err) });
                     cleanup();
                     res.end();

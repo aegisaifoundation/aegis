@@ -270,4 +270,14 @@ def main():
         sys.stdout.flush()
 
 if __name__ == "__main__":
-    main()
+    if len(sys.argv) == 1:
+        main()
+    else:
+        # Windows embedded Python omits the script directory from its isolated path.
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import session_training
+        try:
+            session_training.cli()
+        except Exception as exc:
+            session_training.emit(error=str(exc))
+            sys.exit(1)

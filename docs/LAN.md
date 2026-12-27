@@ -2,6 +2,14 @@
 
 Install the same updated setup.exe separately on each x64 Windows computer. Open a new terminal after installation. The installer includes Node.js and embedded Python. Desktop chat separately needs Ollama and its configured model. Optional PyTorch and transformer libraries are not bundled. To use your own Python environment set AEGIS_PYTHON to its full python.exe path before launching the CLI.
 
+## Dashboard setup
+
+Open Settings → Networking & APIs and start discovery on both PCs. Compare the full IDs, choose Connect on one PC and approve on the other. Leave this pane open for new requests. If discovery is running in a terminal, leave it open. The dashboard stops only discovery it owns.
+
+Choose Remember on both PCs to enable automatic reconnection. This remembers the certificate identity and leaves engine trust session-only. Forget revokes the local permission and closes the connection. Disconnect pauses automatic reconnection for this discovery session. Resume discovery on dashboard startup is optional. After a reboot, start AEGIS to resume discovery. Windows sign-in by itself does not launch the agent.
+
+Request resources for an approved snapshot. Disk free space refers to the workspace volume. GPU readings use the first NVIDIA GPU when the system utility is available. See the [task examples](AEGIS-COMMANDS.md#lan-and-approved-peer-tasks). Both sides enforce their tool policy. Denying SystemTool blocks resource requests and denying TextStats blocks text counts. The new peer jobs are read-only. They do not run shell commands or distribute LLM inference.
+
 ## Connect two computers
 
 1. Join the same trusted private IPv4 subnet. On both computers run `aegis runtime find node`. Keep these terminals open. If Windows prompts, allow the bundled node.exe on private networks only.

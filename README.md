@@ -3,6 +3,8 @@
 
 **AEGIS 1.0.0 for Windows x64** · [Download setup.exe](https://github.com/aegisaifoundation/aegis/raw/refs/heads/main/release/setup.exe) · [SHA-256](release/setup.exe.sha256)
 
+[CLI command reference and examples](docs/AEGIS-COMMANDS.md) · [Verification report](docs/AEGIS-VERIFICATION.md)
+
 Start with the [beginner's guide](docs/BEGINNERS.md) or see the [LAN setup and engine integration guide](docs/LAN.md).
 
 > **Building Intelligence Through Connection.**  
