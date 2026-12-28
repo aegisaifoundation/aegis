@@ -78,7 +78,7 @@ Use the printed job ID even if it begins with smol-. That prefix is shared for c
 
 ## Windows setup and maintenance
 
-Use the test branch installer on each computer. Stop discovery and close running work first. Start a new PowerShell window after installation. The test installer uses the test branch for application updates. To install a checked local copy instead, place the matching setup.exe.sha256 next to setup.exe. Only use trusted files.
+Use the main branch installer on each computer. Stop discovery and close running work first. Start a new PowerShell window after installation. The main installer uses the main branch for application updates. To install a checked local copy instead, place the matching setup.exe.sha256 next to setup.exe. Only use trusted files.
 
 ~~~powershell
 aegis agent stop
@@ -173,7 +173,7 @@ aegis security audit
 | `aegis setup` | New | Initialize missing management folders without overwriting current settings |
 | `aegis status` | New | Report installation paths, resource usage and service availability |
 | `aegis troubleshoot` | New | Combine system, capability and ML dependency checks |
-| `aegis update [packageId] [--check] [--yes] [--file <path>] [--version <ver>] [--repo <repoId>]` | Existing | Update Windows AEGIS from test, or update a named package |
+| `aegis update [packageId] [--check] [--yes] [--file <path>] [--version <ver>] [--repo <repoId>]` | Existing | Update Windows AEGIS from main, or update a named package |
 | `aegis verify <packageId>` | Existing | Verify integrity and signature of an installed package |
 | `aegis version` | New | Print the CLI version |
 

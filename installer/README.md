@@ -6,9 +6,9 @@ Open a new terminal, run `aegis --version` and follow the [two-computer LAN guid
 
 Use `--install-dir "D:\AEGIS" --no-path --no-shortcut` to install without registering the launcher or shortcut. Run D:\AEGIS\bin\aegis.cmd directly. To unregister PATH and Start menu integration while retaining the installation and workspace, run the installed install.ps1 with -Uninstall -InstallDir and the installation directory.
 
-## Maintenance on the test branch
+## Maintenance on the main branch
 
-Stop discovery, then run `aegis agent stop` and `aegis runtime stop`. Select the same folder in setup to upgrade an earlier installation. After this upgrade, use `aegis update --check` to verify the test build or `aegis update` to install it. Named package updates still use `aegis update <packageId>`.
+Stop discovery, then run `aegis agent stop` and `aegis runtime stop`. Select the same folder in setup to upgrade an earlier installation. After this upgrade, use `aegis update --check` to verify the main build or `aegis update` to install it. Named package updates still use `aegis update <packageId>`.
 
 Run `aegis-uninstall` for instructions. Back up important data outside the installation first. From another folder, run `aegis-uninstall --purge` to remove the installation including local keys, sessions, models and settings. External data and backups stay in place.
 

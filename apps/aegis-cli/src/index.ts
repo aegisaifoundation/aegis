@@ -196,7 +196,7 @@ async function updateApplication(options:{file?:string;check?:boolean;yes?:boole
     throw Error('Run this command from a Windows installation, not a checkout.');
   if (!options.check && (await pingRuntime() || await new DesktopAgent(repoRoot,workspaceManager.getWorkspacePath()).status()))
     throw Error('Close discovery, then run aegis agent stop and aegis runtime stop before updating.');
-  const base='https://raw.githubusercontent.com/aegisaifoundation/aegis/test/release/setup.exe';
+  const base='https://raw.githubusercontent.com/aegisaifoundation/aegis/main/release/setup.exe';
   async function download(url:string) {
     const response=await fetch(url,{redirect:'error',signal:AbortSignal.timeout(900000)});
     if(!response.ok) throw Error('Update download failed: HTTP '+response.status);
@@ -230,7 +230,7 @@ async function updateApplication(options:{file?:string;check?:boolean;yes?:boole
 
 program
   .command('update [packageId]')
-  .description('Update Windows AEGIS from test, or update a named package')
+  .description('Update Windows AEGIS from main, or update a named package')
   .option('--check','Verify the full installer without launching it')
   .option('--yes','Install the application without showing the wizard')
   .option('--file <path>','Use a trusted local installer and its adjacent .sha256 file')
