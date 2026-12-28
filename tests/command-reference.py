@@ -8,9 +8,10 @@ import re
 root = Path(__file__).resolve().parents[1]
 guide = root / 'docs/AEGIS-COMMANDS.md'
 inventory = json.loads(subprocess.check_output(['node','apps/aegis-cli/dist/index.js','commands','--json'],cwd=root))
-new = set(json.loads((root/'apps/aegis-cli/management/catalog.json').read_text())) | {'commands','version','runtime restart','runtime reload'}
+management = set(json.loads((root/'apps/aegis-cli/management/catalog.json').read_text()))
+new = management | {'commands','version','runtime restart','runtime reload'}
 source_only = set()
-new.update({'lan inspect','lan answer','lan remember','lan forget','task run','task list','task cancel'})
+new.update({'node name','task events','lan ask','lan inspect','lan answer','lan remember','lan forget','task run','task list','task cancel'})
 names = {r['route'] for r in inventory}
 assert len(names) == len(inventory) and new <= names and source_only <= names
 if '--installed' in sys.argv:
@@ -25,7 +26,7 @@ for row in inventory:
     group=route.split()[0] if ' ' in route else 'core'
     kind='Source' if route in source_only else 'New' if route in new else 'Existing'
     usage=row['usage'].replace('|',r'\|')
-    if route in new:
+    if route in management:
         usage=' '.join(re.sub(r'(?<!\S)([a-z_]+)(?!\S)',r'<\1>',usage).split())
     invocation=('aegis '+route+' '+usage).strip()
     detail=row['description'] or labels[route]

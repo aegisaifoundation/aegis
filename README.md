@@ -1,7 +1,7 @@
 # AEGIS
 ### Autonomous Emergent General Intelligence System
 
-**AEGIS 1.0.0 for Windows x64** · [Download setup.exe](https://github.com/aegisaifoundation/aegis/raw/refs/heads/main/release/setup.exe) · [SHA-256](release/setup.exe.sha256)
+**AEGIS 1.0.0 for Windows x64** · [Download setup.exe](https://github.com/aegisaifoundation/aegis/raw/refs/heads/test/release/setup.exe) · [SHA-256](release/setup.exe.sha256)
 
 [CLI command reference and examples](docs/AEGIS-COMMANDS.md) · [Verification report](docs/AEGIS-VERIFICATION.md)
 

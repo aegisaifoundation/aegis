@@ -283,3 +283,10 @@ dialog.aegis-modal-overlay::backdrop { background: #04070dbd }
 #lan-view button {width:fit-content;max-width:100%;white-space:normal}
 #lan-view progress {accent-color:var(--accent-blue);width:100%}
 #lan-notice:not(:empty) {margin-top:10px}
+
+#page-network {overflow-y:auto}
+#network-mount {max-width:950px;margin:0 auto}
+#device-profile {display:grid;gap:8px;padding:14px;background:var(--bg-dark-1);border:1px solid var(--bg-dark-4);border-radius:10px;margin:14px 0;font-size:13px;overflow-wrap:anywhere}
+#device-profile .lan-row {display:flex;gap:8px;flex-wrap:wrap}
+#device-label {flex:1;min-width:120px}
+#device-note {color:var(--text-muted)}

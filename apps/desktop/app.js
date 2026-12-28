@@ -244,6 +244,7 @@ function handleRoute() {
     "#/logs": "page-logs",
     "#/alerts": "page-alerts",
     "#/trash": "page-trash",
+    "#/network": "page-network",
     "#/settings": "page-settings"
   };
 
@@ -349,6 +350,7 @@ function updateConsoleBreadcrumb(pageId) {
     "page-logs": "Audit Logs",
     "page-alerts": "System Health Alerts",
     "page-trash": "Trash & Purge",
+    "page-network": "Network devices",
     "page-settings": "Settings"
   };
   if (titleEl) {
@@ -371,6 +373,7 @@ function updateBreadcrumb(pageId) {
     "page-logs": ["System Console", "Audit Logs"],
     "page-alerts": ["System Console", "System Health Alerts"],
     "page-trash": ["System Console", "Trash & Purge"],
+    "page-network": ["System Console", "Network devices"],
     "page-settings": ["System Console", "Settings"]
   };
 
@@ -2533,6 +2536,21 @@ async function sendMessage() {
   const providerSelect = document.getElementById("provider-select");
   const currentProvider = providerSelect ? providerSelect.value : cachedProviders.active;
 
+  if (window.aegisPeerQuestion && /\b(connected (?:devices|computers|laptops)|are connected|(?:network|remote|peer) tasks|second laptop|other computer|words on|(?:check|show|get) [a-z0-9_.-]+(?:'s)? (?:resources|hardware|gpu|ram|cpu)|(?:resources|hardware|gpu|ram|cpu)(?: usage)? (?:on|for|of))\b/i.test(text)) {
+    try {
+      const answer=await window.aegisPeerQuestion(text);
+      if(answer!=null) {
+        finalizeBotBubble(answer);
+        finishGeneration();
+        return;
+      }
+    } catch(e) {
+      finalizeBotBubble(e.message);
+      finishGeneration();
+      return;
+    }
+  }
+
   if (currentProvider?.startsWith("test:")) {
     try {
       const response = await localFetch("/api/training/chat", {
@@ -3307,6 +3325,24 @@ window.AegisChat = {
   const view = document.getElementById('lan-view');
   if (!view) return;
   const notice = document.getElementById('lan-notice');
+  const mount=()=>{
+    const target=document.getElementById(location.hash==='#/network'?'network-mount':'settings-pane-networking');
+    target.prepend(document.getElementById('lan-devices'));
+    setTimeout(refresh,0);
+  };
+  window.addEventListener('hashchange',mount);
+  mount();
+  const labelInput=document.getElementById('device-label');
+  async function changeLabel(name) {
+    try {
+      const data=await request('name',undefined,{name});
+      notice.textContent=data.name?'Sharing '+data.name:'Device name hidden';
+      labelInput.value='';
+      await refresh();
+    } catch(e) {notice.textContent=e.message;}
+  }
+  document.getElementById('device-profile').onsubmit=e=>{e.preventDefault();changeLabel(labelInput.value.trim());};
+  document.getElementById('device-clear').onclick=()=>changeLabel('');
   let loading = false, pending = false, last = '';
   const received = new Set();
   const results = new Map();
@@ -3349,6 +3385,11 @@ window.AegisChat = {
     parent.append(el);
     return el;
   }
+  window.aegisPeerQuestion=async text=>{
+    const answer=await request('ask',undefined,{text});
+    if(answer.message?.startsWith('Requested approval')) pending=true;
+    return answer.message;
+  };
   function button(parent,label,op,id,extra) {
     const btn=add(parent,'button',label,'btn-secondary-action');
     btn.type='button';
@@ -3364,8 +3405,10 @@ window.AegisChat = {
     };
   }
   function render(data) {
+    document.getElementById('device-local').textContent='This computer · '+(data.profile?.hostname||'Local')+
+      (data.profile?.name?' · Shared as '+data.profile.name:' · Name hidden');
     const jobs=data.jobs || [];
-    const running=j=>['waiting','running','reconnecting'].includes(j.state);
+    const running=j=>['queued','waiting','running','reconnecting'].includes(j.state);
     pending=jobs.some(running);
     for (const j of jobs) {
       if (j.state==='completed' && !received.has(j.id)) {
@@ -3406,7 +3449,7 @@ window.AegisChat = {
     for (const peer of data.peers) {
       const row=add(view,'div','','lan-item');
       const state=peer.connected?'Connected':peer.nearby?'Nearby':'Offline';
-      add(row,'strong',[state,peer.remembered?'Remembered':'',peer.paused?'Reconnect paused':'',
+      add(row,'strong',[peer.name||'Unnamed device',state,peer.remembered?'Remembered':'',peer.paused?'Reconnect paused':'',
         peer.latency==null?'':peer.latency+' ms'].filter(Boolean).join(' · '));
       add(row,'code',peer.id);
       const actions=add(row,'div','','lan-row');
@@ -3431,6 +3474,11 @@ window.AegisChat = {
       }
       const r=job.result;
       if (r) add(row,'p',summary(r,job.kind));
+    }
+    const timeline=(data.events||[]).filter(e=>e.session===current());
+    if(timeline.length) {
+      add(view,'h4','Task events');
+      for(const event of timeline.slice(0,6)) add(view,'small',new Date(event.time).toLocaleTimeString()+' · '+event.kind+' · '+event.state+' · '+event.peer.slice(-8));
     }
     if (focused>=0) view.querySelectorAll('button')[focused]?.focus({preventScroll:true});
   }

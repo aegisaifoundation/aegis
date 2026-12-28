@@ -2,6 +2,7 @@
 import { registerManagement } from './management.js';
 import { Command } from 'commander';
 import fs from 'fs';
+import os from 'node:os';
 import path from 'path';
 import net from 'net';
 import crypto from 'crypto';
@@ -12,7 +13,7 @@ import { PackageManager } from '@aegis/package-manager';
 import { CURRENT_IPC_VERSION, getIpcPath, workspaceManager } from '@aegis/runtime';
 import { registerAgentCommands } from './agent.js';
 import { DesktopAgent } from './desktop.js';
-import { control, registerLan } from './lan.js';
+import { control, registerLan, deviceName } from './lan.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -188,13 +189,56 @@ program
     }
   });
 
+async function updateApplication(options:{file?:string;check?:boolean;yes?:boolean}) {
+  if (process.platform!=='win32') throw Error('Windows setup is required.');
+  const marker=path.join(repoRoot,'.aegis-install.json');
+  if (!options.check && (!fs.existsSync(marker) || fs.existsSync(path.join(repoRoot,'.git'))))
+    throw Error('Run this command from a Windows installation, not a checkout.');
+  if (!options.check && (await pingRuntime() || await new DesktopAgent(repoRoot,workspaceManager.getWorkspacePath()).status()))
+    throw Error('Close discovery, then run aegis agent stop and aegis runtime stop before updating.');
+  const base='https://raw.githubusercontent.com/aegisaifoundation/aegis/test/release/setup.exe';
+  async function download(url:string) {
+    const response=await fetch(url,{redirect:'error',signal:AbortSignal.timeout(900000)});
+    if(!response.ok) throw Error('Update download failed: HTTP '+response.status);
+    return Buffer.from(await response.arrayBuffer());
+  }
+  const bytes=options.file?fs.readFileSync(options.file):await download(base);
+  const checksum=(options.file?fs.readFileSync(options.file+'.sha256'):await download(base+'.sha256')).toString().trim().split(/\s+/)[0];
+  const actual=crypto.createHash('sha256').update(bytes).digest('hex');
+  if(checksum.toLowerCase()!==actual || bytes.toString('ascii',0,2)!=='MZ') throw Error('Installer integrity check failed.');
+  console.log('Verified setup.exe SHA-256 '+actual);
+  if(options.check) return;
+  const registration=JSON.parse(fs.readFileSync(marker,'utf8').replace(/^\uFEFF/,''));
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'aegis-update-'));
+  const exe=path.join(dir,'setup.exe');
+  try {
+    fs.writeFileSync(exe,bytes,{flag:'wx'});
+    const args=['--install-dir',repoRoot];
+    if(!registration.path) args.push('--no-path');
+    if(!registration.shortcut) args.push('--no-shortcut');
+    if(options.yes) args.push('--silent');
+    const child=spawn(exe,args,{stdio:'inherit',cwd:dir});
+    const [code]=await once(child,'close');
+    if(code===2) return console.log('Update cancelled.');
+    if(code!==0) throw Error('Update failed. Close all AEGIS processes and retry setup.exe.');
+    console.log('Application updated. Run aegis agent start.');
+  } finally {
+    if(fs.existsSync(exe)) fs.unlinkSync(exe);
+    fs.rmdirSync(dir);
+  }
+}
+
 program
-  .command('update <packageId>')
-  .description('Update an installed package')
+  .command('update [packageId]')
+  .description('Update Windows AEGIS from test, or update a named package')
+  .option('--check','Verify the full installer without launching it')
+  .option('--yes','Install the application without showing the wizard')
+  .option('--file <path>','Use a trusted local installer and its adjacent .sha256 file')
   .option('-v, --version <ver>', 'Target update version')
   .option('-r, --repo <repoId>', 'Repository source ID')
   .action(async (packageId, options) => {
     try {
+      if (!packageId) return await updateApplication(options);
       console.log(`[CLI] Updating package "${packageId}"...`);
       const txId = await getPackageManager().updatePackage(packageId, {
         version: options.version,
@@ -547,6 +591,9 @@ engine
 
 // ─── 5. NODE COMMANDS ───
 const nodeCmd = program.command('node').description('Manage peer nodes, connection requests, and discovery');
+nodeCmd.command('name [label]').description('Show local hostname, publish a LAN label or clear with --clear')
+  .option('--clear','Stop advertising the friendly name')
+  .action((label,opts)=>console.log(JSON.stringify(deviceName(workspaceManager.getWorkspacePath(),opts.clear?'':label))));
 
 for (const [op, description] of [
   ['resources', 'Ask a peer for logical CPU count and free memory'],

@@ -35,6 +35,10 @@ async function dashboard(name) {
 }
 try {
   const a=await dashboard('A'), b=await dashboard('B');
+  await a.page.evaluate(()=>location.hash='#/network');
+  await a.page.locator('#device-label').fill('Desk-PC');
+  await a.page.getByRole('button',{name:'Share name'}).click();
+  await a.page.locator('#device-local').filter({hasText:'Desk-PC'}).waitFor();
   const connect=a.button('Connect');
   await connect.first().waitFor();
   const bid=(await b.page.locator('#lan-view > code').innerText()).trim();

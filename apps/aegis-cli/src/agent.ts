@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import { networkAsk } from './lan.js';
 import path from 'node:path';
 import type { Command } from 'commander';
 
@@ -168,6 +169,8 @@ export function registerAgentCommands(program: Command, control: AgentControl): 
   agent.command('chat <message...>').alias('ask').description('Send a message and stream the Agent reply').action(async (words: string[]) => {
     const message = words.join(' ').trim();
     if (!message) throw new Error('Enter a message for the Agent.');
+    const network=await networkAsk(control.workspacePath(),message,'cli');
+    if(network!==undefined) return console.log(network);
     const state = path.join(control.workspacePath(), '.aegis/management/selection.json');
     const selected = fs.existsSync(state) ? JSON.parse(fs.readFileSync(state, 'utf8')).active : null;
     if (selected && !(await (await request('/providers')).json()).sessionModels) {

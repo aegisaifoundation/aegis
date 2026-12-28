@@ -169,7 +169,21 @@ class DesktopPeers:
             else:
                 self.enabled.unlink(missing_ok=True)
             return {"message":"Startup preference updated"}
-        if op == "inspect":
+        if op == "ask":
+            if not isinstance(data.get("text"),str) or len(data["text"])>4300:
+                raise ValueError("Invalid question")
+            cmd = subprocess.run([*self.cli,"lan","ask"], env=self.env, capture_output=True,timeout=16,
+                input=json.dumps({"text":data["text"],"session":data.get("session","desktop")}),
+                encoding="utf8",errors="replace",creationflags=self.flags)
+            if cmd.returncode:
+                raise ValueError(cmd.stderr.strip()[:240] or "Device request failed")
+            return json.loads(cmd.stdout)
+        if op == "name":
+            name = data.get("name")
+            if not isinstance(name,str) or (name and not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,39}", name)):
+                raise ValueError("Use a simple device name")
+            args = ["node","name",name or "--clear"]
+        elif op == "inspect":
             args = ["lan", "inspect"]
         elif op in ("connect", "disconnect", "remember", "forget") and re.fullmatch(r"lan-[a-f0-9]{32}", peer):
             args = [op, peer] if op in ("connect","disconnect") else ["lan",op,peer]
@@ -186,8 +200,12 @@ class DesktopPeers:
                              timeout=75 if op=="connect" else 12, encoding="utf8", errors="replace", creationflags=self.flags)
         if cmd.returncode:
             if op=="inspect" and "Start aegis runtime find node" in cmd.stderr:
-                return {"offline":True,"owned":self.owned()}
+                file = self.enabled.with_name("name.txt")
+                return {"offline":True,"owned":self.owned(),"profile":{"hostname":socket.gethostname(),
+                    "name":file.read_text(encoding="utf8") if file.is_file() else None}}
             raise ValueError(cmd.stderr.strip()[:240] or "Device action failed")
+        if op == "name":
+            return json.loads(cmd.stdout)
         if op == "inspect":
             return dict(json.loads(cmd.stdout),owned=self.owned(),restore=self.enabled.exists())
         return {"message":"Request sent" if op=="resources" else "Updated"}

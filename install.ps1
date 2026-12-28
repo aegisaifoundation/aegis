@@ -8,6 +8,7 @@ param(
     [switch]$NoPath,
     [switch]$NoShortcut,
     [switch]$Uninstall,
+    [switch]$Purge,
     [switch]$Help
 )
 
@@ -44,15 +45,68 @@ function Set-LauncherPath([bool]$Add) {
     }
 }
 
+function Get-SetupDigest([string]$FilePath) {
+    $digest = [Security.Cryptography.SHA256]::Create()
+    try {
+        $stream = [IO.File]::OpenRead($FilePath)
+        try { return [Convert]::ToBase64String($digest.ComputeHash($stream)) }
+        finally { $stream.Dispose() }
+    } finally { $digest.Dispose() }
+}
+function Assert-AppFolder {
+    $resolved = (Get-Item -Force -LiteralPath $installRoot).FullName.TrimEnd('\')
+    if ($resolved -ne $installRoot.TrimEnd('\') -or $resolved -eq [IO.Path]::GetPathRoot($resolved).TrimEnd('\') -or
+        $resolved -in @($env:USERPROFILE,$env:LOCALAPPDATA,$env:APPDATA,$env:ProgramFiles,$env:WINDIR,$env:TEMP) -or
+        (Test-Path -LiteralPath "$resolved\.git") -or !(Test-Path -LiteralPath "$resolved\apps\aegis-cli\dist\index.js" -PathType Leaf) -or
+        !(Test-Path -LiteralPath "$resolved\bin\aegis.cmd" -PathType Leaf)) { throw 'Refusing an unrecognized AEGIS installation folder.' }
+    for ($d=Get-Item -Force -LiteralPath $resolved; $null -ne $d; $d=$d.Parent) {
+        if ($d.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw 'Refusing a linked installation path.' }
+    }
+}
+function Remove-AppTree([IO.DirectoryInfo]$Folder) {
+    if ($Folder.FullName -ne $installRoot -and !$Folder.FullName.StartsWith($installRoot.TrimEnd('\')+'\',[StringComparison]::OrdinalIgnoreCase)) {
+        throw 'Path outside the installation.'
+    }
+    if (!($Folder.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+        foreach($item in $Folder.EnumerateFileSystemInfos()) {
+            if($item -is [IO.DirectoryInfo]) { Remove-AppTree $item }
+            else { [IO.File]::Delete($item.FullName) }
+        }
+    }
+    [IO.Directory]::Delete($Folder.FullName,$false)
+}
+if ($Purge -and !$Uninstall) { throw 'Purge requires uninstall.' }
 if ($Uninstall) {
     if (-not (Test-Path -LiteralPath $marker -PathType Leaf)) { throw "No AEGIS installation registered at $installRoot." }
     $registration = Get-Content -LiteralPath $marker -Raw | ConvertFrom-Json
+    if ($Purge) {
+        Assert-AppFolder
+        if (!$registration.packaged -or $registration.root -ne $installRoot -or $registration.root -ne $PSScriptRoot) {
+            throw 'Purge requires a matching packaged installation marker.'
+        }
+        if (Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path.StartsWith($installRoot+'\',[StringComparison]::OrdinalIgnoreCase) }) {
+            throw 'Stop AEGIS and close discovery before uninstalling.'
+        }
+        $backupTask = & "$binDir\aegis.cmd" backup schedule --status | ConvertFrom-Json
+        if ($LASTEXITCODE -ne 0 -or !$backupTask) { throw 'Could not verify the backup schedule.' }
+        if ($backupTask.registered) {
+            if (!$backupTask.matchesInstallation) { throw 'Backup task belongs to another installation. Inspect it first.' }
+            & "$binDir\aegis.cmd" backup schedule --remove --yes
+            if ($LASTEXITCODE -ne 0) { throw 'Could not remove backup task.' }
+        }
+    }
     if ($registration.path -eq $true) { Set-LauncherPath $false }
     if ($registration.shortcut -eq $true -and (Test-Path -LiteralPath $shortcut -PathType Leaf)) {
         $shell = New-Object -ComObject WScript.Shell
         if ($shell.CreateShortcut($shortcut).TargetPath -eq (Join-Path $binDir 'open-agent.cmd')) {
             Remove-Item -LiteralPath $shortcut
         }
+    }
+    if ($Purge) {
+        Set-Location -LiteralPath (Split-Path -Parent $installRoot)
+        Remove-AppTree (Get-Item -LiteralPath $installRoot)
+        Write-Host "Removed AEGIS and its local data at $installRoot."
+        return
     }
     Remove-Item -LiteralPath $marker
     Write-Host "AEGIS was unregistered. Application files and workspace are retained at $installRoot."
@@ -67,7 +121,7 @@ if ($LASTEXITCODE -ne 0 -or $nodeVersion -notmatch '^v(\d+)\.' -or [int]$Matches
     throw 'Install Node.js 24 or later and add it to PATH.'
 }
 
-$registration = [ordered]@{ path = $false; shortcut = $false }
+$registration = [ordered]@{ path = $false; shortcut = $false; packaged = $packaged; root = $installRoot }
 if (Test-Path -LiteralPath $marker -PathType Leaf) {
     $previous = Get-Content -LiteralPath $marker -Raw | ConvertFrom-Json
     $registration.path = $previous.path -eq $true
@@ -84,13 +138,55 @@ if ($packaged) {
         throw "Choose an empty installation directory. $installRoot has existing files."
     }
     New-Item -ItemType Directory -Force -Path $installRoot | Out-Null
-    $registration | ConvertTo-Json | Set-Content -LiteralPath $marker -Encoding ascii
-    foreach ($file in [IO.Directory]::EnumerateFiles($source, '*', [IO.SearchOption]::AllDirectories)) {
+    $upgrade = Test-Path -LiteralPath $marker
+    if($upgrade) { Assert-AppFolder }
+    $files = [IO.Directory]::GetFiles($source, '*', [IO.SearchOption]::AllDirectories)
+    $done = 0
+    $last = 0
+    $rollback = Join-Path (Split-Path -Parent $source) 'previous'
+    $changed = New-Object 'System.Collections.Generic.List[string]'
+    try {
+    foreach ($file in $files) {
+        $done++
+        $pct = [int](57 + 36 * $done / $files.Length)
+        if ($pct -gt $last) { Write-Output "AEGIS_PROGRESS $pct"; $last = $pct }
         $relative = $file.Substring($source.Length + 1)
         $destination = [IO.Path]::Combine($installRoot, $relative)
         if ($relative -eq 'workspace\registry\engines.json' -and [IO.File]::Exists($destination)) { continue }
+        if ($upgrade) {
+            for ($parent=[IO.DirectoryInfo]::new([IO.Path]::GetDirectoryName($destination));$parent.FullName -ne $installRoot.TrimEnd('\');$parent=$parent.Parent) {
+                if (!$parent -or ($parent.Exists -and ($parent.Attributes -band [IO.FileAttributes]::ReparsePoint))) { throw "Unexpected linked folder at $relative" }
+            }
+            if ([IO.File]::Exists($destination)) {
+                if ([IO.File]::GetAttributes($destination) -band [IO.FileAttributes]::ReparsePoint) {throw 'Linked file in update destination.'}
+                if ([IO.FileInfo]::new($file).Length -eq [IO.FileInfo]::new($destination).Length -and
+                    (Get-SetupDigest $file) -eq (Get-SetupDigest $destination)) { continue }
+                $saved = Join-Path $rollback $relative
+                [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($saved))
+                [IO.File]::Copy($destination,$saved)
+            }
+            $changed.Add($relative)
+        }
         [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($destination))
         [IO.File]::Copy($file, $destination, $true)
+    }
+    Write-Output 'AEGIS_PROGRESS 94'
+    if ($upgrade) {
+        & "$installRoot\bundled\node.exe" "$installRoot\apps\aegis-cli\dist\index.js" --version | Out-Null
+        if ($LASTEXITCODE) {throw 'Updated CLI failed validation.'}
+    }
+    } catch {
+        if ($upgrade) {
+            foreach($rel in $changed) {
+                $saved = Join-Path $rollback $rel
+                $dest = Join-Path $installRoot $rel
+                try {
+                    if ([IO.File]::Exists($saved)) { [IO.File]::Copy($saved,$dest,$true) }
+                    elseif ([IO.File]::Exists($dest)) { [IO.File]::Delete($dest) }
+                } catch { Write-Warning "Unable to restore $rel" }
+            }
+        }
+        throw
     }
 } elseif ($installRoot -ne [IO.Path]::GetFullPath($PSScriptRoot)) {
     throw 'Run setup.exe to install outside the checkout.'
@@ -177,7 +273,21 @@ if (-not $NoShortcut) {
     $link.Save()
     $registration.shortcut = $true
 }
-$registration | ConvertTo-Json | Set-Content -LiteralPath $marker -Encoding ascii
+if ($packaged) {
+@"
+@echo off
+setlocal
+if /I not "%~1"=="--purge" (
+  echo To delete the entire AEGIS installation, including local models, chats, keys and settings, run aegis-uninstall --purge
+  exit /b 0
+)
+cd /d "%TEMP%"
+rem Release the batch file before PowerShell removes this folder.
+(goto) 2>nul & "%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -File "%~dp0..\install.ps1" -InstallDir "%~dp0.." -Uninstall -Purge
+"@ | Set-Content -LiteralPath (Join-Path $binDir 'aegis-uninstall.cmd') -Encoding ascii
+    Write-Output 'AEGIS_PROGRESS 98'
+}
+$registration | ConvertTo-Json | Set-Content -LiteralPath $marker -Encoding UTF8
 
 Write-Host "AEGIS installed at $installRoot."
 Write-Host "Run 'aegis runtime find node' in a new terminal. Use 'aegis runtime start' for engine communication."

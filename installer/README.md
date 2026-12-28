@@ -1,10 +1,16 @@
 # AEGIS Windows setup
 
-Run AEGIS-1.0.0-win-x64.exe on x64 Windows. The installer includes Node.js and npm production dependencies and works offline. The default per-user location is %LOCALAPPDATA%\AEGIS\app. Choose a local NTFS volume for workspace junctions.
+Run setup.exe on x64 Windows. The installer includes Node.js and npm production dependencies and works offline. The default per-user location is %LOCALAPPDATA%\AEGIS\app. Choose a local NTFS volume for workspace junctions.
 
 Open a new terminal, run `aegis --version` and follow the [two-computer LAN guide](../docs/LAN.md). The package includes embedded Python for the core engine services. For local chat, install and start Ollama and run `ollama pull qwen2.5:0.5b`.
 
 Use `--install-dir "D:\AEGIS" --no-path --no-shortcut` to install without registering the launcher or shortcut. Run D:\AEGIS\bin\aegis.cmd directly. To unregister PATH and Start menu integration while retaining the installation and workspace, run the installed install.ps1 with -Uninstall -InstallDir and the installation directory.
+
+## Maintenance on the test branch
+
+Stop discovery, then run `aegis agent stop` and `aegis runtime stop`. Select the same folder in setup to upgrade an earlier installation. After this upgrade, use `aegis update --check` to verify the test build or `aegis update` to install it. Named package updates still use `aegis update <packageId>`.
+
+Run `aegis-uninstall` for instructions. Back up important data outside the installation first. From another folder, run `aegis-uninstall --purge` to remove the installation including local keys, sessions, models and settings. External data and backups stay in place.
 
 ## Build from the checkout
 

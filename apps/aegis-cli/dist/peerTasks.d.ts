@@ -3,6 +3,7 @@ type Job = {
     peer: string;
     kind: string;
     session: string;
+    priority: string;
     state: string;
     attempt: number;
     started: number;
@@ -21,11 +22,24 @@ export declare class PeerTasks {
     private call;
     private notify;
     private jobs;
+    private readonly pending;
+    private readonly busy;
+    private readonly history;
+    private record;
+    events(): {
+        id: string;
+        peer: string;
+        session: string;
+        kind: string;
+        state: string;
+        time: number;
+    }[];
+    private drain;
     private incoming;
     constructor(root: string, peers: () => string[], latency: Map<string, number>, call: (peer: string, request: Request) => Promise<any>, notify: (peer: string, data: object) => void);
     list(): Job[];
     private check;
-    submit(peer: string, kind: string, text?: string, session?: string): Job;
+    submit(peer: string, kind: string, text?: string, session?: string, priority?: string): Job;
     private run;
     cancel(id: string): Job;
     event(peer: string, packet: any): void;

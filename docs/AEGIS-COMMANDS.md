@@ -1,8 +1,8 @@
 # AEGIS command reference
 
-This inventory covers the CLI in this checkout and the Windows installation checked against it. **303 command paths** are registered in the installed command tree. The source tree registers **303 paths** including the same peer and learning commands. Counts include aliases registered as separate commands and exclude help pages. Each row shows one invocation pattern. A command being registered does not guarantee that a model, peer, optional dependency or service is available.
+This inventory covers the CLI in this checkout and the Windows installation checked against it. **306 command paths** are registered in the installed command tree. The source tree registers **306 paths** including the same peer and learning commands. Counts include aliases registered as separate commands and exclude help pages. Each row shows one invocation pattern. A command being registered does not guarantee that a model, peer, optional dependency or service is available.
 
-- **Existing** is a command available before the CLI expansion. **New** is a management command added in phases 0–7.
+- **Existing** is a command available before the CLI expansion. **New** is a management command added in phases 0–10.
 - Use `aegis commands` for the live list, `aegis commands --json` for an inventory and `aegis GROUP --help` to browse a group. Some older Windows builds print a service-registration line before the JSON. In PowerShell use `aegis commands --json | Where-Object { $_.StartsWith('[{') } | ConvertFrom-Json`.
 - Replace values in angle brackets and uppercase placeholders. Square brackets mark optional arguments. Quote multi-word values. Most new commands return JSON. Use the individual command with `--help` before a change.
 - In the **Source** rows replace `aegis` with `node C:\aegis\apps\aegis-cli\dist\index.js`. The source checkout and installed app have separate models, settings and history. Use the installed command for the running desktop. Do not start a second daemon on the same port.
@@ -76,6 +76,38 @@ aegis training chat --model JOB_ID --prompt "Hello"
 
 Use the printed job ID even if it begins with smol-. That prefix is shared for compatibility. Use the same base files when resuming. Set AEGIS_PYTHON to your Python executable with ML dependencies when using the offline installer.
 
+## Windows setup and maintenance
+
+Use the test branch installer on each computer. Stop discovery and close running work first. Start a new PowerShell window after installation. The test installer uses the test branch for application updates. To install a checked local copy instead, place the matching setup.exe.sha256 next to setup.exe. Only use trusted files.
+
+~~~powershell
+aegis agent stop
+aegis runtime stop
+aegis update
+aegis agent start
+~~~
+
+Use aegis update --check to download and check the installer without running it. Use aegis update --file C:\Downloads\setup.exe for a local file. Supplying a package ID still updates just that package.
+
+Run aegis-uninstall for a preview. After stopping the agent and runtime, aegis-uninstall --purge removes the entire registered app directory including chats, local models, settings, credentials, device identity and backups inside it. Back up anything important outside the directory first. External files and independently installed software such as Ollama remain. Older builds need one installation of this setup before these new commands are available.
+
+## Network devices and natural language
+
+Open Network devices to choose a friendly name. Hostnames stay local until you explicitly share a name. Names are discovery labels, so compare the full ID before approving. Duplicate names require a full LAN ID.
+
+~~~powershell
+aegis node name Office-PC
+aegis node name --clear
+aegis connect Office-PC
+aegis task run Office-PC resources --priority high
+aegis task events
+aegis agent ask "Which computers are connected?"
+aegis agent ask "Check the GPU on Office-PC"
+aegis agent ask "Show my remote tasks"
+~~~
+
+The queue runs one job per device and at most four devices concurrently. Up to eight jobs can be outstanding. High, normal and low priorities apply to waiting jobs. Older tasks of the same priority go first. There are up to 100 local event records per discovery process. The dashboard and terminal also accept requests like “Check my second laptop's RAM” when exactly one other PC is connected. Remote checks still require approval and do not need an AI model.
+
 ## LAN and approved peer tasks
 
 Open Settings → Networking & APIs on both PCs and start discovery, or use the terminal instructions in [the LAN guide](LAN.md). Confirm the other computer’s ID before accepting. The optional Remember setting must be enabled on each computer. It only permits reconnection. Task approval and engine trust remain independent. The dashboard shows results in the session that requested them. Job history is temporary and the dashboard keeps the latest result per session in tab memory.
@@ -90,7 +122,7 @@ aegis task cancel JOB_ID
 aegis lan forget PEER_ID
 ~~~
 
-Automatic selection uses outstanding jobs and measured latency. Choose a specific peer when sending private text. The text travels to the chosen device for counting. The receiver approves execution and sharing the counts. There is one retry on the same device after a dropped connection, with a fresh approval. Disconnect cancels pending work.
+Automatic selection considers outstanding jobs, measured latency and recent approved free RAM readings. Choose a specific peer when sending private text. The text travels to the chosen device for counting. The receiver approves execution and sharing the counts. There is one retry on the same device after a dropped connection, with a fresh approval. Disconnect cancels pending work.
 
 ## Backups, updates and permissions
 
@@ -141,7 +173,7 @@ aegis security audit
 | `aegis setup` | New | Initialize missing management folders without overwriting current settings |
 | `aegis status` | New | Report installation paths, resource usage and service availability |
 | `aegis troubleshoot` | New | Combine system, capability and ML dependency checks |
-| `aegis update <packageId> [--version <ver>] [--repo <repoId>]` | Existing | Update an installed package |
+| `aegis update [packageId] [--check] [--yes] [--file <path>] [--version <ver>] [--repo <repoId>]` | Existing | Update Windows AEGIS from test, or update a named package |
 | `aegis verify <packageId>` | Existing | Verify integrity and signature of an installed package |
 | `aegis version` | New | Print the CLI version |
 
@@ -320,6 +352,7 @@ aegis security audit
 | Command | Availability | Purpose |
 |---|---|---|
 | `aegis lan answer <request> <decision>` | New | Answer a pending approval with yes or no |
+| `aegis lan ask` | New | Read a network question as JSON on stdin |
 | `aegis lan forget <nodeId>` | New | Revoke reconnection permission and close this connection |
 | `aegis lan inspect` | New | Show device IDs, connection state, approvals and latency |
 | `aegis lan remember <nodeId>` | New | Allow automatic reconnection when both sides opt in |
@@ -369,6 +402,7 @@ aegis security audit
 | `aegis node clear-requests` | Existing | Clear all stored connection requests |
 | `aegis node connect <nodeId>` | Existing | Request a direct connection to a node |
 | `aegis node list` | Existing | List all registered remote nodes |
+| `aegis node name [label] [--clear]` | New | Show local hostname, publish a LAN label or clear with --clear |
 | `aegis node register <nodeId> <host> <port>` | Existing | Register details of a remote peer node |
 | `aegis node requests` | Existing | List incoming and outgoing connection requests |
 | `aegis node resources <nodeId>` | Existing | Ask a peer for logical CPU count and free memory |
@@ -508,8 +542,9 @@ aegis security audit
 | Command | Availability | Purpose |
 |---|---|---|
 | `aegis task cancel <job>` | New | Cancel an outstanding peer task |
+| `aegis task events` | New | List recent local task transitions without task content |
 | `aegis task list` | New | Show progress and results in this discovery session |
-| `aegis task run <peer> <kind> [--text <text>] [--session <id>]` | New | Submit resources or text-stats to a peer ID or auto |
+| `aegis task run <peer> <kind> [--text <text>] [--session <id>] [--priority <level>]` | New | Submit resources or text-stats to a peer ID or auto |
 
 ### tool
 

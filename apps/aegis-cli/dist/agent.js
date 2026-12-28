@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import { networkAsk } from './lan.js';
 import path from 'node:path';
 const AGENT_ID = 'aegis-agent';
 const API_URL = 'http://127.0.0.1:3005/api';
@@ -158,6 +159,9 @@ export function registerAgentCommands(program, control) {
         const message = words.join(' ').trim();
         if (!message)
             throw new Error('Enter a message for the Agent.');
+        const network = await networkAsk(control.workspacePath(), message, 'cli');
+        if (network !== undefined)
+            return console.log(network);
         const state = path.join(control.workspacePath(), '.aegis/management/selection.json');
         const selected = fs.existsSync(state) ? JSON.parse(fs.readFileSync(state, 'utf8')).active : null;
         if (selected && !(await (await request('/providers')).json()).sessionModels) {

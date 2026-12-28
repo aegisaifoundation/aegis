@@ -26,12 +26,26 @@ const port = 9889;
 const idPattern = /^lan-[a-f0-9]{32}$/;
 const hash = (s: string | Buffer) => createHash('sha256').update(s).digest('hex');
 const identity = (raw: Buffer) => 'lan-' + hash(raw).slice(0, 32);
+const validLabel = (value:unknown):value is string => typeof value==='string' &&
+  /^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,39}$/.test(value) && !/^(auto$|lan-)/i.test(value);
+export function deviceName(root:string, value?:string) {
+  const file=path.join(root,'lan','name.txt');
+  if (value!==undefined) {
+    if (value && !validLabel(value)) throw Error('Choose 1–40 letters, digits, dots, underscores or hyphens. Start with a letter or digit and avoid auto or lan-.');
+    fs.mkdirSync(path.dirname(file),{recursive:true,mode:0o700});
+    const temp=file+'.'+randomUUID();
+    fs.writeFileSync(temp,value,{mode:0o600,flag:'wx'});
+    fs.renameSync(temp,file);
+  }
+  const name=fs.existsSync(file)?fs.readFileSync(file,'utf8'):'';
+  return {hostname:os.hostname(),name:validLabel(name)?name:null};
+}
 const credentials = (root: string) => path.join(root, 'lan', 'identity.json');
 function send(s: net.Socket, data: object) {
   if (s.writable) s.write(JSON.stringify(data) + '\n');
 }
 
-type Action = { kind?:string; session?:string; op: string; id?: string; message?: string };
+type Action = { priority?:string; kind?:string; session?:string; op: string; id?: string; message?: string };
 const inactive = 'Start aegis runtime find node and leave it running in another terminal.';
 export async function control(root: string, action: Action) {
   if (!fs.existsSync(credentials(root))) throw new Error(inactive);
@@ -54,6 +68,35 @@ export async function control(root: string, action: Action) {
   });
 }
 
+// Recognize only explicit network requests. Unrelated chat stays with the current provider.
+export async function networkAsk(root:string, text:string, session:string):Promise<string|undefined> {
+  const q=text.trim().replace(/[?!.]+$/,'').replace(/^please\s+/i,'');
+  const devices=/^(?:(?:which|what) (?:devices|computers|laptops) are connected|(?:show|list)(?: me)?(?: all)?(?: the)? connected (?:devices|computers|laptops))$/i.test(q);
+  const jobs=/^(?:show|list)(?: my)? (?:network|remote|peer) tasks$/i.test(q);
+  const request=/^(?:check|show|get)(?: me)?(?: the)? (?:resources|hardware|gpu|ram|cpu)(?: usage)? (?:on|of|for) (?:my )?([a-z0-9_.-]+|second laptop|other computer|all connected computers)$/i.exec(q)
+    ?? /^(?:check|show|get)(?: me)? (?:my )?([a-z0-9_.-]+|second laptop|other computer)(?:'s)? (?:resources|hardware|gpu|ram|cpu)$/i.exec(q);
+  const count=/^count (?:the )?words on ([a-z0-9_.-]+|my second laptop) in "([^"\n]{1,4096})"$/i.exec(q);
+  if(!devices && !jobs && !request && !count) return undefined;
+  if (request && ['this','local','my','computer','laptop','pc','system','this-pc'].includes(request[1].toLowerCase())) return undefined;
+  const data=JSON.parse(await control(root,{op:'inspect'}));
+  const peers=data.peers.filter((p:any)=>p.connected);
+  if(devices) return peers.map((p:any)=>(p.name||'Device')+' · '+p.id+' · '+(p.latency??'—')+' ms').join('\n')||'No connected computers.';
+  if(jobs) return data.jobs.filter((j:any)=>j.session===session).map((j:any)=>j.kind+' · '+j.peer+' · '+j.state+' '+(j.result?JSON.stringify(j.result):'')).join('\n')||'No tasks in this session.';
+  const name=(request||count)![1].toLowerCase();
+
+  const targets=name==='all connected computers'?peers:
+    /^(my )?(other computer|second laptop)$/.test(name)?(peers.length===1?peers:[]):
+    name==='auto'&&!count?[{id:'auto'}]:peers.filter((p:any)=>p.id===name||p.name?.toLowerCase()===name);
+  if(!targets.length || (name!=='all connected computers' && targets.length!==1))
+    return 'Choose one connected computer by its full LAN ID. Open Network devices to check names.';
+  if(targets.length>8) return 'Choose a smaller set of computers. The queue supports eight requests.';
+  const answers=await Promise.all(targets.map(async (p:any)=>{
+    const job=JSON.parse(await control(root,{op:'submit',id:p.id,kind:count?'text-stats':'resources',session,message:count?.[2]}));
+    return job.peer+' · '+job.state+' · '+job.id;
+  }));
+  return 'Requested approval. Ask “show my remote tasks” for results.\n'+answers.join('\n');
+}
+
 async function find(root: string) {
   const training = new Training(root);
   const file = credentials(root);
@@ -71,6 +114,15 @@ async function find(root: string) {
   const { key, cert, token } = JSON.parse(fs.readFileSync(file, 'utf8'));
   const me = identity(new X509Certificate(cert).raw);
   const nearby = new Map<string, { host: string; port: number; time: number }>();
+  const labels = new Map<string,string>();
+  function resolveDevice(input:string) {
+    const id=input.replace(/^aegis:\/\//,'');
+    if (idPattern.test(id) || id==='auto') return id;
+    const ids=[...labels].filter(([key,label])=>
+      (nearby.has(key)||connected.has(key)) && label.toLowerCase()===id.toLowerCase());
+    if(ids.length!==1) throw Error('Unknown or ambiguous device name. Use the full LAN node ID.');
+    return ids[0][0];
+  }
   const sockets = new Set<net.Socket>();
   function track(s: net.Socket) {
     sockets.add(s);
@@ -266,6 +318,7 @@ async function find(root: string) {
     console.log('Successfully connected to ' + id);
     s.once('close', () => {
       tasks.disconnected(id);
+      if (!nearby.has(id)) labels.delete(id);
       connected.delete(id);
       probes.delete(id);
       latency.delete(id);
@@ -363,15 +416,17 @@ async function find(root: string) {
       });
     });
   }
-  async function execute({ op, id, message, kind, session }: Action) {
-    if (op === 'submit' && id && kind) return JSON.stringify(tasks.submit(id,kind,message,session));
+  async function execute({ op, id, message, kind, session, priority }: Action) {
+    if (id && !['answer','cancel'].includes(op)) id=resolveDevice(id);
+    if(op==='events') return JSON.stringify(tasks.events());
+    if (op === 'submit' && id && kind) return JSON.stringify(tasks.submit(id,kind,message,session,priority));
     if (op === 'cancel' && id) return JSON.stringify(tasks.cancel(id));
     if (op === 'jobs') return JSON.stringify(tasks.list());
     if (op === 'inspect') return JSON.stringify({
-      me, jobs:tasks.list(), attached: !!kernel, interfaces: interfaces.length,
+      me, profile:deviceName(root), jobs:tasks.list(), events:tasks.events().slice(0,20), attached: !!kernel, interfaces: interfaces.length,
       question: question && {key:question.key,label:question.label},
       peers: [...new Set([...nearby.keys(), ...connected.keys(), ...remembered])].map(key => ({
-        id:key, connected:connected.has(key), nearby:nearby.has(key), trusted:trusted.has(key),
+        id:key, name:labels.get(key) ?? null, connected:connected.has(key), nearby:nearby.has(key), trusted:trusted.has(key),
         remembered:remembered.has(key), paused:paused.has(key), latency:latency.get(key) ?? null,
         lastSeen:nearby.get(key)?.time ?? null
       }))
@@ -390,7 +445,7 @@ async function find(root: string) {
       return (
         [...new Set([...nearby.keys(), ...connected.keys()])]
           .map(
-            (k) => k + (connected.has(k) ? ' connected' + (trusted.has(k) ? ' (trusted)' : '') : ' nearby'),
+            (k) => k + (connected.has(k) ? ' connected' + (trusted.has(k) ? ' (trusted)' : '') : ' nearby') + (labels.has(k) ? ' · '+labels.get(k) : ''),
           )
           .join('\n') || 'No nearby nodes.'
       );
@@ -579,8 +634,8 @@ async function find(root: string) {
       if (!joined.size) console.error('No multicast-capable LAN interface. Retrying.');
     }
     refreshInterfaces();
-    const packet = Buffer.from(
-      JSON.stringify({ protocol: 'aegis-lan-2', id: me, port: (server.address() as net.AddressInfo).port }),
+    const packet = () => Buffer.from(
+      JSON.stringify({ protocol: 'aegis-lan-2', id: me, name:deviceName(root).name, port: (server.address() as net.AddressInfo).port }),
     );
     udp.on('message', (buf, info) => {
       if (buf.length > 256 || !local(info.address)) return;
@@ -600,6 +655,8 @@ async function find(root: string) {
           if (nearby.size >= 128) return;
           console.log('Nearby: ' + p.id + '  ' + info.address);
         }
+        if (validLabel(p.name)) labels.set(p.id,p.name);
+        else labels.delete(p.id);
         nearby.set(p.id, { host: info.address, port: p.port, time: Date.now() });
       } catch {}
     });
@@ -613,6 +670,7 @@ async function find(root: string) {
         for (const [id, node] of nearby)
           if (Date.now() - node.time > 9000) {
             nearby.delete(id);
+            if (!connected.has(id)) labels.delete(id);
             console.log('No longer advertising: ' + id);
           }
         for (const [id, socket] of connected) {
@@ -630,12 +688,13 @@ async function find(root: string) {
             void Promise.resolve(connect(id,true)).catch(() => {});
           }
         }
+        const beacon=packet();
         for (const ip of joined) {
           if (stopped) break;
           try {
             udp.setMulticastInterface(ip);
             await new Promise<void>((resolve, reject) =>
-              udp.send(packet, port, group, (err) => (err ? reject(err) : resolve())),
+              udp.send(beacon, port, group, (err) => (err ? reject(err) : resolve())),
             );
           } catch {
             joined.delete(ip);
@@ -653,7 +712,7 @@ async function find(root: string) {
         '\nFinding nearby nodes. Leave this running. In another terminal use aegis connect <nodeId>. Ctrl+C stops the session.',
     );
     void announce();
-    const timer = setInterval(() => void announce(), 2000);
+    const timer = setInterval(() => void announce().catch(e=>console.error('Discovery: '+e.message)), 2000);
     input.on('SIGINT', () => input.close());
     if (!(input as any).closed) await once(input, 'close');
     clearInterval(timer);
@@ -698,14 +757,22 @@ export function registerLan(program: Command, runtime: Command, root: string) {
     .description('Send a prefix to a connected LAN peer for a next-byte prediction')
     .action((id, message) => run({ op: 'predict', id, message }));
   const lan = program.command('lan').description('Local network connections and permissions');
+  lan.command('ask').description('Read a network question as JSON on stdin')
+    .action(async()=>{
+      const input=JSON.parse(fs.readFileSync(0,'utf8'));
+      if(typeof input.text!=='string'||input.text.length>4300||typeof input.session!=='string') throw Error('Invalid network question');
+      const message=await networkAsk(root,input.text,input.session);
+      console.log(JSON.stringify({message:message??null}));
+    });
   lan.command('inspect').description('Show device IDs, connection state, approvals and latency').action(() => run({op:'inspect'}));
   lan.command('remember <nodeId>').description('Allow automatic reconnection when both sides opt in').action(id => run({op:'remember',id}));
   lan.command('forget <nodeId>').description('Revoke reconnection permission and close this connection').action(id => run({op:'forget',id}));
   lan.command('answer <request> <decision>').description('Answer a pending approval with yes or no').action((id,message) => run({op:'answer',id,message}));
   const task = program.command('task').description('Approved peer tasks');
   task.command('run <peer> <kind>').description('Submit resources or text-stats to a peer ID or auto')
-    .option('--text <text>').option('--session <id>')
-    .action((id,kind,opts) => run({op:'submit',id,kind,message:opts.text,session:opts.session}));
+    .option('--text <text>').option('--session <id>').option('--priority <level>','high, normal or low','normal')
+    .action((id,kind,opts) => run({op:'submit',id,kind,message:opts.text,session:opts.session,priority:opts.priority}));
+  task.command('events').description('List recent local task transitions without task content').action(()=>run({op:'events'}));
   task.command('list').description('Show progress and results in this discovery session').action(() => run({op:'jobs'}));
   task.command('cancel <job>').description('Cancel an outstanding peer task').action(id=>run({op:'cancel',id}));
   const cmd = program.command('train').description('Fit or query the CPU byte-pair model');

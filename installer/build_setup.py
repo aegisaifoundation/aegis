@@ -120,7 +120,7 @@ def main() -> None:
                     raise ValueError(f"Payload path escapes checkout: {name}")
                 archive.write(source, name)
         subprocess.run([
-            str(csc), "/nologo", "/target:exe", "/platform:x64", "/optimize+",
+            str(csc), "/nologo", "/target:winexe", "/codepage:65001", "/reference:System.Windows.Forms.dll", "/reference:System.Drawing.dll", "/reference:System.IO.Compression.dll", "/platform:x64", "/optimize+",
             f"/out:{executable}", "/reference:System.IO.Compression.FileSystem.dll",
             f"/resource:{payload},AEGIS.Setup.Payload.zip", str(ROOT / "installer" / "Setup.cs"),
         ], check=True)

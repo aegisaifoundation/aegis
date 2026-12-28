@@ -151,6 +151,10 @@
               </button>
 
               <!-- 11. Settings (System Console Layout) -->
+              <button class="nav-btn" data-target="page-network" data-route="/network" title="Network devices">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="8" y="2" width="8" height="6" rx="1"/><path d="M12 8v5M5 17v-4h14v4"/><rect x="2" y="17" width="6" height="5" rx="1"/><rect x="16" y="17" width="6" height="5" rx="1"/></svg>
+                <span>Network devices</span>
+              </button>
               <button class="nav-btn" data-target="page-settings" data-route="/settings" title="System Settings & Preferences">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                   <circle cx="12" cy="12" r="3"></circle>
@@ -1845,6 +1849,13 @@
           <!-- ============================================================
                9. SETTINGS MANAGEMENT PAGE
                ============================================================ -->
+          <section id="page-network" class="page-section">
+            <div class="page-header-row"><div class="page-header-info">
+              <h1 class="page-title">Network devices</h1>
+              <p class="page-subtitle">Manage approved computers and follow tasks on your local network.</p>
+            </div></div>
+            <div id="network-mount"></div>
+          </section>
           <section id="page-settings" class="page-section">
             <div class="page-header-row">
               <div class="page-header-info">
@@ -2043,6 +2054,13 @@
                   <section class="settings-section-card" id="lan-devices">
                     <h3 class="settings-card-title">Local devices</h3>
                     <p class="settings-card-desc">Use the same private network on both computers. Compare the full device IDs before accepting a connection.</p>
+                    <form id="device-profile">
+                      <label for="device-label" id="device-local">This computer</label>
+                      <div class="lan-row"><input id="device-label" class="aegis-input" maxlength="40" placeholder="Office-PC" required pattern="[A-Za-z0-9][A-Za-z0-9_.\-]{0,39}">
+                      <button class="btn-secondary-action">Share name</button>
+                      <button type="button" class="btn-secondary-action" id="device-clear">Hide name</button></div>
+                      <small id="device-note">Only a name you share is advertised on the LAN.</small>
+                    </form>
                     <div id="lan-view">Checking discovery…</div>
                     <p id="lan-notice" role="status"></p>
                   </section>

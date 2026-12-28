@@ -17,7 +17,7 @@ with tempfile.TemporaryDirectory() as folder:
     inventory = run('commands','--json')
     inventory.check_returncode()
     routes = [row['route'] for row in json.loads(inventory.stdout)]
-    assert len(set(routes)) == len(routes) and len(routes) >= 303
+    assert len(set(routes)) == len(routes) and len(routes) >= 306
     def check(route):
         result = run(*route.split(), '--help')
         if result.returncode or 'usage:' not in result.stdout.lower():
