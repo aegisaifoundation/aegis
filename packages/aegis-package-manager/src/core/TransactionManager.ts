@@ -103,19 +103,16 @@ export class TransactionManager {
     this.currentJournal.state = 'COMMITTING';
     this.saveJournal(this.currentJournal);
 
-    // Perform backup directory cleanup
-    const txBackupRoot = path.join(this.backupDir, this.currentJournal.txId);
-    if (fs.existsSync(txBackupRoot)) {
-      fs.rmSync(txBackupRoot, { recursive: true, force: true });
-    }
-
+    const { txId, action } = this.currentJournal;
+    this.db.logTransaction(txId, action, 'COMMITTED');
     this.currentJournal.state = 'COMMITTED';
     this.saveJournal(this.currentJournal);
-
-    this.db.logTransaction(this.currentJournal.txId, this.currentJournal.action, 'COMMITTED');
-    
-    // Clear state
     this.currentJournal = null;
+    try {
+      fs.rmSync(path.join(this.backupDir, txId), { recursive: true, force: true });
+    } catch {
+      console.warn('Committed transaction backup retained:', txId);
+    }
   }
 
   public async rollback(): Promise<void> {
@@ -145,6 +142,7 @@ export class TransactionManager {
 
       // 3. Restore backed up files/directories
       for (const backup of this.currentJournal.backups) {
+        if (!fs.existsSync(backup.backupPath)) throw new Error('Missing transaction backup');
         if (fs.existsSync(backup.originalPath)) {
           fs.rmSync(backup.originalPath, { recursive: true, force: true });
         }
@@ -159,13 +157,14 @@ export class TransactionManager {
         fs.rmSync(txBackupRoot, { recursive: true, force: true });
       }
 
+      this.db.load();
       this.currentJournal.state = 'ROLLED_BACK';
       this.saveJournal(this.currentJournal);
       this.db.logTransaction(txId, this.currentJournal.action, 'ROLLED_BACK');
       console.log(`[TransactionManager] Transaction ${txId} rolled back successfully.`);
     } catch (err: any) {
       console.error(`[TransactionManager] Rollback failed for ${txId}:`, err.message);
-      this.db.logTransaction(txId, this.currentJournal.action, 'FAILED');
+      throw err;
     } finally {
       this.currentJournal = null;
     }
@@ -195,7 +194,7 @@ export class TransactionManager {
             }
           }
         } catch (e) {
-          // ignore corrupted journal parse errors
+          throw new Error('Cannot recover package journal: ' + file, { cause: e });
         }
       }
     }

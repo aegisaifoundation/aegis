@@ -9,6 +9,7 @@ import { RepositoryFactory } from '../repositories/Repository.js';
 export class PackageManager {
     configPath;
     enginesDir;
+    ready;
     db;
     txManager;
     cacheManager;
@@ -26,17 +27,17 @@ export class PackageManager {
         // 3. Populate default repositories from database
         this.loadRepositoriesFromDb();
         // 4. Run startup crash-recovery of orphaned transactions
-        this.txManager.recoverOrphanedTransactions(configPath).then(async (recovered) => {
+        this.ready = this.txManager.recoverOrphanedTransactions(configPath).then(async (recovered) => {
             const registryPath = path.join(this.getWorkspacePath(), 'registry', 'engines.json');
             // A recovery check alone must not replace a workspace's configured registry.
             if (recovered || !fs.existsSync(registryPath))
                 await this.syncRegistry();
-        }).catch(err => {
-            console.error('[PackageManager] Transaction recovery failed:', err.message);
         });
+        this.ready.catch(err => console.error('[PackageManager] Transaction recovery failed:', err.message));
     }
     // --- Public APIs ---
     async installPackage(packagePathOrId, options) {
+        await this.ready;
         let sourcePath = packagePathOrId;
         let repoSource = 'local';
         // Check if it is a local package path or an ID
@@ -108,8 +109,8 @@ export class PackageManager {
         console.log(`[PackageManager] Topological installation order: ${order.map(o => o.id).join(' -> ')}`);
         // Create Transaction
         const txId = await this.txManager.startTransaction(manifest.id, 'install');
-        this.txManager.setOriginalConfig(config);
         try {
+            this.snapshotState();
             this.notifyRuntime('package.transaction.started', { txId, packageId: manifest.id, action: 'install' });
             this.notifyRuntime('package.installing', { txId, packageId: manifest.id });
             const targetDir = path.join(this.enginesDir, manifest.id);
@@ -182,14 +183,14 @@ export class PackageManager {
             if (isZip) {
                 fs.rmSync(extractionSrc, { recursive: true, force: true });
             }
-            // Commit Transaction
+            if (manifest.type === 'Engine')
+                await this.syncRegistry();
             await this.txManager.commit();
             this.notifyRuntime('package.installed', { txId, packageId: manifest.id });
             this.notifyRuntime('package.transaction.committed', { txId, packageId: manifest.id });
             if (manifest.type === 'Engine') {
                 this.notifyRuntime('RuntimeRegistryUpdated', { action: 'install', engineId: manifest.id });
             }
-            await this.syncRegistry();
             console.log(`[PackageManager] Package "${manifest.id}" successfully installed.`);
             return txId;
         }
@@ -200,13 +201,13 @@ export class PackageManager {
                 fs.rmSync(extractionSrc, { recursive: true, force: true });
             }
             await this.txManager.rollback();
-            await this.syncRegistry();
             this.notifyRuntime('package.transaction.rolled_back', { txId, packageId: manifest.id });
             throw err;
         }
     }
     async removePackage(packageId, options) {
         console.log(`[PackageManager] Initiating removal of package "${packageId}"...`);
+        await this.ready;
         const key = packageId.toLowerCase();
         const pkg = this.db.get(key);
         if (!pkg) {
@@ -216,10 +217,10 @@ export class PackageManager {
         if (!options?.force && pkg.reverseDependencies && pkg.reverseDependencies.length > 0) {
             throw new Error(`Cannot remove package "${packageId}": it is a required dependency for [${pkg.reverseDependencies.join(', ')}]. Use force option if required.`);
         }
-        const txId = await this.txManager.startTransaction(pkg.id, 'remove');
         const config = this.getRuntimeConfig();
-        this.txManager.setOriginalConfig(config);
+        const txId = await this.txManager.startTransaction(pkg.id, 'remove');
         try {
+            this.snapshotState();
             this.notifyRuntime('package.transaction.started', { txId, packageId: pkg.id, action: 'remove' });
             this.notifyRuntime('package.removed', { txId, packageId: pkg.id });
             // Backup directory
@@ -234,18 +235,18 @@ export class PackageManager {
             }
             // Unregister DB
             this.db.unregister(pkg.id);
+            if (pkg.type === 'Engine')
+                await this.syncRegistry(pkg.id);
             await this.txManager.commit();
             this.notifyRuntime('package.transaction.committed', { txId, packageId: pkg.id });
             if (pkg.type === 'Engine') {
                 this.notifyRuntime('RuntimeRegistryUpdated', { action: 'remove', engineId: pkg.id });
             }
-            await this.syncRegistry();
             console.log(`[PackageManager] Package "${pkg.id}" successfully removed.`);
             return txId;
         }
         catch (err) {
             await this.txManager.rollback();
-            await this.syncRegistry();
             this.notifyRuntime('package.transaction.rolled_back', { txId, packageId: pkg.id });
             throw err;
         }
@@ -359,6 +360,7 @@ export class PackageManager {
         }
     }
     async enableEngine(engineId) {
+        await this.ready;
         const pkg = this.db.get(engineId);
         if (!pkg) {
             throw new Error(`Package "${engineId}" is not installed`);
@@ -371,6 +373,7 @@ export class PackageManager {
         await this.syncRegistry();
     }
     async disableEngine(engineId) {
+        await this.ready;
         const pkg = this.db.get(engineId);
         if (!pkg) {
             throw new Error(`Package "${engineId}" is not installed`);
@@ -436,7 +439,16 @@ export class PackageManager {
         const repoRoot = this.getRepositoryRoot(configDir);
         return path.join(repoRoot, 'workspace');
     }
-    async syncRegistry() {
+    snapshotState() {
+        for (const file of [this.db.getDbPath(), this.configPath,
+            path.join(this.getWorkspacePath(), 'registry', 'engines.json')]) {
+            if (fs.existsSync(file))
+                this.txManager.backupPath(file);
+            else
+                this.txManager.trackAddedFile(file);
+        }
+    }
+    async syncRegistry(removed) {
         const workspacePath = this.getWorkspacePath();
         const registryDir = path.join(workspacePath, 'registry');
         const registryPath = path.join(registryDir, 'engines.json');
@@ -497,11 +509,20 @@ export class PackageManager {
                 installedAt: pkg.installationDate
             };
         });
+        const previous = fs.existsSync(registryPath)
+            ? JSON.parse(fs.readFileSync(registryPath, 'utf8')) : { engines: [] };
+        if (!Array.isArray(previous.engines))
+            throw new Error('Invalid engine registry');
+        const managed = new Set(engines.map(pkg => pkg.id.toLowerCase()));
+        if (removed)
+            managed.add(removed.toLowerCase());
+        const retained = previous.engines.filter((entry) => !managed.has(entry.id.toLowerCase()));
         const registryContent = {
-            version: '1.0.0',
+            ...previous,
+            version: previous.version ?? '1.0.0',
             generatedBy: '@aegis/package-manager',
             generatedAt: new Date().toISOString(),
-            engines: registryEntries
+            engines: [...retained, ...registryEntries]
         };
         const registryStr = JSON.stringify(registryContent, null, 2);
         const tempRegistryPath = registryPath + '.tmp';

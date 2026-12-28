@@ -2,6 +2,7 @@ import { PackageInfo } from '../types/Manifest.js';
 export declare class PackageManager {
     private configPath;
     private enginesDir;
+    private readonly ready;
     private db;
     private txManager;
     private cacheManager;
@@ -40,5 +41,6 @@ export declare class PackageManager {
     listEngines(): any[];
     private getRepositoryRoot;
     private getWorkspacePath;
+    private snapshotState;
     private syncRegistry;
 }
