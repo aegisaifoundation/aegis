@@ -54,7 +54,7 @@ export class TransactionManager {
     const backupName = crypto.randomUUID();
     const backupPath = path.join(txBackupRoot, backupName);
 
-    console.log(`[TransactionManager] Backing up: ${originalPath} -> ${backupPath}`);
+    console.error(`[TransactionManager] Backing up: ${originalPath} -> ${backupPath}`);
     fs.cpSync(originalPath, backupPath, { recursive: true });
 
     this.currentJournal.backups.push({
@@ -99,7 +99,7 @@ export class TransactionManager {
       throw new Error('No transaction in progress to commit');
     }
 
-    console.log(`[TransactionManager] Committing transaction ${this.currentJournal.txId}...`);
+    console.error(`[TransactionManager] Committing transaction ${this.currentJournal.txId}...`);
     this.currentJournal.state = 'COMMITTING';
     this.saveJournal(this.currentJournal);
 
@@ -161,7 +161,7 @@ export class TransactionManager {
       this.currentJournal.state = 'ROLLED_BACK';
       this.saveJournal(this.currentJournal);
       this.db.logTransaction(txId, this.currentJournal.action, 'ROLLED_BACK');
-      console.log(`[TransactionManager] Transaction ${txId} rolled back successfully.`);
+      console.error(`[TransactionManager] Transaction ${txId} rolled back successfully.`);
     } catch (err: any) {
       console.error(`[TransactionManager] Rollback failed for ${txId}:`, err.message);
       throw err;
@@ -172,7 +172,7 @@ export class TransactionManager {
 
   // --- Startup Recovery API ---
   public async recoverOrphanedTransactions(configPath: string): Promise<boolean> {
-    console.log('[TransactionManager] Running first-boot transaction recovery check...');
+    console.error('[TransactionManager] Running first-boot transaction recovery check...');
     const files = fs.readdirSync(this.journalDir);
     let recovered = false;
     
@@ -190,7 +190,7 @@ export class TransactionManager {
             // Revert runtime.json autoload list to backup if possible
             if (journal.originalConfig && fs.existsSync(configPath)) {
               fs.writeFileSync(configPath, JSON.stringify(journal.originalConfig, null, 2), 'utf8');
-              console.log('[TransactionManager] Restored original runtime.json configurations.');
+              console.error('[TransactionManager] Restored original runtime.json configurations.');
             }
           }
         } catch (e) {

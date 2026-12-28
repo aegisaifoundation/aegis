@@ -51,10 +51,25 @@ export async function startApiServer({ getStatus, requestShutdown, port = PORT }
             return void res.end();
         }
         try {
-            const pathname = (req.url || '').split('?')[0];
+            const requested = (req.url || '').split('?')[0];
+            const versioned = requested.startsWith('/api/v1/');
+            const pathname = versioned ? '/api/' + requested.slice('/api/v1/'.length) : requested;
             const token = process.env.AEGIS_API_TOKEN;
             if (token && pathname !== '/api/health' && headers.authorization !== 'Bearer ' + token) {
                 return fail(401, 'Local API token required');
+            }
+            if (versioned) {
+                if (pathname === '/api/info' && req.method === 'GET') {
+                    res.writeHead(200, { 'Content-Type': 'application/json' });
+                    return void res.end(JSON.stringify({ apiVersion: 1,
+                        features: ['health', 'models', 'providers', 'sessions', 'capabilities', 'chat'] }));
+                }
+                // Only expose the agreed client contract, never implicitly alias admin routes.
+                const routes = req.method === 'GET'
+                    ? ['health', 'models', 'providers', 'sessions', 'sessions/active', 'capabilities']
+                    : req.method === 'POST' ? ['sessions/checkout', 'chat'] : [];
+                if (!routes.includes(pathname.slice(5)))
+                    return fail(404, 'Unknown Core v1 route');
             }
             let parsedBody = {};
             if (req.method === 'POST') {

@@ -165,7 +165,7 @@ aegis security audit
 | `aegis info <packageId>` | Existing | Show detailed info for an installed package |
 | `aegis init` | New | Initialize missing management folders without overwriting current settings |
 | `aegis install <packagePathOrId> [--version <ver>] [--repo <repoId>] [--force]` | Existing | Install an AEGIS package |
-| `aegis list` | Existing | List all installed packages |
+| `aegis list [--json]` | Existing | List all installed packages |
 | `aegis peers` | Existing | List nearby and connected LAN nodes |
 | `aegis remove <packageId> [--force]` | Existing | Remove an installed package |
 | `aegis repair <packageId>` | Existing | Repair integrity violations of an installed package |

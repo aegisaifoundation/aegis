@@ -46,7 +46,7 @@ try {
   await row.getByRole('button',{name:'Connect',exact:true}).click();
   await b.page.locator('.lan-request').filter({hasText:await a.page.locator('#lan-view > code').innerText()}).getByRole('button',{name:'Approve'}).click();
   await row.getByRole('button',{name:'Request resources'}).click();
-  await b.page.locator('.lan-request').filter({hasText:await a.page.locator('#lan-view > code').innerText()}).getByRole('button',{name:'Approve'}).click();
+  await b.page.locator('.lan-request').filter({hasText:await a.page.locator('#lan-view > code').innerText()}).filter({hasText:'CPU count'}).getByRole('button',{name:'Approve'}).click();
   await a.page.locator('#lan-view').getByText(/logical CPUs.*MiB RAM free/).first().waitFor();
   assert.match(await a.page.locator('#session-peer-results').textContent(), /logical CPUs/);
   await a.page.screenshot({path:'scratch/phase2/lan.png'});

@@ -271,6 +271,7 @@ export class PackageManager {
         this.notifyRuntime('package.verified', { packageId: pkg.id, status: 'VERIFIED' });
         return true;
     }
+    async whenReady() { await this.ready; }
     listPackages() {
         return this.db.list();
     }

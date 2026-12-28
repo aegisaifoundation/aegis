@@ -46,7 +46,7 @@ export class TransactionManager {
         // Generate a unique backup subfolder/name
         const backupName = crypto.randomUUID();
         const backupPath = path.join(txBackupRoot, backupName);
-        console.log(`[TransactionManager] Backing up: ${originalPath} -> ${backupPath}`);
+        console.error(`[TransactionManager] Backing up: ${originalPath} -> ${backupPath}`);
         fs.cpSync(originalPath, backupPath, { recursive: true });
         this.currentJournal.backups.push({
             originalPath,
@@ -83,7 +83,7 @@ export class TransactionManager {
         if (!this.currentJournal) {
             throw new Error('No transaction in progress to commit');
         }
-        console.log(`[TransactionManager] Committing transaction ${this.currentJournal.txId}...`);
+        console.error(`[TransactionManager] Committing transaction ${this.currentJournal.txId}...`);
         this.currentJournal.state = 'COMMITTING';
         this.saveJournal(this.currentJournal);
         const { txId, action } = this.currentJournal;
@@ -139,7 +139,7 @@ export class TransactionManager {
             this.currentJournal.state = 'ROLLED_BACK';
             this.saveJournal(this.currentJournal);
             this.db.logTransaction(txId, this.currentJournal.action, 'ROLLED_BACK');
-            console.log(`[TransactionManager] Transaction ${txId} rolled back successfully.`);
+            console.error(`[TransactionManager] Transaction ${txId} rolled back successfully.`);
         }
         catch (err) {
             console.error(`[TransactionManager] Rollback failed for ${txId}:`, err.message);
@@ -151,7 +151,7 @@ export class TransactionManager {
     }
     // --- Startup Recovery API ---
     async recoverOrphanedTransactions(configPath) {
-        console.log('[TransactionManager] Running first-boot transaction recovery check...');
+        console.error('[TransactionManager] Running first-boot transaction recovery check...');
         const files = fs.readdirSync(this.journalDir);
         let recovered = false;
         for (const file of files) {
@@ -167,7 +167,7 @@ export class TransactionManager {
                         // Revert runtime.json autoload list to backup if possible
                         if (journal.originalConfig && fs.existsSync(configPath)) {
                             fs.writeFileSync(configPath, JSON.stringify(journal.originalConfig, null, 2), 'utf8');
-                            console.log('[TransactionManager] Restored original runtime.json configurations.');
+                            console.error('[TransactionManager] Restored original runtime.json configurations.');
                         }
                     }
                 }

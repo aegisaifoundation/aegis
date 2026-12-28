@@ -312,8 +312,13 @@ program
 program
     .command('list')
     .description('List all installed packages')
-    .action(async () => {
-    const pkgs = getPackageManager().listPackages();
+    .option('--json', 'Machine-readable package inventory')
+    .action(async (options) => {
+    const manager = getPackageManager();
+    await manager.whenReady();
+    const pkgs = manager.listPackages();
+    if (options.json)
+        return console.log(JSON.stringify(pkgs));
     if (pkgs.length === 0) {
         console.log('No packages installed.');
         return;

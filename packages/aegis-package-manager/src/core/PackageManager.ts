@@ -303,6 +303,8 @@ export class PackageManager {
     return true;
   }
 
+  public async whenReady(): Promise<void> { await this.ready; }
+
   public listPackages(): PackageInfo[] {
     return this.db.list();
   }

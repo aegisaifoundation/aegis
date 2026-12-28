@@ -21,6 +21,7 @@ export declare class PackageManager {
         repoId?: string;
     }): Promise<string>;
     verifyPackage(packageId: string): Promise<boolean>;
+    whenReady(): Promise<void>;
     listPackages(): PackageInfo[];
     infoPackage(packageId: string): PackageInfo;
     addRepository(id: string, type: 'local' | 'git' | 'http' | 'offline', url: string): void;
