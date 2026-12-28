@@ -1,31 +1,25 @@
 # Phase 2: Node Platform & Package Manager Specification
 
+> For current package format, supported activation and deployment limits, see the [Core integration guide](CORE-INTEGRATION.md). The design notes below include planned features.
+
+
 The Node Platform and Package Manager govern how code units (engines, tools, skills, agents) are safely validated, unpacked, and executed on a sovereign AEGIS node.
 
 ---
 
 ## 1. The `.aeg` Package Format
 
-A package is wrapped as a secure `.aeg` archive. Each archive contains:
-*   **`package.json`**: Standard descriptor detailing package metadata, dependencies, entrypoint files, and requested permission scopes (e.g. `fs:read`, `network`).
-*   **`manifest.json`**: Complete cryptographic hash map of every file in the package.
-*   **`signature.sig`**: Cryptographic signature of the manifest, signed using the publisher's private ECC/RSA keys.
-*   **`dist/`**: Pre-compiled execution modules.
+Each .aeg archive contains a signed manifest.json with metadata, permissions and file hashes. Development configurations can permit local unsigned packages. The archive also contains compiled code or assets for its package type.
 
 ---
 
-## 2. Cryptographic Verification & Signatures
+## 2. Verification
 
-Before any package is installed, the Package Manager performs the following checks:
-1.  **Integrity Validation**: Computes hashes for all files and matches them against `manifest.json`.
-2.  **Signature Verification**: Decrypts the signature using the publisher's public key (retrieved from trusted certificate authorities or the node trust network).
-3.  **Permissions Audit**: Compares the package's requested permissions against the node's active security policies. If a package requests root or unauthorized access, installation is blocked.
+The manager verifies the signed manifest with a configured public key, checks files and compatibility, and applies allowedPackagePermissions when configured. These checks do not isolate installed code.
 
----
+## 3. Proposed sandboxed installation
 
-## 3. Sandboxed Installation
-
-Packages are extracted into isolated sandbox folders inside the node's workspace:
+This proposal describes a future sandbox. Current installations use workspace/engines and workspace/extensions as described in the integration guide.
 ```
 /workspace/packages/
   └── [package-id]/

@@ -1,3 +1,4 @@
+import { resolveExtension } from '@aegis/package-manager/dist/core/Payload.js';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath, pathToFileURL } from 'url';
@@ -53,7 +54,7 @@ export class SkillLoader {
     }
     async loadSkill(skillPath) {
         const skillsDir = this.getSkillsDir();
-        const skillDir = path.resolve(skillsDir, skillPath);
+        const skillDir = resolveExtension(workspaceManager.getWorkspacePath(), path.resolve(skillsDir, skillPath), skillPath, 'Skill', configurationManager.getRuntimeConfig());
         if (!fs.existsSync(skillDir)) {
             throw new Error(`Skill directory not found: ${skillDir}`);
         }

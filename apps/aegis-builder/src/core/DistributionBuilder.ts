@@ -39,6 +39,10 @@ export class DistributionBuilder {
 
     const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
     
+    if (manifest.id !== packageId || !/^[a-z0-9][a-z0-9_.-]*$/i.test(packageId) ||
+        typeof manifest.version!=='string' || !/^[a-z0-9][a-z0-9_.+-]*$/i.test(manifest.version))
+      throw new Error('Invalid package identity or version');
+
     // 1. Compile TypeScript if tsconfig.json is present
     const tsconfigPath = path.join(sourceDir, 'tsconfig.json');
     if (fs.existsSync(tsconfigPath)) {
@@ -51,7 +55,12 @@ export class DistributionBuilder {
 
     // 2. Prepare Temp Staging Area
     const stagingDir = path.join(outputDir, `staging-${packageId}`);
+    if (fs.existsSync(stagingDir)) throw new Error('Build staging folder already exists');
     fs.mkdirSync(stagingDir, { recursive: true });
+    for (const name of ['tool.json','plugin.json','skill.json','permissions.json','index.js','theme.json','workflow.json','widget.json']) {
+      const source = path.join(sourceDir,name);
+      if (fs.existsSync(source)) fs.copyFileSync(source,path.join(stagingDir,name));
+    }
 
     // 3. Collect Build Artifacts (dist, configs, licenses, assets)
     const collectDirs = ['dist', 'assets', 'config', 'licenses'];
@@ -449,7 +458,7 @@ export class DistributionBuilder {
         this.collectChecksumsRecursive(baseDir, fullPath, checksums);
       } else {
         // Skip manifest itself during file hashing
-        if (item === 'manifest.json') continue;
+        if (item === 'manifest.json' && currentDir === baseDir) continue;
         
         const relativePath = path.relative(baseDir, fullPath).replace(/\\/g, '/');
         const fileBuffer = fs.readFileSync(fullPath);

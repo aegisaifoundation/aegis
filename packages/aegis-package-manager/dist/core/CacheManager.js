@@ -1,5 +1,6 @@
 import fs from 'fs';
 import path from 'path';
+import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'child_process';
 import { SecurityVerifier } from './SecurityVerifier.js';
 export class CacheManager {
@@ -45,36 +46,11 @@ export class CacheManager {
             throw new Error(`Unsupported package archive format: ${path.basename(archivePath)}`);
         }
         console.log(`[CacheManager] Extracting package archive ${path.basename(archivePath)}...`);
-        const isWindows = process.platform === 'win32';
-        let result;
-        if (isWindows) {
-            // PowerShell Expand-Archive only supports .zip extension natively.
-            // Copy to a temp .zip file first if the extension is non-standard.
-            const ext = path.extname(archivePath).toLowerCase();
-            let effectiveSrc = archivePath;
-            let tempCopy = null;
-            if (ext !== '.zip') {
-                tempCopy = archivePath + '.zip';
-                fs.copyFileSync(archivePath, tempCopy);
-                effectiveSrc = tempCopy;
-            }
-            try {
-                result = spawnSync('powershell.exe', [
-                    '-NoProfile',
-                    '-NonInteractive',
-                    '-Command',
-                    `Expand-Archive -Path '${effectiveSrc}' -DestinationPath '${destDir}' -Force`
-                ]);
-            }
-            finally {
-                if (tempCopy && fs.existsSync(tempCopy)) {
-                    fs.rmSync(tempCopy, { force: true });
-                }
-            }
-        }
-        else {
-            result = spawnSync('unzip', ['-o', archivePath, '-d', destDir]);
-        }
+        const python = process.env.AEGIS_PYTHON || (process.platform === 'win32' ? 'python' : 'python3');
+        const extractor = fileURLToPath(new URL('../../extract.py', import.meta.url));
+        const result = spawnSync(python, ['-I', '-B', extractor, path.resolve(archivePath), path.resolve(destDir)], { windowsHide: true, encoding: 'utf8' });
+        if (result.error)
+            throw result.error;
         if (result.status !== 0) {
             const errorMsg = result.stderr?.toString() || 'Unknown extraction error';
             throw new Error(`Failed to extract package archive: ${errorMsg}`);

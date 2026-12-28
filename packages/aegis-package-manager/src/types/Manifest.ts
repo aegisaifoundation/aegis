@@ -8,7 +8,8 @@ export type PackageType =
   | 'Application' 
   | 'Template' 
   | 'Configuration' 
-  | 'Bundle';
+  | 'Bundle'
+  | 'Theme' | 'Workflow' | 'Knowledge' | 'Adapter' | 'Connector' | 'Widget';
 
 export interface PackageManifest {
   id: string;
@@ -44,6 +45,8 @@ export interface PackageInfo {
   dependencies: Record<string, string>;
   reverseDependencies: string[];
   checksum: string;
+  installedFiles?: Record<string, string>;
+  permissions?: string[];
   signatureStatus: 'VERIFIED' | 'UNSIGNED' | 'INVALID';
   repositorySource: string;
   installationState: 'INSTALLED' | 'DEGRADED' | 'BROKEN';

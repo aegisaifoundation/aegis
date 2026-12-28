@@ -13,6 +13,7 @@ export declare class PackageManager {
         repoId?: string;
         force?: boolean;
     }): Promise<string>;
+    private installStaged;
     removePackage(packageId: string, options?: {
         force?: boolean;
     }): Promise<string>;

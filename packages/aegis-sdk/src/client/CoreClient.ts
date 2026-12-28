@@ -43,7 +43,11 @@ export class CoreClient {
     active:()=>this.json<{activeSessionId:string|null;history?:unknown[]}>('/sessions/active'),
     checkout:(sessionId:string)=>this.json('/sessions/checkout',{sessionId})
   };
-  readonly capabilities={list:()=>this.json<Record<'skills'|'tools'|'plugins',unknown[]>>('/capabilities')};
+  readonly capabilities={
+    list:()=>this.json<Record<'skills'|'tools'|'plugins',unknown[]>>('/capabilities'),
+    activate:(type:'tool'|'skill'|'plugin',name:string)=>this.json('/capabilities/add',{type,name}),
+    deactivate:(type:'tool'|'skill'|'plugin',name:string)=>this.json('/capabilities/remove',{type,name})
+  };
   readonly agent={sendMessage:(message:string,options:ChatOptions={})=>this.chat(message,options)};
   private async *chat(message:string,{signal,...params}:ChatOptions):AsyncGenerator<CoreEvent> {
     const response=await this.request('/chat',{...params,message},signal);

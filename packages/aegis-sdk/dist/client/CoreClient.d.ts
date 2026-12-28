@@ -58,6 +58,8 @@ export declare class CoreClient {
     };
     readonly capabilities: {
         list: () => Promise<Record<"skills" | "tools" | "plugins", unknown[]>>;
+        activate: (type: "tool" | "skill" | "plugin", name: string) => Promise<unknown>;
+        deactivate: (type: "tool" | "skill" | "plugin", name: string) => Promise<unknown>;
     };
     readonly agent: {
         sendMessage: (message: string, options?: ChatOptions) => AsyncGenerator<CoreEvent, any, any>;

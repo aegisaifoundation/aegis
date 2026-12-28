@@ -21,10 +21,12 @@ export declare class HttpRepository implements IRepository {
     url: string;
     type: 'http';
     constructor(id: string, url: string);
+    private get;
+    private bounded;
+    private json;
     fetchManifest(packageId: string, version?: string): Promise<PackageManifest>;
     downloadPackage(packageId: string, version: string, destDir: string): Promise<string>;
     searchPackages(query: string): Promise<PackageManifest[]>;
-    private getMockRepoPath;
 }
 export declare class GitRepository implements IRepository {
     id: string;

@@ -45,7 +45,11 @@ export class CoreClient {
         active: () => this.json('/sessions/active'),
         checkout: (sessionId) => this.json('/sessions/checkout', { sessionId })
     };
-    capabilities = { list: () => this.json('/capabilities') };
+    capabilities = {
+        list: () => this.json('/capabilities'),
+        activate: (type, name) => this.json('/capabilities/add', { type, name }),
+        deactivate: (type, name) => this.json('/capabilities/remove', { type, name })
+    };
     agent = { sendMessage: (message, options = {}) => this.chat(message, options) };
     async *chat(message, { signal, ...params }) {
         const response = await this.request('/chat', { ...params, message }, signal);

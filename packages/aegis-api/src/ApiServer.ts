@@ -76,7 +76,7 @@ export async function startApiServer({ getStatus, requestShutdown, port = PORT }
         // Only expose the agreed client contract, never implicitly alias admin routes.
         const routes = req.method === 'GET'
           ? ['health','models','providers','sessions','sessions/active','capabilities']
-          : req.method === 'POST' ? ['sessions/checkout','chat'] : [];
+          : req.method === 'POST' ? ['sessions/checkout','chat','capabilities/add','capabilities/remove'] : [];
         if (!routes.includes(pathname.slice(5))) return fail(404, 'Unknown Core v1 route');
       }
 
@@ -374,9 +374,18 @@ export async function startApiServer({ getStatus, requestShutdown, port = PORT }
           return entries.filter(e => e.isDirectory()).map(e => e.name);
         };
 
-        const skillsDirs = await getSubdirs(path.join(projectRoot, 'skills/shared'));
-        const toolsDirs = await getSubdirs(path.join(projectRoot, 'tools/shared'));
-        const pluginsDirs = await getSubdirs(path.join(projectRoot, 'plugins/shared'));
+        const skillsDirs = [...new Set([
+          ...await getSubdirs(path.join(projectRoot, 'skills/shared')),
+          ...await getSubdirs(path.join(workspaceManager.getWorkspacePath(), 'extensions/skills'))
+        ])];
+        const toolsDirs = [...new Set([
+          ...await getSubdirs(path.join(projectRoot, 'tools/shared')),
+          ...await getSubdirs(path.join(workspaceManager.getWorkspacePath(), 'extensions/tools'))
+        ])];
+        const pluginsDirs = [...new Set([
+          ...await getSubdirs(path.join(projectRoot, 'plugins/shared')),
+          ...await getSubdirs(path.join(workspaceManager.getWorkspacePath(), 'extensions/plugins'))
+        ])];
 
         const activeTools = toolRegistry.getAllTools().map((t: any) => t.name);
         const activeSkills = skillRegistry.list().map((s: any) => s.name);
