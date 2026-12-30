@@ -44,11 +44,12 @@ function gpuPanel(){
  return group('GPU inference',row('Models','GGUF layer split','Check device IDs, then select one or more local GPUs. For a paired worker, select one local GPU and enter the worker’s full LAN ID.',netButton('gpuDevices','Find GPUs'))+
  '<div style="display:grid;gap:10px;padding:14px"><div id="gpuList" aria-live="polite"></div>'+
  '<input id="gpuFile" aria-label="GGUF file" placeholder="Local GGUF path or filename in models" list="gpuFiles"><datalist id="gpuFiles"></datalist>'+
- '<input id="gpuDevices" aria-label="GPU device IDs" placeholder="Device IDs, e.g. Vulkan0,Vulkan1">'+
+ '<input id="gpuDevices" aria-label="GPU device IDs" value="auto" placeholder="auto, cpu or Vulkan0,Vulkan1">'+
  '<input id="gpuWeights" aria-label="Split weights" placeholder="Weights in device order, e.g. 1,2 · blank for equal">'+
  '<input id="gpuPeer" aria-label="GPU worker" placeholder="Optional · trusted worker LAN ID">'+
  '<textarea id="gpuPrompt" maxlength="4096" aria-label="GPU prompt" placeholder="Prompt for this model"></textarea>'+
- '<div class="ops">'+netButton('gpuRun','Run GGUF')+'</div><p>For remote use, start discovery on the worker with aegis runtime find node --gpu-worker Vulkan0 using its own GPU ID.</p>'+
+ '<label><input type="checkbox" id="gpuFallback"> Retry once on local CPU if the GPU or peer fails</label>'+
+ '<div class="ops">'+netButton('gpuPlan','Preview local plan')+netButton('gpuRun','Run GGUF')+'</div><p>Auto runs locally and considers available memory, battery and NVIDIA temperature when available. For remote use, start discovery on the worker with aegis runtime find node --gpu-worker Vulkan0 using its own GPU ID.</p>'+
  '<div id="gpuAnswer" style="white-space:pre-wrap;overflow-wrap:anywhere" aria-live="polite"></div></div>');
 }
 let gpuPending='';
@@ -70,7 +71,11 @@ function networkReply(data){
  if(gpuPending){
   const el=$(gpuPending);
   if(el)el.textContent=data.error||(data.gpus?data.gpus.map(g=>g.id+' · '+g.name+' · '+g.free+' MiB free').join(' / ')||'No Vulkan GPUs detected':
-   data.gpuResult?data.gpuResult.answer+'\n\n'+data.gpuResult.allocation.map(a=>a.id+' · '+a.modelMiB+' MiB').join(' / '):'GPU unavailable');
+   data.plan?data.plan.devices+' · '+data.plan.estimatedMiB+' MiB estimated · '+data.plan.reason+
+    (data.plan.system.temperature!=null?' · '+data.plan.system.temperature+' °C':''):
+   data.gpuResult?[data.gpuResult.answer,data.gpuResult.fallback,data.gpuResult.mode,
+    data.gpuResult.elapsedMs+' ms',data.gpuResult.tokensPerSecond?data.gpuResult.tokensPerSecond+' tokens/s':'',
+    ...data.gpuResult.allocation.map(a=>a.id+' · '+a.modelMiB+' MiB')].filter(Boolean).join('\n'):'GPU unavailable');
   gpuPending='';
  }
  if(data.inventory&&$('#gpuFiles'))$('#gpuFiles').replaceChildren(...data.inventory.gguf.map(file=>new Option(file,file)));
@@ -162,9 +167,15 @@ document.addEventListener('click',e=>{
  if(action==='gpuDevices'){
   gpuPending='#gpuList';$(gpuPending).textContent='Checking devices…';return netSend(action);
  }
+ if(action==='gpuPlan'){
+  const file=$('#gpuFile').value.trim();
+  if(!file)return toast('Choose a local GGUF');
+  gpuPending='#gpuAnswer';$(gpuPending).textContent='Estimating…';return netSend(action,{file});
+ }
  if(action==='gpuRun'){
   const params={file:$('#gpuFile').value.trim(),devices:$('#gpuDevices').value.trim(),weights:$('#gpuWeights').value.trim(),
-   peer:$('#gpuPeer').value.trim(),prompt:$('#gpuPrompt').value};
+   peer:$('#gpuPeer').value.trim(),prompt:$('#gpuPrompt').value,fallback:$('#gpuFallback').checked};
+  if(['auto','cpu'].includes(params.devices)&&(params.peer||params.weights))return toast('Choose explicit GPU IDs for weights or peer sharing');
   if(!params.file||!params.devices||!params.prompt.trim())return toast('Choose a model, GPU and prompt');
   if(params.peer&&!/^lan-[0-9a-f]{32}$/.test(params.peer))return toast('Enter a full LAN ID');
   const dialog=$('#operatorConfirm');

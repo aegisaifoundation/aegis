@@ -5,11 +5,12 @@ import path from 'node:path';
 import os from 'node:os';
 import fs from 'node:fs/promises';
 import type {Command} from 'commander';
+import {modelSize,plan,sample,type Budget} from './resourcePlan.js';
 
 export const runtime=path.resolve(process.env.AEGIS_LLAMA_DIR||fileURLToPath(new URL('../../../bundled/llama',import.meta.url)));
 export const cleanEnv=()=>Object.fromEntries(Object.entries(process.env).filter(([k])=>!/^LLAMA_ARG_|^GGML_BACKEND_PATH$/i.test(k)));
 const device=/^Vulkan\d{1,2}$/;
-export type GpuOptions={devices:string;weights?:string;tokens?:number;prompt:string;peer?:string};
+export type GpuOptions=Budget&{devices:string;weights?:string;tokens?:number;prompt:string;peer?:string;fallback?:boolean};
 type Control=(action:{op:string;id?:string})=>Promise<string>;
 async function execute(name:string,args:string[],signal?:AbortSignal){
   try{
@@ -52,8 +53,32 @@ export function placement(options:GpuOptions){
     throw Error('Enter one positive integer weight per GPU (1–10000).');
   return {ids,weights};
 }
-export async function runGpu(file:string,options:GpuOptions,control?:Control,signal?:AbortSignal){
-  const {ids,weights}=placement(options);
+export async function preview(file:string,opts:Budget={}){
+  const bytes=await modelSize(await modelFile(file));
+  const [adapters,system]=await Promise.all([devices().catch(()=>[]),sample()]);
+  return plan(bytes,adapters,system,opts);
+}
+export async function runGpu(file:string,options:GpuOptions,control?:Control,signal?:AbortSignal):Promise<Result>{
+  const automatic=options.devices==='auto';
+  const cpu=options.devices==='cpu';
+  if((automatic||cpu)&&(options.peer||options.weights))throw Error('Automatic and CPU modes run locally. Clear the peer and weights.');
+  const selected=automatic?await preview(file,options):cpu?
+    plan(await modelSize(await modelFile(file)),[],await sample(),options):undefined;
+  if(selected&&!selected.feasible)throw Error(selected.reason);
+  try{
+    return await generate(file,{...options,devices:selected?.devices??options.devices},control,signal,selected);
+  }catch(e:any){
+    if(!options.fallback||cpu||signal?.aborted||selected?.mode==='cpu'||/invalid|prompt|timeout|timed out|stopped/i.test(e.message))throw e;
+    const fallback=await runGpu(file,{...options,devices:'cpu',peer:undefined,weights:undefined,fallback:false},undefined,signal);
+    return {...fallback,fallback:'Restarted on local CPU after GPU or peer failure'};
+  }
+}
+type Result={answer:string;allocation:{id:string;modelMiB:number}[];elapsedMs:number;tokensPerSecond:number|null;mode:string;fallback?:string};
+async function generate(file:string,options:GpuOptions,control?:Control,signal?:AbortSignal,selected?:ReturnType<typeof plan>):Promise<Result>{
+  const cpu=options.devices==='cpu';
+  const {ids,weights}=cpu?{ids:[],weights:[]}:placement(options);
+  const threads=selected?.threads??options.threads??2;
+  if(!Number.isInteger(threads)||threads<1||threads>256)throw Error('Invalid thread count');
   const {tokens=64,prompt,peer}=options;
   if(!Number.isSafeInteger(tokens)||tokens<1||tokens>512||typeof prompt!=='string'||!prompt.trim()||
     prompt.length>4096||prompt.includes('\0'))throw Error('Use 1–512 output tokens and a prompt of 1–4096 characters.');
@@ -63,9 +88,11 @@ export async function runGpu(file:string,options:GpuOptions,control?:Control,sig
   let lease:string|undefined;
   try{
     await fs.writeFile(input,prompt,{flag:'wx',mode:0o600});
-    const args=['--offline','-m',model,'-f',input,'--no-escape','-n',String(tokens),'-t','2','-c','2048',
-      '--no-display-prompt','--no-conversation','--no-warmup','--temp','0','-lv','4',
-      '-dev',ids.join(','),'-sm','layer','-ts',weights.join(','),'-ngl','all','-fit','off'];
+    const args=['--offline','-m',model,'-f',input,'--no-escape','-n',String(tokens),'-t',String(threads),'-c','2048',
+      '--no-display-prompt','--no-conversation','--no-warmup','--temp','0','-lv','4','--perf'];
+    if(cpu)args.push('-dev','none','-ngl','0','-fit','off','--no-kv-offload');
+    else if(selected)args.push('-dev',ids.join(','),'-sm','layer','-fit','on','-fitt',String(selected.reserve));
+    else args.push('-dev',ids.join(','),'-sm','layer','-ts',weights.join(','),'-ngl','all','-fit','off');
     if(peer){
       if(!control)throw Error('Start discovery first.');
       const opened=JSON.parse(await control({op:'gpu-open',id:peer}));
@@ -74,13 +101,17 @@ export async function runGpu(file:string,options:GpuOptions,control?:Control,sig
       // llama.cpp registers RPC0 while parsing --rpc, before it resolves -dev.
       args.unshift('--rpc','127.0.0.1:'+opened.port);
     }
+    const start=Date.now();
     const {stdout,stderr}=await execute('llama-completion',args,signal);
     const allocation=[...stderr.matchAll(/(Vulkan\d+|RPC\d+)(?:\[127\.0\.0\.1:\d+\])?\s+model buffer size\s*=\s*([\d.]+) MiB/g)]
       .map(([,id,size])=>({id,modelMiB:Number(size)}));
-    if(!ids.every(id=>allocation.some(a=>a.id===id&&a.modelMiB>0)))
+    if(!selected&&!ids.every(id=>allocation.some(a=>a.id===id&&a.modelMiB>0)))
       throw Error('Could not verify model placement across all devices. '+stderr.split('\n')
         .filter(line=>line.includes('model buffer size')).map(line=>line.slice(-110)).join(' ').slice(0,500));
-    return {answer:stdout.trim(),allocation};
+    const rate=stderr.match(/:\s+eval time[^\n]*?([\d.]+) tokens per second/);
+    const layers=stderr.match(/offloaded (\d+)\/(\d+) layers/);
+    const mode=peer?'peer':!allocation.length?'cpu':layers&&layers[1]!==layers[2]?'hybrid':allocation.length>1?'multi':'gpu';
+    return {answer:stdout.trim(),allocation,elapsedMs:Date.now()-start,tokensPerSecond:rate?Number(rate[1]):null,mode};
   }finally{
     if(lease&&control)await control({op:'gpu-close',id:lease}).catch(()=>{});
     await fs.unlink(input).catch(()=>{});
@@ -98,7 +129,12 @@ export async function shard(file:string,folder:string,size:number){
 export function registerGpu(program:Command,control:Control){
   const gpu=program.command('gpu').description('Local and approved peer GGUF layer placement');
   gpu.command('devices').action(async()=>{console.log(JSON.stringify(await devices(),null,2))});
-  gpu.command('run <file>').requiredOption('--devices <ids>').requiredOption('--prompt <text>')
+  const limits=(cmd:Command)=>cmd.option('--threads <n>','CPU threads',Number,2)
+    .option('--reserve <MiB>','Automatic GPU reserve',Number,1024).option('--ram-reserve <MiB>','Automatic RAM reserve',Number,1536)
+    .option('--max-temp <C>','Use CPU at this NVIDIA temperature in auto mode',Number,83);
+  limits(gpu.command('plan <file>')).action(async(file,opts)=>{console.log(JSON.stringify(await preview(file,opts),null,2))});
+  limits(gpu.command('run <file>')).option('--devices <ids>','auto, cpu or Vulkan IDs','auto').requiredOption('--prompt <text>')
+    .option('--fallback','Allow one local CPU retry on GPU failure')
     .option('--weights <ratios>').option('--tokens <count>','New tokens',Number,64)
     .option('--peer <id>','Trusted worker receiving model weights and intermediate data')
     .action(async(file,opts)=>{console.log(JSON.stringify(await runGpu(file,opts,control),null,2))});

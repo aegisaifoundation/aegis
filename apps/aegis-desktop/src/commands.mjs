@@ -27,14 +27,16 @@ async function lanModule(){
 async function networkRequest(input){
  try{
   if(input.action==='watch')return await watchCore(input.recover===true);
-  if(integrated&&['gpuDevices','gpuRun'].includes(input.action)){
+  if(integrated&&['gpuDevices','gpuRun','gpuPlan'].includes(input.action)){
    const gpu=await import(pathToFileURL(path.join(root,'apps/aegis-cli/dist/gpu.js')).href);
    if(input.action==='gpuDevices')return {network:true,gpus:await gpu.devices()};
    const {file,devices,weights,peer,prompt}=input;
    if(typeof file!=='string'||(!path.isAbsolute(file)&&path.basename(file)!==file)||
        file.startsWith('\\\\')||file.startsWith('//'))throw Error('Use a local GGUF file.');
    const {control}=await lanModule();
-   const result=await gpu.runGpu(path.resolve(root,'models',file),{devices,weights,peer,prompt},action=>control(workspace,action));
+   const model=path.resolve(root,'models',file);
+   if(input.action==='gpuPlan')return {network:true,plan:await gpu.preview(model)};
+   const result=await gpu.runGpu(model,{devices,weights,peer,prompt,fallback:input.fallback===true},action=>control(workspace,action));
    return {network:true,gpuResult:result};
   }
   if(input.action==='splitCheck'&&integrated){
