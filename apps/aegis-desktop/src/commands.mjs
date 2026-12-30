@@ -26,6 +26,10 @@ async function lanModule(){
 }
 async function networkRequest(input){
  try{
+  if(input.action==='splitCheck'&&integrated){
+   const {checkSplit}=await import(pathToFileURL(path.join(root,'apps/aegis-cli/dist/split.js')).href);
+   return {network:true,splitCheck:await checkSplit()};
+  }
   const {control}=await lanModule();
   const {action:op,id,message,kind,session}=input;
   if(!['inspect','answer','connect','disconnect','remember','forget','submit','cancel','predict','fl','parallel','limits'].includes(op))

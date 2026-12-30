@@ -50,6 +50,17 @@ const {chromium}=require('playwright-core'),fs=require('fs'),assert=require('nod
  await click('retryChat');
  assert.equal(await p.evaluate(()=>sent.at(-1).text),'A question');
  await p.evaluate(()=>receive({answer:'complete'}));
+ await click('editChat');
+ assert.equal(await p.locator('.composer input').inputValue(),'A question');
+ await p.evaluate(()=>receive({version:'fixture',activeSession:'a'}));
+ await p.fill('.composer input','Draft for A');
+ await p.evaluate(()=>receive({version:'fixture',activeSession:'b',turns:[['B question','B answer']]}));
+ assert.equal(await p.locator('.composer input').inputValue(),'');
+ assert.equal(await p.locator('.bubble').last().innerText(),'B answer');
+ await p.evaluate(()=>{receive({offline:'test outage'});receive({version:'fixture',activeSession:'a'})});
+ assert.equal(await p.locator('.composer input').inputValue(),'Draft for A');
+ await p.evaluate(()=>{receive({version:'fixture',activeSession:'b'});action('toggle:private')});
+ assert.equal(await p.evaluate(()=>sessionDrafts.size),0);
  assert.deepEqual(errors,[]);
  console.log('PASS 151 turns, draft, preferences, drag, navigation, reopen');
  }finally{await browser.close()}

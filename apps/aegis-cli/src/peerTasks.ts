@@ -5,14 +5,16 @@ import { randomUUID } from 'node:crypto';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { setTimeout as sleep } from 'node:timers/promises';
+import {SplitProcess, splitModel, hint} from './split.js';
 
 type Job = {
   automatic?:boolean; batch?:string; parts?:number;
   id:string; peer:string; kind:string; session:string; priority:string; state:string; attempt:number;
   started:number; progress:number; result?:Record<string,number|null|string>;
 };
-type Request = {id:string; kind:string; text:string};
+type Request = {id:string; kind:string; text:string; seq?:number};
 const tools = new Map([['resources','SystemTool'],['monitor','SystemTool'],['text-stats','TextStats'],['generate','LocalInference']]);
+tools.set('split','LocalInference');
 // Never let the sender supply a URL, model name, system prompt, files or tools.
 async function generate(text:string,signal:AbortSignal) {
   const url='http://127.0.0.1:11434/api/';
@@ -81,8 +83,8 @@ export class PeerTasks {
     return {...this.limits};
   }
   private canReceive(kind:string){
-    return this.limits.slots>0 && (kind!=='generate'||this.limits.inference)&&
-      (!['generate','text-stats'].includes(kind)||os.freemem()>=this.limits.reserveMiB*1048576);
+    return this.limits.slots>0 && (!['generate','split'].includes(kind)||this.limits.inference)&&
+      (!['generate','split','text-stats'].includes(kind)||os.freemem()>=this.limits.reserveMiB*1048576);
   }
   private jobs = new Map<string,Job>();
   private readonly pending = new Map<string,string>();
@@ -114,6 +116,8 @@ export class PeerTasks {
     }
   }
   private incoming = new Map<string,AbortController>();
+  private stages = new Map<string,SplitProcess>();
+  private outgoing = new Map<string,AbortController>();
   constructor(private root:string, private peers:()=>string[], private latency:Map<string,number>,
     private call:(peer:string,request:Request)=>Promise<any>,
     private notify:(peer:string,data:object)=>void) {}
@@ -143,7 +147,7 @@ export class PeerTasks {
   }
   private check(kind:string, text:string) {
     if (!tools.has(kind) || typeof text !== 'string' || text.length > 4096 ||
-        (['resources','monitor'].includes(kind) ? text!=='' : !text.trim())) throw new Error('Use resources, monitor, text-stats or generate with 1–4096 characters.');
+        (['resources','monitor'].includes(kind) ? text!=='' : !text.trim())) throw new Error('Use resources, monitor, text-stats, split or generate with 1–4096 characters.');
     if (!allowed(this.root,kind)) throw new Error('Task denied by local tool policy.');
   }
   submit(peer:string, kind:string, text='', session='cli', priority='normal') {
@@ -152,6 +156,7 @@ export class PeerTasks {
     if(!['high','normal','low'].includes(priority)) throw Error('Use high, normal or low priority.');
     const peers = this.peers();
     const automatic=peer==='auto';
+    if(kind==='split'&&automatic)throw Error('Select one trusted connected worker for split inference.');
     if (peer === 'auto') {
       const score = (id:string) => {
         const jobs=this.list().filter(j=>j.peer===id);
@@ -176,10 +181,44 @@ export class PeerTasks {
     this.drain();
     return job;
   }
+  private async split(job:Job,text:string) {
+    const {peer,id}=job;
+    const controller=new AbortController();
+    const {signal}=controller;
+    this.outgoing.set(id,controller);
+    const timer=setTimeout(()=>controller.abort(),180000);
+    try {
+      const ready=await this.call(peer,{id,kind:'split',text:''});
+      signal.throwIfAborted();
+      if(ready?.denied){job.state='declined';return}
+      if(ready?.ready!==true)throw Error(ready?.error);
+      const front=new SplitProcess('front',signal);
+      const answer=await front.infer(text,async(seq,data)=>{
+        signal.throwIfAborted();
+        this.check('split',text);
+        return this.call(peer,{id,kind:'split-step',seq,text:data});
+      },(partial,tokens)=>{
+        if(signal.aborted)return;
+        job.progress=Math.min(99,Math.round(tokens*100/64));
+        job.result={model:splitModel,partial,tokens};
+      });
+      signal.throwIfAborted();
+      this.check('split',text);
+      Object.assign(job,{state:'completed',progress:100,result:{model:splitModel,answer,tokens:job.result?.tokens??0}});
+    } catch(e:any) {
+      if(active(job)){job.state='failed';job.result={error:hint(e.message)}}
+    } finally {
+      clearTimeout(timer);
+      controller.abort();
+      this.outgoing.delete(id);
+      this.notify(peer,{type:'task-cancel',id});
+    }
+  }
   private async run(job:Job,text:string):Promise<void> {
     const {peer,id,kind} = job;
     try {
       this.check(kind,text);
+      if(kind==='split')return await this.split(job,text);
       const response = await this.call(peer,{id,kind,text});
       if (!active(job)) return;
       if (response?.denied) {job.state='declined';return;}
@@ -230,6 +269,7 @@ export class PeerTasks {
     if (!job || !active(job)) throw new Error('No pending task with this ID.');
     const queued=this.pending.delete(job.id);
     job.state='cancelled';
+    this.outgoing.get(id)?.abort();
     this.record(job);
     if(!queued) this.notify(job.peer,{type:'task-cancel',id});
     return job;
@@ -257,17 +297,51 @@ export class PeerTasks {
       if ((!peer || peer===job.peer) && active(job)) this.cancel(job.id);
   }
   disconnected(peer:string) {
+    for(const [id,c] of this.outgoing)if(this.jobs.get(id)?.peer===peer)c.abort();
     for (const [id,controller] of this.incoming) if (id.startsWith(peer)) controller.abort();
   }
   async receive(peer:string, request:Request, approve:(label:string,signal:AbortSignal)=>Promise<void>) {
     if (!request || !key(request.id)) throw new Error('Invalid task');
     const {id,kind,text} = request;
+    const slot=peer+id;
+    if(kind==='split-step'){
+      const stage=this.stages.get(slot);
+      if(!stage)throw Error('No approved inference session');
+      const owner=this.incoming.get(slot)!;
+      try{
+        if(!this.canReceive('split')||!allowed(this.root,'split'))throw Error('Worker paused');
+        const reply=await stage.step(request.seq,text);
+        owner.signal.throwIfAborted();
+        if(!allowed(this.root,'split'))throw Error('Worker policy changed');
+        return reply;
+      }catch{owner.abort();return {denied:true}}
+    }
     const controller=new AbortController();
     const {signal}=controller;
     if(!this.canReceive(kind))return {denied:true};
     if (this.incoming.has(peer+id) || this.incoming.size>=this.limits.slots) throw new Error('Task busy');
     this.incoming.set(peer+id,controller);
     try {
+      if(kind==='split'){
+        if(text!==''||!allowed(this.root,kind))return {denied:true};
+        await approve(peer+' requests SmolLM2 135M layers 8–22 for one prompt. Share intermediate states for up to 256 tokens? These may reveal text.',signal);
+        signal.throwIfAborted();
+        if(!this.canReceive(kind)||!allowed(this.root,kind))return {denied:true};
+        const timer=setTimeout(()=>controller.abort(),120000);
+        signal.addEventListener('abort',()=>{
+          clearTimeout(timer);
+          this.stages.delete(slot);
+          this.incoming.delete(slot);
+        },{once:true});
+        try{
+          const stage=new SplitProcess('worker',signal);
+          await stage.ready();
+          signal.throwIfAborted();
+          this.stages.set(slot,stage);
+          this.notify(peer,{type:'task-running',id});
+          return {ready:true};
+        }catch(e:any){controller.abort();return {error:e.message==='model'?'model':'runtime'}}
+      }
       this.check(kind,text);
       await approve(peer+' requests '+(kind==='monitor'?'six CPU, RAM, disk and GPU samples over 30 seconds':kind==='resources'?'CPU count, free RAM, disk and GPU statistics':kind==='generate'?'local Ollama generation for '+text.length+' characters (128 tokens maximum)':'word, line and character counts')+'. Share this result?',signal);
       signal.throwIfAborted();
@@ -296,6 +370,6 @@ export class PeerTasks {
       this.check(kind,text);
       return result;
     } catch { return {denied:true}; }
-    finally { this.incoming.delete(peer+id); }
+    finally { if(!this.stages.has(slot)&&this.incoming.get(slot)===controller)this.incoming.delete(slot); }
   }
 }

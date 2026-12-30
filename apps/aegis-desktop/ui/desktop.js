@@ -182,6 +182,11 @@ voice=false;let a=anim(agent,[{opacity:1,transform:'none'},{opacity:0,transform:
 function changeTheme(v){white=v;if(page==='Appearance')center(page,true);else shell();anim(canvas,[{opacity:.17},{opacity:1}],410,0,'ease-out')}
 function action(act,source){
 if(act==='stopChat'&&pending){post({op:'stopChat'});return}
+if(act==='editChat'&&!pending&&messages.length&&!s.private){
+ if(draft)return toast('Send or clear your draft first');
+ draft=messages.at(-1)[0];voice=false;chat();
+ return $('.composer input')?.select();
+}
 if(act==='retryChat'&&!pending&&messages.length&&!s.private){
  if(draft)return toast('Send or clear your draft first');
  const text=messages.at(-1)[0];
@@ -209,6 +214,7 @@ if(a==='replay'){detachInline();agent.hidden=true;center('Home');shell(true);ret
 if(a==='dismiss'){menu.hidden=true;fly='';return}
 if(a==='restore'){s={...s,motion:defaults.motion,zoom:true,waves:true,efficient:true,blur:22,tint:62};white=false;toast('Appearance restored')}
 if(a==='toggle'){s[k]=!s[k];
+if((k==='private'&&s.private)||(k==='memory'&&!s.memory))sessionDrafts.clear();
 if((k==='zoom'||k==='motion')&&!s[k])for(const b of $$('.dock button')){b.style.removeProperty('--lift');b.style.removeProperty('--zoom')}
 if(k==='private'){if(s.private){clearConsole();detachInline();messages=[];draft='';voice=false;agent.hidden=true;$('#toast').hidden=true}if(!s.private)toast('Personal view')}if(k==='notify')unread=false}
 center(page,true)}

@@ -27,6 +27,12 @@ const {chromium}=require('playwright-core'),fs=require('fs'),assert=require('nod
   snapshot.limits={slots:1,reserveMiB:512,inference:true};
   await p.evaluate(snapshot=>networkReply({snapshot}),snapshot);
   await p.fill('#lanPeer','peer1');
+  await p.click('[data-net="split"]');
+  assert.match(await p.locator('#operatorConfirm p').innerText(),/peer1.*may reveal/);
+  await p.evaluate(()=>document.querySelector('#operatorConfirm').close('yes'));
+  await p.waitForFunction(()=>requests.some(x=>x.kind==='split'));
+  assert.equal(await p.evaluate(()=>requests.find(x=>x.kind==='split').id),'peer1');
+  await p.evaluate(snapshot=>{networkReply({notice:'Submitted'});networkReply({snapshot})},snapshot);
   await p.click('[data-net="parallel"]');
   await p.evaluate(()=>document.querySelector('#operatorConfirm').close('yes'));
   await p.waitForFunction(()=>requests.some(x=>x.action==='parallel'));
@@ -45,6 +51,8 @@ const {chromium}=require('playwright-core'),fs=require('fs'),assert=require('nod
  }
  await p.evaluate(()=>{networkReply({notice:'OK'});center('Models');networkReply({inventory:{gguf:['smol-123456789abc.gguf'],ollama:['smollm2:135m']}})});
  assert.match(await p.locator('#modelInventory').innerText(),/smollm2:135m/);
+ await p.evaluate(()=>networkReply({splitCheck:{message:'Model verified'}}));
+ assert.match(await p.locator('#modelInventory').innerText(),/Model verified/);
  assert.deepEqual(errors,[]);
  console.log('PASS network UI, approvals, tasks and model inventory');
  }finally{await browser.close()}

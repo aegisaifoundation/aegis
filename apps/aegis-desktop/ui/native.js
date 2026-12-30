@@ -15,7 +15,7 @@ const statusText=()=>checking?'Connecting to local Core…':state.version?'Conne
 const gb=n=>n==null?'—':(n/1073741824).toFixed(1);
 const metrics=()=>[['Models','Models',state.models?.length??'—','available'],['Memory','Sessions',state.sessions?.length??'—','saved'],['Storage','Free RAM',gb(state.local?.free),'GB']];
 const stubs={Marketplace:'Account approval and .aeg purchases',Automations:'Scheduled workflows'};
-let lanState=null,lanBusy=false,lanError='',lanNotice='',localFiles=null,autoStart=false,lanPending='';
+let lanState=null,lanBusy=false,lanError='',lanNotice='',localFiles=null,autoStart=false,lanPending='',splitCheck='';
 const netButton=(action,label,id='')=>'<button class="soft" data-net="'+action+'" data-key="'+esc(id)+'">'+esc(label)+'</button>';
 function netSend(action,params={}){
  if(s.private||boot.test)return;
@@ -31,6 +31,8 @@ function networkReply(data){
  lanBusy=false;
  if(s.private){lanState=localFiles=null;lanPending='';return}
  if(data.inventory)localFiles=data.inventory;
+ if(data.splitCheck)splitCheck=data.splitCheck.message;
+ if(data.error&&splitCheck==='Checking…')splitCheck=data.error;
  if(data.snapshot){lanState=data.snapshot;lanError=''}
  if(data.error){
   lanError=data.error;
@@ -51,7 +53,8 @@ function modelRows(){
  if(s.private)return '';
  if(!localFiles)return row('Models','Reading local models…');
  const {ollama,gguf}=localFiles;
- return group('Ollama · localhost',ollama?.map(n=>row('Models',n,'Installed')).join('')||row('Models',ollama?'No models':'Ollama offline'))+
+ return group('Split inference',row('Models','SmolLM2 135M · CPU',splitCheck||'Verify the model and Python dependencies on each computer.',netButton('splitCheck','Check this PC')))+
+ group('Ollama · localhost',ollama?.map(n=>row('Models',n,'Installed')).join('')||row('Models',ollama?'No models':'Ollama offline'))+
  group('Local GGUF',gguf.map(n=>row('Models',n,n===state.selected?'Selected':'Installed',netButton('use','Select',n))).join('')||row('Models','No local GGUF files'));
 }
 function lanRows(view){
@@ -78,6 +81,7 @@ function lanRows(view){
  }
  const jobs=d.jobs.filter(j=>j.session===(state.activeSession||'desktop')||j.session==='cli');
  if(view==='Tasks'&&d.limits){
+  out+=group('Split inference',row('Tasks','SmolLM2 135M · two computers','Enter one connected name or ID and a short prompt above. Both PCs need the same F16 model. Check each PC under Models. Up to 64 new tokens.',netButton('split','Run split inference')));
   out+=group('Parallel word count',row('Tasks','Split with this computer','Enter one to four paired names or full IDs separated by commas in the target field. Review recipients before sharing text.',netButton('parallel','Split text')));
   for(const id of new Set(jobs.map(j=>j.batch).filter(Boolean))){
    const parts=jobs.filter(j=>j.batch===id),done=parts.filter(j=>j.state==='completed');
@@ -107,15 +111,23 @@ document.addEventListener('click',e=>{
  if(action==='use')return prepare('aegis model use '+id);
  if(action==='fit')return prepare('aegis train start --file "REPLACE_WITH_LOCAL_TEXT_FILE"');
  if(lanBusy)return toast('Network request in progress');
+ if(action==='splitCheck'){
+  splitCheck='Checking…';$('#modelInventory').innerHTML=modelRows();return netSend(action);
+ }
  if(action==='inspect')return netSend(action);
  if(action==='auto'&&s.autoDiscovery){s.autoDiscovery=false;save();return center(page,true)}
  const message=$('#lanText')?.value||'';
- const submit=['resources','monitor','text-stats','generate'].includes(action);
- const needsText=['text-stats','predict','generate','parallel'].includes(action);
+ const submit=['resources','monitor','text-stats','generate','split'].includes(action);
+ const needsText=['text-stats','predict','generate','parallel','split'].includes(action);
  if(needsText&&!message.trim())return toast('Enter text first');
  if(['fl','predict'].includes(action)&&id==='auto')return toast('Choose a specific computer');
  const modal=$('#operatorConfirm');
  const opts={id,session:state.activeSession||'desktop'};
+ if(action==='split'){
+  const matches=lanState.peers.filter(p=>p.connected&&(p.id===id||p.name?.toLowerCase()===id.toLowerCase()));
+  if(!id||id==='auto'||matches.length!==1)return toast('Choose one trusted connected computer');
+  id=opts.id=matches[0].id;
+ }
  if(action==='parallel'){
   const devices=id.toLowerCase().split(',').map(n=>lanState.peers.filter(p=>p.connected&&(p.id===n.trim()||p.name?.toLowerCase()===n.trim())));
   if(devices.length>4||devices.some(d=>d.length!==1))return toast('Choose unique connected names or full IDs');
@@ -135,6 +147,7 @@ document.addEventListener('click',e=>{
  modal.querySelector('h2').textContent=action==='auto'?'Start discovery whenever Desktop opens?':'Confirm network action';
  modal.querySelector('p').textContent=action==='auto'?'Advertises this device on each launch. Only enable on trusted networks.':
   ['yes','no'].includes(action)?lanState.question.label+' · '+action:
+  action==='split'?'Run layers 8–22 on '+id+'? Intermediate states may reveal your prompt and response. Only use a trusted computer. Prompt: '+message:
   action+' · '+id+(action==='fl'?' · Share local byte-pair counts and save the combined model. Counts may reveal training text.':'')+(needsText?' · Send this text to the peer: '+message:'');
  modal.returnValue='';modal.onclose=()=>{
   if(modal.returnValue!=='yes'||s.private)return;
@@ -176,6 +189,18 @@ function refresh(launch=false){
  checking=true;post({op:'status',launch,...(!s.private&&s.memory?{restore:true}:{})});
 }
 let replyText='';
+// Unsent drafts stay in this window and never enter Core or saved preferences.
+const sessionDrafts=new Map();
+function switchChatSession(next){
+ const previous=state.activeSession;
+ if(previous&&draft&&!s.private&&s.memory){
+  sessionDrafts.set(previous,draft);
+  if(sessionDrafts.size>20)sessionDrafts.delete(sessionDrafts.keys().next().value);
+ }
+ draft=!s.private&&s.memory?sessionDrafts.get(next)||'':'';
+ sessionDrafts.delete(next);
+ messages=[];voice=false;
+}
 function showReply(text){
  if(!pending)return;
  pending[1]=text;
@@ -194,7 +219,8 @@ function receiveChunk(data){
 function chatControls(){
  const slot=$('#turnActions');
  if(!slot)return;
- slot.innerHTML=pending?btn('stopChat','Stop','','soft'):messages.length&&!s.private?btn('retryChat','Retry','','soft'):'';
+ slot.innerHTML=pending?btn('stopChat','Stop','','soft'):messages.length&&!s.private?
+  btn('editChat','Edit','','soft')+btn('retryChat','Retry','','soft'):'';
 }
 function send(q){
  if(!q.trim())return;
@@ -222,12 +248,15 @@ function receive(data){
   if(data.created)refresh();
   if(!data.offline)return;
  }
- if(state.activeSession&&data.activeSession&&state.activeSession!==data.activeSession){messages=[];draft='';if(!agent.hidden)chat()}
+ const switched=state.activeSession&&data.version&&state.activeSession!==data.activeSession;
+ if(switched)switchChatSession(data.activeSession);
  if(data.activeSession&&data.activeSession!==state.activeSession&&!s.private&&s.memory&&data.turns?.length&&!messages.length){
   messages=data.turns;
-  if(!agent.hidden)chat();
  }
+ const restore=data.activeSession&&data.activeSession!==state.activeSession;
+ if(!data.version&&state.activeSession)data.activeSession=state.activeSession;
  state=data;checking=false;
+ if((switched||restore)&&!agent.hidden)chat();
  if(data.providerWarning&&!s.private)toast(data.providerWarning);
  events.unshift(statusText());events.length=Math.min(events.length,50);
  unread=s.notify;

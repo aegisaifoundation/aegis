@@ -17,6 +17,7 @@ type Request = {
     id: string;
     kind: string;
     text: string;
+    seq?: number;
 };
 export declare class PeerTasks {
     private root;
@@ -50,11 +51,14 @@ export declare class PeerTasks {
     }[];
     private drain;
     private incoming;
+    private stages;
+    private outgoing;
     constructor(root: string, peers: () => string[], latency: Map<string, number>, call: (peer: string, request: Request) => Promise<any>, notify: (peer: string, data: object) => void);
     list(): Job[];
     parallel(ids: string[], text: string, session?: string): Job[];
     private check;
     submit(peer: string, kind: string, text?: string, session?: string, priority?: string): Job;
+    private split;
     private run;
     cancel(id: string): Job;
     event(peer: string, packet: any): void;
@@ -71,11 +75,24 @@ export declare class PeerTasks {
         gpuFreeMiB: number | null;
         gpuLoad: number | null;
     } | {
+        seq: number;
+        data: any;
+    } | {
         characters: number;
         words: number;
         lines: number;
     } | {
         denied: boolean;
+        ready?: undefined;
+        error?: undefined;
+    } | {
+        ready: boolean;
+        denied?: undefined;
+        error?: undefined;
+    } | {
+        error: string;
+        denied?: undefined;
+        ready?: undefined;
     }>;
 }
 export {};

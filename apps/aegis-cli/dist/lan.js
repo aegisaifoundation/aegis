@@ -10,6 +10,7 @@ import { createHash, X509Certificate, randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import { generate } from 'selfsigned';
 import { PeerTasks } from './peerTasks.js';
+import { checkSplit } from './split.js';
 import { Training, merge, validate } from './training.js';
 const group = '239.255.98.89';
 const port = 9889;
@@ -203,7 +204,7 @@ async function find(root) {
         return link.call(new MessageFactory(address(me)).createMessage({
             sourceEngine: 'terminal', targetNodeId: address(id), targetEngine: 'terminal',
             messageType: 'task', payload: request, ttlMs: 120000
-        }), ['generate', 'monitor'].includes(request.kind) ? 115000 : 70000);
+        }), ['generate', 'monitor', 'split'].includes(request.kind) ? 115000 : 70000);
     }, (id, data) => {
         const socket = connected.get(id);
         if (socket)
@@ -826,7 +827,13 @@ export function registerLan(program, runtime, root) {
     lan.command('forget <nodeId>').description('Revoke reconnection permission and close this connection').action(id => run({ op: 'forget', id }));
     lan.command('answer <request> <decision>').description('Answer a pending approval with yes or no').action((id, message) => run({ op: 'answer', id, message }));
     const task = program.command('task').description('Approved peer tasks');
-    task.command('run <peer> <kind>').description('Submit resources, monitor, text-stats or local Ollama generate to a peer ID or auto')
+    task.command('doctor').description('Check local split inference dependencies and model integrity').action(async () => {
+        const result = await checkSplit();
+        console.log(result.message);
+        if (!result.ready)
+            process.exitCode = 1;
+    });
+    task.command('run <peer> <kind>').description('Run resources, monitor, text-stats, generate or split (SmolLM2 layers on a named peer)')
         .option('--text <text>').option('--session <id>').option('--priority <level>', 'high, normal or low', 'normal')
         .action((id, kind, opts) => run({ op: 'submit', id, kind, message: opts.text, session: opts.session, priority: opts.priority }));
     task.command('events').description('List recent local task transitions without task content').action(() => run({ op: 'events' }));

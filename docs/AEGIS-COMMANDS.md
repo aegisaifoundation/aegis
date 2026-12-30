@@ -117,12 +117,32 @@ aegis lan inspect
 aegis lan remember PEER_ID
 aegis task run auto resources
 aegis task run PEER_ID text-stats --text "One small test" --session demo
+aegis task doctor
+aegis task run PEER_ID split --text "What is the capital of France?" --session demo
 aegis task list
 aegis task cancel JOB_ID
 aegis lan forget PEER_ID
 ~~~
 
 Automatic selection considers outstanding jobs, measured latency and recent approved free RAM readings. Choose a specific peer when sending private text. The text travels to the chosen device for counting. The receiver approves execution and sharing the counts. There is one retry on the same device after a dropped connection, with a fresh approval. Disconnect cancels pending work.
+
+### Split inference preview
+
+Both PCs must run the same updated discovery service. Use a trusted LAN. On each PC install the original F16 model with `ollama pull smollm2:135m`. The inference process reads the local model directly and checks its SHA-256. A different revision or quantization will fail the check. The Ollama server can be offline during generation.
+
+Use **Models → Check this PC** or `aegis task doctor` on both computers. Fresh installations need Python 3.11+ with NumPy and llama-cpp-python. If the bundled Python lacks these libraries, point `AEGIS_PYTHON` at an existing compatible Python executable before launching discovery and Desktop. In PowerShell, for a Python environment that already has the dependencies, use the following.
+
+```powershell
+$env:AEGIS_PYTHON = (Get-Command python.exe).Source
+aegis task doctor
+aegis runtime find node
+```
+
+Pair the computers and approve the connection. In **Tasks**, enter one connected device name or full LAN ID and a short prompt. Select **Run split inference**. Check the ID before confirming. The worker must approve each job. Use **Cancel** or `aegis task cancel JOB_ID` to stop. Use `aegis task list` for results. For the CLI, keep discovery open and submit from another terminal belonging to the same installation.
+
+The initiating PC runs blocks 0–7 and 23–29, tokenization and greedy decoding. The worker runs blocks 8–22. Both cache attention state only for that job. Intermediate activations travel in both directions and can reveal prompt or response content. The split request carries no conversation history or tool permissions. It never moves to a different worker automatically. Disconnects and worker timeouts end the job.
+
+This version runs on two CPUs with a 192-token input limit including the chat template, up to 64 generated tokens and a two-minute worker lease. It requires the pinned model on each PC. It does not pool GPU memory or split arbitrary GGUFs. **Ask peer model** still runs the entire prompt remotely.
 
 ## Backups, updates and permissions
 
@@ -544,7 +564,8 @@ aegis security audit
 | `aegis task cancel <job>` | New | Cancel an outstanding peer task |
 | `aegis task events` | New | List recent local task transitions without task content |
 | `aegis task list` | New | Show progress and results in this discovery session |
-| `aegis task run <peer> <kind> [--text <text>] [--session <id>] [--priority <level>]` | New | Submit resources or text-stats to a peer ID or auto |
+| `aegis task doctor` | New | Check split model integrity and local Python dependencies |
+| `aegis task run <peer> <kind> [--text <text>] [--session <id>] [--priority <level>]` | New | Submit resources, monitor, text-stats, generate or split. Split requires an explicit peer. |
 
 ### tool
 
