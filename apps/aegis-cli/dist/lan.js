@@ -69,7 +69,8 @@ export async function networkAsk(root, text, session) {
     const request = /^(?:check|show|get)(?: me)?(?: the)? (?:resources|hardware|gpu|ram|cpu)(?: usage)? (?:on|of|for) (?:my )?([a-z0-9_.-]+|second laptop|other computer|all connected computers)$/i.exec(q)
         ?? /^(?:check|show|get)(?: me)? (?:my )?([a-z0-9_.-]+|second laptop|other computer)(?:'s)? (?:resources|hardware|gpu|ram|cpu)$/i.exec(q);
     const count = /^count (?:the )?words on ([a-z0-9_.-]+|my second laptop) in "([^"\n]{1,4096})"$/i.exec(q);
-    if (!devices && !jobs && !request && !count)
+    const inference = /^ask (my second laptop|[a-z0-9_.-]+) to answer "([^"\n]{1,4096})"$/i.exec(q);
+    if (!devices && !jobs && !request && !count && !inference)
         return undefined;
     if (request && ['this', 'local', 'my', 'computer', 'laptop', 'pc', 'system', 'this-pc'].includes(request[1].toLowerCase()))
         return undefined;
@@ -79,16 +80,16 @@ export async function networkAsk(root, text, session) {
         return peers.map((p) => (p.name || 'Device') + ' · ' + p.id + ' · ' + (p.latency ?? '—') + ' ms').join('\n') || 'No connected computers.';
     if (jobs)
         return data.jobs.filter((j) => j.session === session).map((j) => j.kind + ' · ' + j.peer + ' · ' + j.state + ' ' + (j.result ? JSON.stringify(j.result) : '')).join('\n') || 'No tasks in this session.';
-    const name = (request || count)[1].toLowerCase();
+    const name = (request || count || inference)[1].toLowerCase();
     const targets = name === 'all connected computers' ? peers :
         /^(my )?(other computer|second laptop)$/.test(name) ? (peers.length === 1 ? peers : []) :
-            name === 'auto' && !count ? [{ id: 'auto' }] : peers.filter((p) => p.id === name || p.name?.toLowerCase() === name);
+            name === 'auto' ? [{ id: 'auto' }] : peers.filter((p) => p.id === name || p.name?.toLowerCase() === name);
     if (!targets.length || (name !== 'all connected computers' && targets.length !== 1))
         return 'Choose one connected computer by its full LAN ID. Open Network devices to check names.';
     if (targets.length > 8)
         return 'Choose a smaller set of computers. The queue supports eight requests.';
     const answers = await Promise.all(targets.map(async (p) => {
-        const job = JSON.parse(await control(root, { op: 'submit', id: p.id, kind: count ? 'text-stats' : 'resources', session, message: count?.[2] }));
+        const job = JSON.parse(await control(root, { op: 'submit', id: p.id, kind: count ? 'text-stats' : inference ? 'generate' : 'resources', session, message: (count || inference)?.[2] }));
         return job.peer + ' · ' + job.state + ' · ' + job.id;
     }));
     return 'Requested approval. Ask “show my remote tasks” for results.\n' + answers.join('\n');
@@ -201,8 +202,8 @@ async function find(root) {
             throw new Error('Peer disconnected');
         return link.call(new MessageFactory(address(me)).createMessage({
             sourceEngine: 'terminal', targetNodeId: address(id), targetEngine: 'terminal',
-            messageType: 'task', payload: request, ttlMs: 90000
-        }), 70000);
+            messageType: 'task', payload: request, ttlMs: 120000
+        }), ['generate', 'monitor'].includes(request.kind) ? 115000 : 70000);
     }, (id, data) => {
         const socket = connected.get(id);
         if (socket)
@@ -370,7 +371,7 @@ async function find(root) {
                     s.destroy();
                 return;
             }
-            if (p.type === 'task-running' || p.type === 'task-cancel')
+            if (['task-running', 'task-sample', 'task-cancel'].includes(p.type))
                 tasks.event(id, p);
             if (p.type === 'probe' && typeof p.nonce === 'string' && p.nonce.length === 36)
                 send(s, { type: 'echo', nonce: p.nonce });
@@ -821,7 +822,7 @@ export function registerLan(program, runtime, root) {
     lan.command('forget <nodeId>').description('Revoke reconnection permission and close this connection').action(id => run({ op: 'forget', id }));
     lan.command('answer <request> <decision>').description('Answer a pending approval with yes or no').action((id, message) => run({ op: 'answer', id, message }));
     const task = program.command('task').description('Approved peer tasks');
-    task.command('run <peer> <kind>').description('Submit resources or text-stats to a peer ID or auto')
+    task.command('run <peer> <kind>').description('Submit resources, monitor, text-stats or local Ollama generate to a peer ID or auto')
         .option('--text <text>').option('--session <id>').option('--priority <level>', 'high, normal or low', 'normal')
         .action((id, kind, opts) => run({ op: 'submit', id, kind, message: opts.text, session: opts.session, priority: opts.priority }));
     task.command('events').description('List recent local task transitions without task content').action(() => run({ op: 'events' }));

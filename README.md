@@ -1,7 +1,12 @@
 # AEGIS
 ### Autonomous Emergent General Intelligence System
 
-**AEGIS 1.0.0 for Windows x64** · [Download setup.exe](https://github.com/aegisaifoundation/aegis/raw/refs/heads/main/release/setup.exe) · [SHA-256](release/setup.exe.sha256)
+**AEGIS for Windows x64** — choose one installer
+
+- **Core 1.0.0** includes the CLI and browser dashboard. [Download setup.exe](https://github.com/aegisaifoundation/aegis/raw/refs/heads/main/release/setup.exe) · [SHA-256](release/setup.exe.sha256)
+- **Desktop with Core** includes the Rust app and starts its bundled Core when opened. [Download Desktop setup](https://github.com/aegisaifoundation/aegis/raw/refs/heads/main/release/Aegis-Desktop-Setup-x64.exe) · [SHA-256](release/Aegis-Desktop-Setup-x64.exe.sha256) · [Quick start](apps/aegis-desktop/Quick-start.txt) · [Build instructions](apps/aegis-desktop/README.md)
+
+The Desktop installer is unsigned and requires WebView2. Install Ollama models separately. Stop any existing Core before switching installations.
 
 [CLI command reference and examples](docs/AEGIS-COMMANDS.md) · [Verification report](docs/AEGIS-VERIFICATION.md)
 

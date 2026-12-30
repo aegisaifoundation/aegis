@@ -21,7 +21,7 @@ export class KnowledgeSyncEngine {
         kernelApiVersion: '1.0.0',
         dependencies: ['distributed-intelligence'],
         priority: 15,
-        autoStart: false,
+        autoStart: true,
         singleton: true,
         permissions: []
     };

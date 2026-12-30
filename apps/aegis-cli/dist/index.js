@@ -48,8 +48,13 @@ const pythonDir = process.env.AEGIS_PYTHON
 if (process.platform === 'win32' && fs.existsSync(path.join(pythonDir, 'python.exe'))) {
     process.env.PATH = [path.dirname(process.execPath), pythonDir, process.env.PATH].join(path.delimiter);
 }
-const configPath = path.resolve(repoRoot, 'packages/aegis-runtime/src/config/runtime.json');
-const enginesDir = path.resolve(repoRoot, 'workspace/engines');
+const workspace = workspaceManager.getWorkspacePath();
+const productionConfig = path.join(repoRoot, 'config/runtime.json');
+const configPath = process.env.AEGIS_CONFIG_PATH ? path.resolve(process.env.AEGIS_CONFIG_PATH)
+    : process.env.AEGIS_WORKSPACE_ROOT && workspace !== path.join(repoRoot, 'workspace')
+        ? path.join(workspace, 'config/runtime.json')
+        : fs.existsSync(productionConfig) ? productionConfig : path.join(repoRoot, 'packages/aegis-runtime/src/config/runtime.json');
+const enginesDir = path.join(workspace, 'engines');
 let packageManager;
 function getPackageManager() {
     if (!packageManager) {
@@ -307,8 +312,13 @@ program
 program
     .command('list')
     .description('List all installed packages')
-    .action(async () => {
-    const pkgs = getPackageManager().listPackages();
+    .option('--json', 'Machine-readable package inventory')
+    .action(async (options) => {
+    const manager = getPackageManager();
+    await manager.whenReady();
+    const pkgs = manager.listPackages();
+    if (options.json)
+        return console.log(JSON.stringify(pkgs));
     if (pkgs.length === 0) {
         console.log('No packages installed.');
         return;

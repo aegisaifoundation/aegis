@@ -1,4 +1,4 @@
-export type PackageType = 'Runtime' | 'Engine' | 'Skill' | 'Tool' | 'Plugin' | 'Model' | 'Application' | 'Template' | 'Configuration' | 'Bundle';
+export type PackageType = 'Runtime' | 'Engine' | 'Skill' | 'Tool' | 'Plugin' | 'Model' | 'Application' | 'Template' | 'Configuration' | 'Bundle' | 'Theme' | 'Workflow' | 'Knowledge' | 'Adapter' | 'Connector' | 'Widget';
 export interface PackageManifest {
     id: string;
     name: string;
@@ -32,6 +32,8 @@ export interface PackageInfo {
     dependencies: Record<string, string>;
     reverseDependencies: string[];
     checksum: string;
+    installedFiles?: Record<string, string>;
+    permissions?: string[];
     signatureStatus: 'VERIFIED' | 'UNSIGNED' | 'INVALID';
     repositorySource: string;
     installationState: 'INSTALLED' | 'DEGRADED' | 'BROKEN';

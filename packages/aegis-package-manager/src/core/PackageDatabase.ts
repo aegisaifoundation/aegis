@@ -25,7 +25,12 @@ export class PackageDatabase {
     }
     try {
       const dataText = fs.readFileSync(this.dbPath, 'utf8');
-      this.schema = JSON.parse(dataText);
+      const data = JSON.parse(dataText);
+      if (!data || typeof data.packages !== 'object' || !data.packages || Array.isArray(data.packages)
+          || !Array.isArray(data.repositories ?? []) || !Array.isArray(data.transactionHistory ?? [])) {
+        throw new Error('Invalid package database schema');
+      }
+      this.schema = data;
       // Ensure all fields are initialized
       this.schema.packages = this.schema.packages || {};
       this.schema.repositories = this.schema.repositories || [];
@@ -40,10 +45,8 @@ export class PackageDatabase {
           }
         }
       }
-    } catch {
-      console.warn(`[PackageDatabase] Database file corrupted, initializing fresh registry.`);
-      this.schema = { packages: {}, repositories: [], transactionHistory: [] };
-      this.save();
+    } catch (cause) {
+      throw new Error('Cannot read package database. Original file preserved: ' + this.dbPath, { cause });
     }
   }
 
@@ -94,7 +97,8 @@ export class PackageDatabase {
 
   // --- Package APIs ---
   public get(packageId: string): PackageInfo | undefined {
-    return this.schema.packages[packageId.toLowerCase()];
+    const key = packageId.toLowerCase();
+    return Object.hasOwn(this.schema.packages, key) ? this.schema.packages[key] : undefined;
   }
 
   public list(): PackageInfo[] {

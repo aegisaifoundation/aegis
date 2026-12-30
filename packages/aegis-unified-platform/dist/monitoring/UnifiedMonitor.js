@@ -11,13 +11,8 @@ export class UnifiedMonitor {
                 const list = engineMgr.list();
                 for (const eng of list) {
                     installedEngines.push(eng.metadata.id);
-                    if (engineMgr.startedEngines?.includes(eng.metadata.id)) {
-                        runningEngines.push(eng.metadata.id);
-                    }
-                    else {
-                        // Started check fallback
-                        runningEngines.push(eng.metadata.id);
-                    }
+                    const started = engineMgr.isStarted?.(eng.metadata.id) ?? engineMgr.startedEngines?.includes(eng.metadata.id);
+                    if (started) runningEngines.push(eng.metadata.id);
                 }
             }
             catch { }
@@ -33,7 +28,7 @@ export class UnifiedMonitor {
             catch { }
         }
         let activeRounds = 0;
-        const federatedEngine = GracefulDegradator.getService('aegis-federated-learning');
+        const federatedEngine = GracefulDegradator.getService(serviceRegistry.has('federated-learning') ? 'federated-learning' : 'aegis-federated-learning');
         if (federatedEngine && !federatedEngine.isUnavailable) {
             try {
                 // Query active learning rounds

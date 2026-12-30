@@ -21,8 +21,14 @@ t2J5Y6V1t2J5Y6V1t2J5Y6V1t2J5Y6V1t2J5Y6V1t2J5Y6V1t2J5Y6V1t2J5Y6V1
 -----END PUBLIC KEY-----`;
 
   public static calculateFileHash(filePath: string): string {
-    const fileBuffer = fs.readFileSync(filePath);
-    return crypto.createHash('sha256').update(fileBuffer).digest('hex');
+    const hash = crypto.createHash('sha256');
+    const fd = fs.openSync(filePath, 'r');
+    const chunk = Buffer.allocUnsafe(1024 * 1024);
+    try {
+      let size;
+      while ((size = fs.readSync(fd, chunk, 0, chunk.length, null))) hash.update(chunk.subarray(0, size));
+      return hash.digest('hex');
+    } finally { fs.closeSync(fd); }
   }
 
   public static calculateStringHash(text: string): string {
@@ -41,6 +47,10 @@ t2J5Y6V1t2J5Y6V1t2J5Y6V1t2J5Y6V1t2J5Y6V1t2J5Y6V1t2J5Y6V1t2J5Y6V1
   ): boolean {
     try {
       let key = publicKeyPem;
+      if (!key && process.env.AEGIS_PUBLIC_KEY_PATH) {
+        key = fs.readFileSync(process.env.AEGIS_PUBLIC_KEY_PATH,'utf8');
+        if (!key.trim()) return false;
+      }
       if (!key) {
         const searchPaths = [
           process.env.AEGIS_PUBLIC_KEY_PATH,
@@ -106,7 +116,8 @@ t2J5Y6V1t2J5Y6V1t2J5Y6V1t2J5Y6V1t2J5Y6V1t2J5Y6V1t2J5Y6V1t2J5Y6V1
 
     const validTypes = [
       'Runtime', 'Engine', 'Skill', 'Tool', 'Plugin', 'Model', 
-      'Application', 'Template', 'Configuration', 'Bundle'
+      'Application', 'Template', 'Configuration', 'Bundle',
+      'Theme', 'Workflow', 'Knowledge', 'Adapter', 'Connector', 'Widget'
     ];
     if (!validTypes.includes(manifest.type)) {
       throw new Error(`Invalid manifest: unsupported package type "${manifest.type}"`);

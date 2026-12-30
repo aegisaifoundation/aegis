@@ -59,10 +59,25 @@ export async function startApiServer({ getStatus, requestShutdown, port = PORT }
     }
 
     try {
-      const pathname = (req.url || '').split('?')[0];
+      const requested = (req.url || '').split('?')[0];
+      const versioned = requested.startsWith('/api/v1/');
+      const pathname = versioned ? '/api/' + requested.slice('/api/v1/'.length) : requested;
       const token = process.env.AEGIS_API_TOKEN;
       if (token && pathname !== '/api/health' && headers.authorization !== 'Bearer ' + token) {
         return fail(401, 'Local API token required');
+      }
+
+      if (versioned) {
+        if (pathname === '/api/info' && req.method === 'GET') {
+          res.writeHead(200, {'Content-Type':'application/json'});
+          return void res.end(JSON.stringify({apiVersion:1,
+            features:['health','models','providers','sessions','capabilities','chat']}));
+        }
+        // Only expose the agreed client contract, never implicitly alias admin routes.
+        const routes = req.method === 'GET'
+          ? ['health','models','providers','sessions','sessions/active','capabilities']
+          : req.method === 'POST' ? ['sessions/checkout','chat','capabilities/add','capabilities/remove'] : [];
+        if (!routes.includes(pathname.slice(5))) return fail(404, 'Unknown Core v1 route');
       }
 
       let parsedBody: any = {};
@@ -359,9 +374,18 @@ export async function startApiServer({ getStatus, requestShutdown, port = PORT }
           return entries.filter(e => e.isDirectory()).map(e => e.name);
         };
 
-        const skillsDirs = await getSubdirs(path.join(projectRoot, 'skills/shared'));
-        const toolsDirs = await getSubdirs(path.join(projectRoot, 'tools/shared'));
-        const pluginsDirs = await getSubdirs(path.join(projectRoot, 'plugins/shared'));
+        const skillsDirs = [...new Set([
+          ...await getSubdirs(path.join(projectRoot, 'skills/shared')),
+          ...await getSubdirs(path.join(workspaceManager.getWorkspacePath(), 'extensions/skills'))
+        ])];
+        const toolsDirs = [...new Set([
+          ...await getSubdirs(path.join(projectRoot, 'tools/shared')),
+          ...await getSubdirs(path.join(workspaceManager.getWorkspacePath(), 'extensions/tools'))
+        ])];
+        const pluginsDirs = [...new Set([
+          ...await getSubdirs(path.join(projectRoot, 'plugins/shared')),
+          ...await getSubdirs(path.join(workspaceManager.getWorkspacePath(), 'extensions/plugins'))
+        ])];
 
         const activeTools = toolRegistry.getAllTools().map((t: any) => t.name);
         const activeSkills = skillRegistry.list().map((s: any) => s.name);

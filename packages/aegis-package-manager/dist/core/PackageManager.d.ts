@@ -2,6 +2,7 @@ import { PackageInfo } from '../types/Manifest.js';
 export declare class PackageManager {
     private configPath;
     private enginesDir;
+    private readonly ready;
     private db;
     private txManager;
     private cacheManager;
@@ -12,6 +13,7 @@ export declare class PackageManager {
         repoId?: string;
         force?: boolean;
     }): Promise<string>;
+    private installStaged;
     removePackage(packageId: string, options?: {
         force?: boolean;
     }): Promise<string>;
@@ -20,6 +22,7 @@ export declare class PackageManager {
         repoId?: string;
     }): Promise<string>;
     verifyPackage(packageId: string): Promise<boolean>;
+    whenReady(): Promise<void>;
     listPackages(): PackageInfo[];
     infoPackage(packageId: string): PackageInfo;
     addRepository(id: string, type: 'local' | 'git' | 'http' | 'offline', url: string): void;
@@ -40,5 +43,6 @@ export declare class PackageManager {
     listEngines(): any[];
     private getRepositoryRoot;
     private getWorkspacePath;
+    private snapshotState;
     private syncRegistry;
 }

@@ -4,11 +4,13 @@ import { PackageManifest, PackageInfo } from '../types/Manifest.js';
 import { PackageDatabase } from './PackageDatabase.js';
 import { TransactionManager } from './TransactionManager.js';
 import { DependencyResolver } from './DependencyResolver.js';
-import { SecurityVerifier } from './SecurityVerifier.js';
+import { inventory, packageRoot, safeId, validatePayload } from './Payload.js';
+import { isDeepStrictEqual } from 'node:util';
 import { CacheManager } from './CacheManager.js';
 import { IRepository, RepositoryFactory } from '../repositories/Repository.js';
 
 export class PackageManager {
+  private readonly ready: Promise<void>;
   private db: PackageDatabase;
   private txManager: TransactionManager;
   private cacheManager: CacheManager;
@@ -29,87 +31,74 @@ export class PackageManager {
     this.loadRepositoriesFromDb();
 
     // 4. Run startup crash-recovery of orphaned transactions
-    this.txManager.recoverOrphanedTransactions(configPath).then(async recovered => {
+    this.ready = this.txManager.recoverOrphanedTransactions(configPath).then(async recovered => {
       const registryPath = path.join(this.getWorkspacePath(), 'registry', 'engines.json');
       // A recovery check alone must not replace a workspace's configured registry.
       if (recovered || !fs.existsSync(registryPath)) await this.syncRegistry();
-    }).catch(err => {
-      console.error('[PackageManager] Transaction recovery failed:', err.message);
     });
+    this.ready.catch(err => console.error('[PackageManager] Transaction recovery failed:', err.message));
   }
 
   // --- Public APIs ---
   public async installPackage(packagePathOrId: string, options?: { version?: string; repoId?: string; force?: boolean }): Promise<string> {
+    await this.ready;
     let sourcePath = packagePathOrId;
     let repoSource = 'local';
+    let requestedVersion = options?.version;
+    let remote = false;
     
     // Check if it is a local package path or an ID
-    const isLocalPath = fs.existsSync(packagePathOrId);
+    const isLocalPath = !options?.repoId && fs.existsSync(packagePathOrId);
     
     if (!isLocalPath) {
       // Treat as package ID: resolve from repositories
       console.log(`[PackageManager] Resolving package ID "${packagePathOrId}" from repositories...`);
+      safeId(packagePathOrId);
       const resolved = await this.resolvePackageFromRepositories(packagePathOrId, options?.version, options?.repoId);
+      if(resolved.manifest.id !== packagePathOrId || !/^[0-9a-z][0-9a-z.+_-]*$/i.test(resolved.manifest.version))
+        throw Error('Repository identity mismatch');
+      remote = resolved.repo.type === 'http';
+      if (remote && !process.env.AEGIS_PUBLIC_KEY_PATH)
+        throw Error('Configure AEGIS_PUBLIC_KEY_PATH before installing from an HTTP repository');
+      requestedVersion = resolved.manifest.version;
       sourcePath = await resolved.repo.downloadPackage(resolved.manifest.id, resolved.manifest.version, this.cacheManager.getCacheDir());
       repoSource = resolved.repo.url;
     }
 
-    // Load Manifest
-    const isZip = sourcePath.endsWith('.aeg') || sourcePath.endsWith('.zip');
-    let manifest: PackageManifest;
-    let extractionSrc = sourcePath;
-
-    if (isZip) {
-      // Create temporary extraction workspace to read the manifest safely
-      const tempExtractionDir = path.join(this.cacheManager.getCacheDir(), `temp-${crypto.randomUUID()}`);
-      this.cacheManager.extractPackage(sourcePath, tempExtractionDir);
-      
-      const manifestPath = path.join(tempExtractionDir, 'manifest.json');
-      if (!fs.existsSync(manifestPath)) {
-        fs.rmSync(tempExtractionDir, { recursive: true, force: true });
-        throw new Error('Package invalid: missing manifest.json');
-      }
-      manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
-      extractionSrc = tempExtractionDir;
-    } else {
-      const manifestPath = path.join(sourcePath, 'manifest.json');
-      if (!fs.existsSync(manifestPath)) {
-        throw new Error(`Package invalid: manifest.json not found at ${manifestPath}`);
-      }
-      manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+    const staging = fs.mkdtempSync(path.join(this.cacheManager.getCacheDir(), 'stage-'));
+    try {
+      if (fs.lstatSync(sourcePath).isDirectory()) inventory(sourcePath);
+      this.cacheManager.extractPackage(sourcePath, staging);
+      const manifest:PackageManifest = JSON.parse(fs.readFileSync(path.join(staging,'manifest.json'),'utf8'));
+      if ((!isLocalPath && manifest.id !== packagePathOrId) || (requestedVersion && requestedVersion !== manifest.version))
+        throw Error('Package identity or version mismatch');
+      if (remote && !manifest.signature) throw Error('Remote packages must be signed');
+      return await this.installStaged(staging, manifest, repoSource);
+    } finally {
+      fs.rmSync(staging,{recursive:true,force:true});
+      if (remote) fs.rmSync(sourcePath,{force:true});
     }
+  }
 
-    // Validate Manifest and signature
-    SecurityVerifier.validateManifestSchema(manifest);
-    
+  private async installStaged(staging:string, manifest:PackageManifest, repoSource:string):Promise<string> {
     const config = this.getRuntimeConfig();
-    const requireSignature = config.requireSignature !== false;
-    
-    if (manifest.signature) {
-      // Reconstruct manifest exactly as it was at sign time:
-      // The builder signs before setting checksums.manifest and before setting signature.
-      // So we must strip both fields to reproduce the signed payload.
-      const manifestForVerification = {
-        ...manifest,
-        signature: undefined,
-        checksums: manifest.checksums
-          ? { ...manifest.checksums, manifest: '' }
-          : manifest.checksums
-      };
-      const textToVerify = JSON.stringify(manifestForVerification, null, 2);
-      const isSignatureValid = SecurityVerifier.verifySignature(textToVerify, manifest.signature);
-      if (!isSignatureValid) {
-        throw new Error(`Package security error: digital signature verification failed for "${manifest.id}"`);
-      }
-      console.log(`[PackageManager] Digital signature verified successfully for "${manifest.id}".`);
-    } else if (requireSignature) {
-      throw new Error(`Security policy error: Unsigned package "${manifest.id}" is rejected by policy.`);
-    }
+    validatePayload(staging,manifest,config.requireSignature !== false);
+    const targetDir = packageRoot(this.getWorkspacePath(),this.enginesDir,manifest.type,manifest.id);
+    const old = this.db.get(manifest.id);
+    if (old?.signatureStatus==='VERIFIED' && !manifest.signature)
+      throw Error('Cannot replace a signed package with an unsigned package');
+    if (old && (old.id!==manifest.id || old.type!==manifest.type || path.resolve(old.installationPath)!==path.resolve(targetDir)))
+      throw Error('Refusing to change an installed package type or location');
+    if (!old && fs.existsSync(targetDir)) throw Error('Refusing to replace an unmanaged directory');
+    if (['Tool','Skill','Plugin'].includes(manifest.type) &&
+        fs.existsSync(path.join(this.getRepositoryRoot(path.dirname(this.configPath)),manifest.type.toLowerCase()+'s','shared',manifest.id)))
+      throw Error('Cannot replace a built-in capability');
+    if (manifest.type==='Engine' && !old && this.listEngines().some(e=>e.id.toLowerCase()===manifest.id.toLowerCase()))
+      throw Error('Engine already registered outside the package manager');
+    if (Array.isArray(config.allowedPackagePermissions) &&
+        (manifest.permissions || []).some(p=>!config.allowedPackagePermissions.includes(p)))
+      throw Error('Permission denied by package policy');
 
-    // Verify Platform & Versions Compatibility
-    SecurityVerifier.validateCompatibility(manifest);
-
-    // Resolve Dependencies
     const installed = this.listInstalledManifests();
     const available: Record<string, PackageManifest> = {};
     for (const inst of installed) {
@@ -121,37 +110,21 @@ export class PackageManager {
 
     // Create Transaction
     const txId = await this.txManager.startTransaction(manifest.id, 'install');
-    this.txManager.setOriginalConfig(config);
-
     try {
+      this.snapshotState();
       this.notifyRuntime('package.transaction.started', { txId, packageId: manifest.id, action: 'install' });
       this.notifyRuntime('package.installing', { txId, packageId: manifest.id });
 
-      const targetDir = path.join(this.enginesDir, manifest.id);
-      
       // Backup if target directory exists
       if (fs.existsSync(targetDir)) {
         this.txManager.backupPath(targetDir);
+        fs.rmSync(targetDir,{recursive:true,force:true});
       } else {
         this.txManager.trackAddedDir(targetDir);
       }
 
-      // Extract & Copy payload files
-      this.cacheManager.extractPackage(extractionSrc, targetDir);
-
-      // Verify files checksums
-      if (manifest.checksums && manifest.checksums.files) {
-        for (const relativeFile of Object.keys(manifest.checksums.files)) {
-          const filePath = path.join(targetDir, relativeFile);
-          const expectedHash = manifest.checksums.files[relativeFile];
-          if (fs.existsSync(filePath)) {
-            const match = SecurityVerifier.verifyFileChecksum(filePath, expectedHash);
-            if (!match) {
-              throw new Error(`Security verification failed: Checksum mismatch on file "${relativeFile}"`);
-            }
-          }
-        }
-      }
+      fs.cpSync(staging,targetDir,{recursive:true});
+      validatePayload(targetDir,manifest,config.requireSignature !== false);
 
       // Generate standardized engine.json file for runtime dynamic discovery if type is Engine
       if (manifest.type === 'Engine') {
@@ -188,23 +161,20 @@ export class PackageManager {
         installationPath: targetDir,
         dependencies: manifest.dependencies || {},
         reverseDependencies: [],
+        installedFiles: {...inventory(targetDir)},
+        permissions: manifest.permissions || [],
         checksum: manifest.checksums?.manifest || '',
         signatureStatus: manifest.signature ? 'VERIFIED' : 'UNSIGNED',
         repositorySource: repoSource,
         installationState: 'INSTALLED',
         updateChannel: 'stable',
         healthState: 'HEALTHY',
-        enabled: true
+        enabled: old?.enabled ?? true
       };
 
       this.db.register(info);
       
-      // Cleanup temporary workspace if ZIP
-      if (isZip) {
-        fs.rmSync(extractionSrc, { recursive: true, force: true });
-      }
-
-      // Commit Transaction
+      if (manifest.type === 'Engine') await this.syncRegistry();
       await this.txManager.commit();
       
       this.notifyRuntime('package.installed', { txId, packageId: manifest.id });
@@ -212,20 +182,12 @@ export class PackageManager {
       if (manifest.type === 'Engine') {
         this.notifyRuntime('RuntimeRegistryUpdated', { action: 'install', engineId: manifest.id });
       }
-      await this.syncRegistry();
-      
       console.log(`[PackageManager] Package "${manifest.id}" successfully installed.`);
       return txId;
     } catch (err: any) {
       console.error(`[PackageManager] Install failed, starting automatic rollback...`, err.message);
       
-      // Cleanup temp extraction src if failed
-      if (isZip && fs.existsSync(extractionSrc)) {
-        fs.rmSync(extractionSrc, { recursive: true, force: true });
-      }
-
       await this.txManager.rollback();
-      await this.syncRegistry();
       this.notifyRuntime('package.transaction.rolled_back', { txId, packageId: manifest.id });
       throw err;
     }
@@ -233,24 +195,27 @@ export class PackageManager {
 
   public async removePackage(packageId: string, options?: { force?: boolean }): Promise<string> {
     console.log(`[PackageManager] Initiating removal of package "${packageId}"...`);
+    await this.ready;
     const key = packageId.toLowerCase();
     const pkg = this.db.get(key);
     if (!pkg) {
       throw new Error(`Package "${packageId}" is not installed`);
     }
 
+    const expected = packageRoot(this.getWorkspacePath(),this.enginesDir,pkg.type,pkg.id);
+    const legacy = packageRoot(this.getWorkspacePath(),this.enginesDir,'Engine',pkg.id);
+    if (![expected,legacy].includes(path.resolve(pkg.installationPath))) throw Error('Unrecognized package location');
     // Dependency check: prevent uninstalling a package that others depend on
     if (!options?.force && pkg.reverseDependencies && pkg.reverseDependencies.length > 0) {
       throw new Error(`Cannot remove package "${packageId}": it is a required dependency for [${pkg.reverseDependencies.join(', ')}]. Use force option if required.`);
     }
 
-    const txId = await this.txManager.startTransaction(pkg.id, 'remove');
     const config = this.getRuntimeConfig();
-    this.txManager.setOriginalConfig(config);
-
+    const txId = await this.txManager.startTransaction(pkg.id, 'remove');
     try {
+      this.snapshotState();
       this.notifyRuntime('package.transaction.started', { txId, packageId: pkg.id, action: 'remove' });
-      this.notifyRuntime('package.removed', { txId, packageId: pkg.id });
+
 
       // Backup directory
       if (fs.existsSync(pkg.installationPath)) {
@@ -264,49 +229,65 @@ export class PackageManager {
         this.saveRuntimeConfig(config);
       }
 
+      if (['Tool','Skill','Plugin'].includes(pkg.type)) {
+        const field = 'autoload'+pkg.type+'s';
+        if (Array.isArray(config[field])) {
+          config[field] = config[field].filter((p:string)=>p!=='shared/'+pkg.id);
+          this.saveRuntimeConfig(config);
+        }
+      }
       // Unregister DB
       this.db.unregister(pkg.id);
+      if (pkg.type === 'Engine') await this.syncRegistry(pkg.id);
 
       await this.txManager.commit();
+      this.notifyRuntime('package.removed', { txId, packageId: pkg.id });
       this.notifyRuntime('package.transaction.committed', { txId, packageId: pkg.id });
       if (pkg.type === 'Engine') {
         this.notifyRuntime('RuntimeRegistryUpdated', { action: 'remove', engineId: pkg.id });
       }
-      await this.syncRegistry();
-
       console.log(`[PackageManager] Package "${pkg.id}" successfully removed.`);
       return txId;
     } catch (err: any) {
       await this.txManager.rollback();
-      await this.syncRegistry();
       this.notifyRuntime('package.transaction.rolled_back', { txId, packageId: pkg.id });
       throw err;
     }
   }
 
   public async updatePackage(packageId: string, options?: { version?: string; repoId?: string }): Promise<string> {
+    await this.ready;
     const pkg = this.db.get(packageId);
     if (!pkg) {
       throw new Error(`Package "${packageId}" is not installed; install it first`);
     }
     
-    // Install handles version update transactionally (overwriting target path, backing up previous version)
-    return this.installPackage(packageId, { version: options?.version, repoId: options?.repoId });
+    const repoId = options?.repoId ?? [...this.repositories.values()].find(r=>r.url===pkg.repositorySource)?.id;
+    if (!repoId && fs.existsSync(packageId)) throw Error('Select a repository for this update');
+    return this.installPackage(packageId, { version: options?.version, repoId });
   }
 
   public async verifyPackage(packageId: string): Promise<boolean> {
+    await this.ready;
     const pkg = this.db.get(packageId);
     if (!pkg) {
       throw new Error(`Package "${packageId}" is not installed`);
     }
 
-    const manifestPath = path.join(pkg.installationPath, 'engine.json');
-    if (!fs.existsSync(manifestPath)) return false;
-
-    // Check files checksums
+    try {
+      const manifest = JSON.parse(fs.readFileSync(path.join(pkg.installationPath,'manifest.json'),'utf8'));
+      if (pkg.id!==manifest.id || pkg.type!==manifest.type || pkg.version!==manifest.version ||
+          (pkg.type==='Engine' && !fs.existsSync(path.join(pkg.installationPath,'engine.json')))) return false;
+      const files=validatePayload(pkg.installationPath,manifest,
+        pkg.signatureStatus==='VERIFIED' || this.getRuntimeConfig().requireSignature!==false,true);
+      if (pkg.installedFiles && !isDeepStrictEqual({...files},pkg.installedFiles)) return false;
+      if (!pkg.installedFiles && !manifest.checksums?.files) return false;
+    } catch { return false; }
     this.notifyRuntime('package.verified', { packageId: pkg.id, status: 'VERIFIED' });
     return true;
   }
+
+  public async whenReady(): Promise<void> { await this.ready; }
 
   public listPackages(): PackageInfo[] {
     return this.db.list();
@@ -411,6 +392,7 @@ export class PackageManager {
   }
 
   public async enableEngine(engineId: string): Promise<void> {
+    await this.ready;
     const pkg = this.db.get(engineId);
     if (!pkg) {
       throw new Error(`Package "${engineId}" is not installed`);
@@ -425,6 +407,7 @@ export class PackageManager {
   }
 
   public async disableEngine(engineId: string): Promise<void> {
+    await this.ready;
     const pkg = this.db.get(engineId);
     if (!pkg) {
       throw new Error(`Package "${engineId}" is not installed`);
@@ -493,7 +476,15 @@ export class PackageManager {
     return path.join(repoRoot, 'workspace');
   }
 
-  private async syncRegistry(): Promise<void> {
+  private snapshotState(): void {
+    for (const file of [this.db.getDbPath(), this.configPath,
+      path.join(this.getWorkspacePath(), 'registry', 'engines.json')]) {
+      if (fs.existsSync(file)) this.txManager.backupPath(file);
+      else this.txManager.trackAddedFile(file);
+    }
+  }
+
+  private async syncRegistry(removed?: string): Promise<void> {
     const workspacePath = this.getWorkspacePath();
     const registryDir = path.join(workspacePath, 'registry');
     const registryPath = path.join(registryDir, 'engines.json');
@@ -560,11 +551,18 @@ export class PackageManager {
       };
     });
 
+    const previous = fs.existsSync(registryPath)
+      ? JSON.parse(fs.readFileSync(registryPath, 'utf8')) : { engines: [] };
+    if (!Array.isArray(previous.engines)) throw new Error('Invalid engine registry');
+    const managed = new Set(engines.map(pkg => pkg.id.toLowerCase()));
+    if (removed) managed.add(removed.toLowerCase());
+    const retained = previous.engines.filter((entry: { id: string }) => !managed.has(entry.id.toLowerCase()));
     const registryContent = {
-      version: '1.0.0',
+      ...previous,
+      version: previous.version ?? '1.0.0',
       generatedBy: '@aegis/package-manager',
       generatedAt: new Date().toISOString(),
-      engines: registryEntries
+      engines: [...retained, ...registryEntries]
     };
 
     const registryStr = JSON.stringify(registryContent, null, 2);

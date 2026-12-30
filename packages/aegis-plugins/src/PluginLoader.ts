@@ -1,3 +1,4 @@
+import {resolveExtension} from '@aegis/package-manager/dist/core/Payload.js';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath, pathToFileURL } from 'url';
@@ -65,7 +66,8 @@ export class PluginLoader {
 
   async loadPlugin(pluginPath: string): Promise<Plugin> {
     const pluginsDir = this.getPluginsDir();
-    const pluginDir = path.resolve(pluginsDir, pluginPath);
+    const pluginDir = resolveExtension(workspaceManager.getWorkspacePath(),
+      path.resolve(pluginsDir, pluginPath), pluginPath, 'Plugin', configurationManager.getRuntimeConfig());
 
     if (!fs.existsSync(pluginDir)) {
       throw new Error(`Plugin directory not found: ${pluginDir}`);

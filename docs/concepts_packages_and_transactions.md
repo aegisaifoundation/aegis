@@ -1,6 +1,9 @@
 # Platform Concepts: Packages & Transaction Integrity
 
-The AEGIS microkernel relies on a robust packaging architecture and a transactional installation pipeline. This system guarantees that installing or updating engines never leaves the operating system in an unstable or corrupted state.
+> For current package format, supported activation and deployment limits, see the [Core integration guide](CORE-INTEGRATION.md). The design notes below include planned features.
+
+
+The package manager journals changes and backs up the affected files for rollback.
 
 ---
 
@@ -9,7 +12,7 @@ The AEGIS microkernel relies on a robust packaging architecture and a transactio
 Every engine in the AEGIS ecosystem is distributed as an independent archive:
 * **Package Extension**: `.aeg` (a standard ZIP container).
 * **Package Structure**:
-  - `engine.json`: Manifest configuration containing ID, version, entry file path, dependencies, and requested permissions.
+  - `manifest.json` contains metadata, permissions, checksums and the signature. The installer generates engine.json for engines.
   - `dist/`: Compiled JavaScript files and native compiled binaries.
   - `assets/`: Required static images, schemas, or templates.
 

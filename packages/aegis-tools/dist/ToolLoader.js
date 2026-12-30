@@ -1,3 +1,5 @@
+import { resolveExtension } from '@aegis/package-manager/dist/core/Payload.js';
+import { workspaceManager, configurationManager } from '@aegis/runtime';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath, pathToFileURL } from 'url';
@@ -42,7 +44,7 @@ export class ToolLoader {
     }
     async loadTool(toolPath) {
         const toolsDir = this.getToolsDir();
-        const toolDir = path.resolve(toolsDir, toolPath);
+        const toolDir = resolveExtension(workspaceManager.getWorkspacePath(), path.resolve(toolsDir, toolPath), toolPath, 'Tool', configurationManager.getRuntimeConfig());
         if (!fs.existsSync(toolDir)) {
             throw new Error(`Tool directory not found: ${toolDir}`);
         }
