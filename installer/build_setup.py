@@ -32,6 +32,9 @@ REQUIRED = {
 
 def included(name: str) -> bool:
     path = PurePosixPath(name)
+    # The native app ships as a compiled executable only in Desktop setup.
+    if path.parts[:2] == ("apps", "aegis-desktop"):
+        return False
     if name in ROOT_FILES or name == "workspace/registry/engines.json":
         return True
     if path.parts[0] not in DIRECTORIES and path.parts[:2] != ("workspace", "engines"):

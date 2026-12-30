@@ -1,0 +1,8 @@
+/target/
+*.exe
+*.log
+/node_modules/
+
+/release/
+/qa-dir.txt
+__pycache__/

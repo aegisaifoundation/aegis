@@ -1,0 +1,32 @@
+AEGIS DESKTOP | Windows x64 · Automatic Core startup
+
+Updating an existing Desktop installation
+Finish your tasks first. In Commands, stop any discovery terminal with Ctrl+C, run aegis agent stop, then select Stop runtime. Close Desktop and run the updated setup in the same folder. Launch Desktop again. No uninstall is required.
+
+New installation
+1. Copy the setup executable to the other PC. Run setup and keep the default folder. The installer is unsigned. This app requires Microsoft Edge WebView2 Runtime.
+2. Open Aegis Desktop. If a previous shortcut already exists, use Aegis Desktop (Core). Core starts automatically. Wait for Connected to local Core. Use Start Core to retry if needed.
+3. Click Ask Aegis. Try the following three messages in order.
+
+   Remember that my favorite color is jade
+   What is my favorite color?
+   Show system stats
+
+These local actions need no model. Open-ended chat needs a configured model/provider. No personal sessions, trained model weights or account credentials are supplied. A compatible Python environment and ML dependencies are required for training or local GGUF inference. AEGIS_PYTHON can point to that environment's python.exe before launching the app.
+
+Control Center > Commands
+- Run aegis agent status, aegis agent memory list or aegis tool list.
+- Commands run with your Windows permissions. Check arguments before confirming. Click Terminal for interactive prompts and long-running commands. This setup does not change the global aegis command.
+- Use Core dashboard for the original interface. It starts a local server on port 5001.
+- Start discovery on both computers only on a trusted LAN. Leave each discovery terminal open while using the LAN tools. Use aegis lan inspect to see peer IDs and aegis connect <nodeId> to request a connection. Approve the intended peer on the other PC. Ctrl+C stops discovery.
+- Use Memory to create or switch sessions. The plus button clears the visible chat only. Training > Train submits only the chosen session.
+- The app uses the same Core API port 3005 and runtime channel as developer Aegis. Stop any other Aegis runtime and dashboard before starting this separate installation.
+- Closing Desktop does not stop the runtime. Before updating, stop discovery, run aegis agent stop in Commands, then choose Stop runtime and close the app. Run setup again in the same folder.
+
+The runtime, CLI, Python, Node, and the desktop executable install under %LOCALAPPDATA%\AegisDesktop\Core. The shortcut starts the Rust app. No GitHub login is required.
+
+
+Ollama check
+Use an installed Ollama service on this computer. A fresh installation uses local/ollama and qwen2.5:0.5b by default. Run ollama pull qwen2.5:0.5b in PowerShell on the other PC if you want this model. Ask a normal question such as "What is the capital of France?" to test model generation. The model is separate from the installer. The smaller smollm2:135m was tested with an isolated configuration on the build PC.
+
+Automatic startup happens only when you open the installed desktop application. Closing the app leaves the runtime available. Stopping Core from Commands keeps it stopped until another launch or a manual start. A runtime owned by another installation is left alone. Knowledge Sync reports placeholder mode and Hello World is an example engine.
