@@ -82,7 +82,7 @@ Current domain application: **General-Purpose Enterprise Intelligent Infrastruct
 
 | Requirement | Version |
 |------------|---------|
-| Node.js | 20+ |
+| Node.js | 24+ |
 | Python | 3.10+ |
 | npm | 8+ |
 | CMake | 3.15+ (for C++ compilation) |
@@ -412,7 +412,7 @@ The REST API runs on **Port 3005** (localhost only):
 |-----------|-----------|
 | Desktop UI | HTML5 + Vanilla CSS + Vanilla JS |
 | Python Server | Python 3.10+ + llama-cpp-python |
-| Runtime Kernel | Node.js 20+ + TypeScript (ESM) |
+| Runtime Kernel | Node.js 24+ + TypeScript (ESM) |
 | Build Tool | tsx (TypeScript Execute) |
 | Native Engine | C++20 (CMake 3.15+) |
 | C++ Networking | Raw TCP sockets |
