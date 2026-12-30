@@ -4,6 +4,12 @@ export declare function deviceName(root: string, value?: string): {
     name: string | null;
 };
 type Action = {
+    peers?: string[];
+    limits?: {
+        slots: number;
+        reserveMiB: number;
+        inference: boolean;
+    };
     priority?: string;
     kind?: string;
     session?: string;

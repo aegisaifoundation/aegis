@@ -23,6 +23,26 @@ const {chromium}=require('playwright-core'),fs=require('fs'),assert=require('nod
  await p.waitForFunction(()=>requests.some(x=>x.action==='submit'));
  const job=await p.evaluate(()=>requests.find(x=>x.action==='submit'));
  assert.equal(job.id,'auto');assert.equal(job.session,'desktop-check');assert.equal(job.kind,'text-stats');
+ if(!process.env.AEGIS_UI_SNAPSHOT){
+  snapshot.limits={slots:1,reserveMiB:512,inference:true};
+  await p.evaluate(snapshot=>networkReply({snapshot}),snapshot);
+  await p.fill('#lanPeer','peer1');
+  await p.click('[data-net="parallel"]');
+  await p.evaluate(()=>document.querySelector('#operatorConfirm').close('yes'));
+  await p.waitForFunction(()=>requests.some(x=>x.action==='parallel'));
+  const split=await p.evaluate(()=>requests.find(x=>x.action==='parallel'));
+  assert.deepEqual(split.peers,['peer1']);
+  assert.equal(split.message,'one two three four');
+  // Deliver the submission acknowledgement and its automatic refresh before navigating.
+  await p.evaluate(snapshot=>{networkReply({notice:'Batch queued'});networkReply({snapshot})},snapshot);
+  await p.evaluate(()=>center('Devices'));
+  await p.evaluate(snapshot=>networkReply({snapshot}),snapshot);
+  await p.click('[data-net="lightWorker"]');
+  assert.equal(await p.locator('#operatorConfirm').isVisible(),true);
+  await p.evaluate(()=>document.querySelector('#operatorConfirm').close('yes'));
+  await p.waitForFunction(()=>requests.some(x=>x.action==='limits'));
+  assert.deepEqual(await p.evaluate(()=>requests.find(x=>x.action==='limits').limits),{slots:1,reserveMiB:2048,inference:false});
+ }
  await p.evaluate(()=>{networkReply({notice:'OK'});center('Models');networkReply({inventory:{gguf:['smol-123456789abc.gguf'],ollama:['smollm2:135m']}})});
  assert.match(await p.locator('#modelInventory').innerText(),/smollm2:135m/);
  assert.deepEqual(errors,[]);

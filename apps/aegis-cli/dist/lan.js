@@ -436,7 +436,11 @@ async function find(root) {
             });
         });
     }
-    async function execute({ op, id, message, kind, session, priority }) {
+    async function execute({ op, id, message, kind, session, priority, peers, limits }) {
+        if (op === 'parallel' && peers && message)
+            return JSON.stringify(tasks.parallel(peers, message, session));
+        if (op === 'limits')
+            return JSON.stringify(tasks.configure(limits));
         if (id && !['answer', 'cancel'].includes(op))
             id = resolveDevice(id);
         if (op === 'events')
@@ -449,7 +453,7 @@ async function find(root) {
             return JSON.stringify(tasks.list());
         if (op === 'inspect')
             return JSON.stringify({
-                me, profile: deviceName(root), jobs: tasks.list(), events: tasks.events().slice(0, 20), attached: !!kernel, interfaces: interfaces.length,
+                me, profile: deviceName(root), limits: tasks.configure(), jobs: tasks.list(), events: tasks.events().slice(0, 20), attached: !!kernel, interfaces: interfaces.length,
                 question: question && { key: question.key, label: question.label },
                 peers: [...new Set([...nearby.keys(), ...connected.keys(), ...remembered])].map(key => ({
                     id: key, name: labels.get(key) ?? null, connected: connected.has(key), nearby: nearby.has(key), trusted: trusted.has(key),

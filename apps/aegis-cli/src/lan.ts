@@ -45,7 +45,7 @@ function send(s: net.Socket, data: object) {
   if (s.writable) s.write(JSON.stringify(data) + '\n');
 }
 
-type Action = { priority?:string; kind?:string; session?:string; op: string; id?: string; message?: string };
+type Action = { peers?:string[]; limits?:{slots:number;reserveMiB:number;inference:boolean}; priority?:string; kind?:string; session?:string; op: string; id?: string; message?: string };
 const inactive = 'Start aegis runtime find node and leave it running in another terminal.';
 export async function control(root: string, action: Action) {
   if (!fs.existsSync(credentials(root))) throw new Error(inactive);
@@ -417,14 +417,16 @@ async function find(root: string) {
       });
     });
   }
-  async function execute({ op, id, message, kind, session, priority }: Action) {
+  async function execute({ op, id, message, kind, session, priority, peers, limits }: Action) {
+    if(op==='parallel'&&peers&&message)return JSON.stringify(tasks.parallel(peers,message,session));
+    if(op==='limits')return JSON.stringify(tasks.configure(limits));
     if (id && !['answer','cancel'].includes(op)) id=resolveDevice(id);
     if(op==='events') return JSON.stringify(tasks.events());
     if (op === 'submit' && id && kind) return JSON.stringify(tasks.submit(id,kind,message,session,priority));
     if (op === 'cancel' && id) return JSON.stringify(tasks.cancel(id));
     if (op === 'jobs') return JSON.stringify(tasks.list());
     if (op === 'inspect') return JSON.stringify({
-      me, profile:deviceName(root), jobs:tasks.list(), events:tasks.events().slice(0,20), attached: !!kernel, interfaces: interfaces.length,
+      me, profile:deviceName(root), limits:tasks.configure(), jobs:tasks.list(), events:tasks.events().slice(0,20), attached: !!kernel, interfaces: interfaces.length,
       question: question && {key:question.key,label:question.label},
       peers: [...new Set([...nearby.keys(), ...connected.keys(), ...remembered])].map(key => ({
         id:key, name:labels.get(key) ?? null, connected:connected.has(key), nearby:nearby.has(key), trusted:trusted.has(key),

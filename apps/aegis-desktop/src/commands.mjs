@@ -28,11 +28,13 @@ async function networkRequest(input){
  try{
   const {control}=await lanModule();
   const {action:op,id,message,kind,session}=input;
-  if(!['inspect','answer','connect','disconnect','remember','forget','submit','cancel','predict','fl'].includes(op))
+  if(!['inspect','answer','connect','disconnect','remember','forget','submit','cancel','predict','fl','parallel','limits'].includes(op))
    throw Error('Unknown network action.');
-  if(op!=='inspect' && (typeof id!=='string'||!id||id.length>80))throw Error('Choose a device or task.');
+  if(!['inspect','parallel','limits'].includes(op) && (typeof id!=='string'||!id||id.length>80))throw Error('Choose a device or task.');
   if(message!==undefined && (typeof message!=='string'||message.length>4096))throw Error('Message too long.');
-  const reply=await control(workspace,{op,id,message,kind,session});
+  const reply=await control(workspace,{op,id,message,kind,session,peers:input.peers,limits:input.limits});
+  if(op==='parallel')return {network:true,notice:'Word count split across '+JSON.parse(reply).length+' computers.'};
+  if(op==='limits')return {network:true,notice:'Worker policy updated for this discovery session.'};
   if(op==='inspect')return {network:true,snapshot:JSON.parse(reply)};
   return {network:true,notice:op==='submit'?'Task submitted for approval':reply};
  }catch(e){return {network:true,error:e.message}}

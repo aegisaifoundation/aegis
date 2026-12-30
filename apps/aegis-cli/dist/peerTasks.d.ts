@@ -1,4 +1,7 @@
 type Job = {
+    automatic?: boolean;
+    batch?: string;
+    parts?: number;
     id: string;
     peer: string;
     kind: string;
@@ -21,6 +24,17 @@ export declare class PeerTasks {
     private latency;
     private call;
     private notify;
+    private limits;
+    configure(value?: {
+        slots: number;
+        reserveMiB: number;
+        inference: boolean;
+    }): {
+        slots: number;
+        reserveMiB: number;
+        inference: boolean;
+    };
+    private canReceive;
     private jobs;
     private readonly pending;
     private readonly busy;
@@ -38,6 +52,7 @@ export declare class PeerTasks {
     private incoming;
     constructor(root: string, peers: () => string[], latency: Map<string, number>, call: (peer: string, request: Request) => Promise<any>, notify: (peer: string, data: object) => void);
     list(): Job[];
+    parallel(ids: string[], text: string, session?: string): Job[];
     private check;
     submit(peer: string, kind: string, text?: string, session?: string, priority?: string): Job;
     private run;

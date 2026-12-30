@@ -1,6 +1,52 @@
 import {openSync,closeSync,unlinkSync} from 'node:fs';
 import {setTimeout as sleep} from 'node:timers/promises';
 
+// Local Ollama is optional. A GGUF selection, custom endpoint or another
+// provider must never cause a background server to be started.
+async function ensureOllama(active,config,probe=globalThis.fetch,launch=startOllama){
+ if(active!=='local/ollama')return;
+ const provider=config?.providers?.[active]||{};
+ const host=provider.host||process.env.OLLAMA_HOST||'http://127.0.0.1:11434';
+ if(!/^(?:http:\/\/)?(?:127\.0\.0\.1|localhost):11434\/?$/i.test(host))return;
+ const diagnostic='Ollama is offline. Start Ollama or select a GGUF in Models.';
+ for(let i=0;i<17;i++){
+  let response;
+  try{response=await probe('http://127.0.0.1:11434/api/tags',{redirect:'error',signal:AbortSignal.timeout(1200)})}
+  catch(e){
+   if(e.cause?.code!=='ECONNREFUSED')return diagnostic;
+   if(!i&&!await launch())return diagnostic;
+   await sleep(250);continue;
+  }
+  if(!response.ok)return diagnostic;
+  const list=await response.json().catch(()=>null);
+  if(!Array.isArray(list?.models))return diagnostic;
+  if(!list.models.length)return 'No Ollama models installed. Download a model or choose a local GGUF.';
+  const name=provider.model;
+  if(name&&!list.models.some(m=>m.name===name||m.name===name+':latest'))
+   return 'Ollama model '+name+' is missing. Check Models before chatting.';
+  return;
+ }
+ return diagnostic;
+}
+async function startOllama(){
+ if(process.platform!=='win32')return false;
+ const exe=[process.env.LOCALAPPDATA&&path.join(process.env.LOCALAPPDATA,'Programs','Ollama','ollama.exe'),
+  process.env.ProgramFiles&&path.join(process.env.ProgramFiles,'Ollama','ollama.exe')].find(p=>p&&existsSync(p));
+ if(!exe)return false;
+ const guard=path.join(workspace,'.desktop-ollama.lock');
+ try{
+  if(existsSync(guard)&&Date.now()-statSync(guard).mtimeMs<12000)return true;
+  if(existsSync(guard))unlinkSync(guard);
+  closeSync(openSync(guard,'wx'));
+ }catch(e){return e.code==='EEXIST'}
+ return new Promise(resolve=>{
+  const child=spawn(exe,['serve'],{windowsHide:true,detached:true,stdio:'ignore',cwd:path.dirname(exe),
+   env:{...process.env,OLLAMA_HOST:'127.0.0.1:11434'}});
+  child.once('error',()=>resolve(false));
+  child.once('spawn',()=>{child.unref();resolve(true)});
+ });
+}
+
 // A launch is the only automatic start trigger. Status refresh and Stop stay passive.
 async function ensureDesktopCore(){
  if(!bundled||!integrated)return;

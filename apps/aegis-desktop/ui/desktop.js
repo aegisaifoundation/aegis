@@ -169,6 +169,7 @@ function chat(){
 agent.classList.toggle('large',expanded);
 agent.innerHTML=`<div class="handle between"><div class="row">${icon('Agent')}<b>Aegis</b></div><div class="row">${state.offline&&state.integrated?btn('run:start','Start Core','','soft'):btn('Commands','Commands','','soft')}${round('new','plus','Clear chat view')}${inline?round('float','expand','Pop out Agent'):round('large','expand',expanded?'Restore size':'Expand Agent')}${round('hide','minus',inline?'Back to Home':'Hide Agent')}</div></div><div class="chat">${messages.length?messages.map(([q,a])=>'<div class="bubble me">'+esc(q)+'</div><div class="bubble">'+esc(a)+'</div>').join(''):`<div class="welcome">${icon('Agent')}<h2>How can I help?</h2><p>Try “Show system stats” or “Remember that my favorite color is jade”.</p><div class='ops'>${btn('Memory','Memory','','soft')+btn('Models','Models','','soft')}</div></div>`}</div>
 <form class="composer">${round('voice','mic',voice?'End voice preview':'Voice input · Stub',voice?'on':'')}${voice?'<div class="grow wave">'+Array.from({length:28},(_,i)=>'<i style="animation-delay:-'+(i*13%19)/15+'s"></i>').join('')+'</div>':'<input class="grow" aria-label="Message Aegis" maxlength="1500" placeholder="Ask Aegis..." value="'+esc(draft)+'">'}${round('send','up','Send message','fill')}</form><div class="disclaimer">${statusText()}</div>`;
+const slot=document.createElement('span');slot.id='turnActions';$('.handle .row:last-child').prepend(slot);chatControls();
 $('.composer').onsubmit=e=>{e.preventDefault();send(draft)};$('.composer input')?.focus({preventScroll:true});$('.chat').scrollTop=$('.chat').scrollHeight}
 function openAgent(floating=false){
 let hidden=agent.hidden;menu.hidden=true;fly='';agent.getAnimations().forEach(a=>a.cancel());agent.hidden=false;
@@ -180,6 +181,15 @@ if(inline)return collapseHome();
 voice=false;let a=anim(agent,[{opacity:1,transform:'none'},{opacity:0,transform:'translateY(20px) scale(.93)'}],155,0,'ease-in');if(a)a.onfinish=()=>agent.hidden=true;else agent.hidden=true}
 function changeTheme(v){white=v;if(page==='Appearance')center(page,true);else shell();anim(canvas,[{opacity:.17},{opacity:1}],410,0,'ease-out')}
 function action(act,source){
+if(act==='stopChat'&&pending){post({op:'stopChat'});return}
+if(act==='retryChat'&&!pending&&messages.length&&!s.private){
+ if(draft)return toast('Send or clear your draft first');
+ const text=messages.at(-1)[0];
+ if(/^(?:aegis\s|\/|ask |count |check |show |remember |forget )/i.test(text)){
+  draft=text;chat();return toast('Review this request before sending again');
+ }
+ return send(text);
+}
 const [a,k]=act.split(':'),i=Number(k);
 if(a==='Home'||Object.values(groups).flat().includes(a)){center(a);return}
 if(['alerts','info','profile','pair'].includes(a)){popup(a);return}

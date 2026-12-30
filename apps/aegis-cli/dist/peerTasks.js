@@ -75,6 +75,21 @@ export class PeerTasks {
     latency;
     call;
     notify;
+    limits = { slots: 1, reserveMiB: 512, inference: true };
+    configure(value) {
+        if (value) {
+            const { slots, reserveMiB, inference } = value;
+            if (!Number.isInteger(slots) || slots < 0 || slots > 4 || !Number.isInteger(reserveMiB) ||
+                reserveMiB < 0 || reserveMiB > 1048576 || typeof inference !== 'boolean')
+                throw Error('Invalid worker budget');
+            this.limits = { slots, reserveMiB, inference };
+        }
+        return { ...this.limits };
+    }
+    canReceive(kind) {
+        return this.limits.slots > 0 && (kind !== 'generate' || this.limits.inference) &&
+            (!['generate', 'text-stats'].includes(kind) || os.freemem() >= this.limits.reserveMiB * 1048576);
+    }
     jobs = new Map();
     pending = new Map();
     busy = new Set();
@@ -95,13 +110,14 @@ export class PeerTasks {
                 continue;
             const text = this.pending.get(job.id);
             this.pending.delete(job.id);
-            this.busy.add(job.peer);
+            const assigned = job.peer;
+            this.busy.add(assigned);
             job.state = 'waiting';
             this.record(job);
             void this.run(job, text).finally(() => {
                 if (job.state !== 'cancelled')
                     this.record(job);
-                this.busy.delete(job.peer);
+                this.busy.delete(assigned);
                 this.drain();
             });
         }
@@ -115,6 +131,32 @@ export class PeerTasks {
         this.notify = notify;
     }
     list() { return [...this.jobs.values()].reverse(); }
+    parallel(ids, text, session = 'cli') {
+        const peers = this.peers();
+        if (!Array.isArray(ids) || ids.length < 1 || ids.length > 4 || new Set(ids).size !== ids.length ||
+            ids.some(id => !peers.includes(id)))
+            throw Error('Select one to four distinct connected peers.');
+        this.check('text-stats', text);
+        const words = text.trim().split(/\s+/u);
+        const parts = ids.length + 1;
+        if (words.length < parts || this.list().filter(active).length + ids.length > 8)
+            throw Error('Need one word and one available queue slot per worker.');
+        const batch = randomUUID();
+        const jobs = ids.map((id, i) => {
+            const part = words.slice(Math.floor(i * words.length / parts), Math.floor((i + 1) * words.length / parts));
+            const job = this.submit(id, 'text-stats', part.join(' '), session);
+            job.batch = batch;
+            job.parts = parts;
+            return job;
+        });
+        const local = { id: randomUUID(), batch, parts, peer: 'local', kind: 'text-stats', session, priority: 'normal',
+            state: 'completed', started: Date.now(), attempt: 1, progress: 100, result: { words: words.length - Math.floor(ids.length * words.length / parts) } };
+        if (this.jobs.size >= 32)
+            this.jobs.delete(this.list().reverse().find(j => !active(j)).id);
+        this.jobs.set(local.id, local);
+        this.record(local);
+        return [...jobs, local];
+    }
     check(kind, text) {
         if (!tools.has(kind) || typeof text !== 'string' || text.length > 4096 ||
             (['resources', 'monitor'].includes(kind) ? text !== '' : !text.trim()))
@@ -129,13 +171,17 @@ export class PeerTasks {
         if (!['high', 'normal', 'low'].includes(priority))
             throw Error('Use high, normal or low priority.');
         const peers = this.peers();
+        const automatic = peer === 'auto';
         if (peer === 'auto') {
             const score = (id) => {
                 const jobs = this.list().filter(j => j.peer === id);
                 const sample = jobs.find(j => ['resources', 'monitor'].includes(j.kind) && j.state === 'completed' && Date.now() - j.started < 120000);
                 const free = Math.min(65536, Number(sample?.result?.freeMiB ?? 0));
                 const gpu = kind === 'generate' ? Math.min(32768, Number(sample?.result?.gpuFreeMiB ?? 0)) * (100 - Math.min(100, Number(sample?.result?.gpuLoad ?? 0))) / 100 : 0;
-                return jobs.filter(active).length * 100000 + Math.min(5000, this.latency.get(id) ?? 5000) - free / 64 - gpu / 16;
+                const load = Math.min(100, Number(sample?.result?.cpuLoad ?? 0));
+                const failures = jobs.filter(j => j.state === 'failed' && Date.now() - j.started < 60000).length;
+                return jobs.filter(active).length * 100000 + Math.min(5000, this.latency.get(id) ?? 5000) +
+                    load * 2 + failures * 1000 - free / 64 - gpu / 16;
             };
             peer = peers.sort((a, b) => score(a) - score(b))[0];
         }
@@ -146,6 +192,8 @@ export class PeerTasks {
         if (this.jobs.size >= 32)
             this.jobs.delete(this.list().reverse().find(j => !active(j)).id);
         const job = { id: randomUUID(), peer, kind, session, priority, state: 'queued', started: Date.now(), attempt: 1, progress: 0 };
+        if (automatic)
+            job.automatic = true;
         this.jobs.set(job.id, job);
         this.record(job);
         this.pending.set(job.id, text);
@@ -183,6 +231,17 @@ export class PeerTasks {
         catch (e) {
             if (!active(job))
                 return;
+            // Only a text-free automatic snapshot may move to another paired machine.
+            if (job.automatic && kind === 'resources' && job.attempt === 1 &&
+                ['Session closed.', 'Peer disconnected'].includes(e.message)) {
+                const fallback = this.peers().filter(id => id !== peer && !this.busy.has(id))
+                    .sort((a, b) => (this.latency.get(a) ?? 5000) - (this.latency.get(b) ?? 5000))[0];
+                if (fallback) {
+                    Object.assign(job, { peer: fallback, attempt: 2, state: 'queued', progress: 0 });
+                    this.pending.set(id, '');
+                    return;
+                }
+            }
             if (['resources', 'text-stats'].includes(kind) && job.attempt === 1 && e.message === 'Session closed.') {
                 job.state = 'reconnecting';
                 this.record(job);
@@ -251,13 +310,17 @@ export class PeerTasks {
         const { id, kind, text } = request;
         const controller = new AbortController();
         const { signal } = controller;
-        if (this.incoming.has(peer + id) || this.incoming.size >= 8)
+        if (!this.canReceive(kind))
+            return { denied: true };
+        if (this.incoming.has(peer + id) || this.incoming.size >= this.limits.slots)
             throw new Error('Task busy');
         this.incoming.set(peer + id, controller);
         try {
             this.check(kind, text);
             await approve(peer + ' requests ' + (kind === 'monitor' ? 'six CPU, RAM, disk and GPU samples over 30 seconds' : kind === 'resources' ? 'CPU count, free RAM, disk and GPU statistics' : kind === 'generate' ? 'local Ollama generation for ' + text.length + ' characters (128 tokens maximum)' : 'word, line and character counts') + '. Share this result?', signal);
             signal.throwIfAborted();
+            if (!this.canReceive(kind))
+                return { denied: true };
             this.check(kind, text);
             this.notify(peer, { type: 'task-running', id });
             if (kind === 'monitor') {

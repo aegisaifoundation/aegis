@@ -62,6 +62,9 @@ function lanRows(view){
  if(d.question)out+=box(row('Devices','Approval requested',d.question.label,
   netButton('yes','Approve',d.question.key)+netButton('no','Decline',d.question.key)));
  if(view==='Devices'){
+  if(d.limits)out+=group('Incoming tasks',row('Tasks','Worker limits for this discovery session',
+   d.limits.slots?d.limits.slots+' concurrent · '+d.limits.reserveMiB+' MiB minimum free RAM · Inference '+(d.limits.inference?'allowed':'off'):'New worker jobs paused')+
+   '<div class="ops">'+netButton('pauseWorker','Pause jobs')+netButton('lightWorker','Light · no AI')+netButton('normalWorker','Standard')+netButton('dualWorker','Two slots')+'</div>');
   out+=group('This computer',row('Devices',d.profile.name||d.profile.hostname,d.me+' · '+(d.attached?'Runtime attached':'Runtime detached')));
   out+=group('Local network',d.peers.map(p=>{
    const sample=d.jobs.find(j=>j.peer===p.id&&['resources','monitor'].includes(j.kind)&&j.result&&['running','completed'].includes(j.state));
@@ -74,6 +77,15 @@ function lanRows(view){
   }).join('')||row('Devices','No nearby devices','Start discovery on the other computer.'));
  }
  const jobs=d.jobs.filter(j=>j.session===(state.activeSession||'desktop')||j.session==='cli');
+ if(view==='Tasks'&&d.limits){
+  out+=group('Parallel word count',row('Tasks','Split with this computer','Enter one to four paired names or full IDs separated by commas in the target field. Review recipients before sharing text.',netButton('parallel','Split text')));
+  for(const id of new Set(jobs.map(j=>j.batch).filter(Boolean))){
+   const parts=jobs.filter(j=>j.batch===id),done=parts.filter(j=>j.state==='completed');
+   const total=parts[0].parts;
+   out+=box(row('Tasks','Batch '+id.slice(0,8),done.length===total?done.reduce((n,j)=>n+j.result.words,0)+' words across '+total+' computers':
+    done.length+'/'+total+' completed · '+(parts.some(j=>['cancelled','failed','declined'].includes(j.state))?'Incomplete':'Waiting for results')));
+  }
+ }
  if(view==='Tasks')out+=group('Current session and CLI jobs',jobs.map(j=>row('Tasks',j.kind+' · '+j.state+' · '+j.progress+'%',j.peer+' · '+new Date(j.started).toLocaleTimeString()+
   (j.result?' · '+JSON.stringify(j.result):''),['queued','waiting','running','reconnecting'].includes(j.state)?netButton('cancel','Cancel',j.id):'')).join('')||row('Tasks','No tasks yet'));
  return out;
@@ -84,7 +96,7 @@ function networkPage(view){
  const controls='<div class="ops">'+btn('run:discovery','Start discovery','','soft')+netButton('inspect','Refresh')+btn('run:terminal','Terminal','','soft')+'</div>';
  const form=view==='Devices'?box(row('Settings','Start discovery on launch','Advertise this PC on the local network when Desktop opens. Enable only on trusted networks.',netButton('auto',s.autoDiscovery?'Enabled':'Disabled'))):
  box(row('Tasks','Send an approved task','Enter a device name, full LAN ID or auto. Auto uses queued work, latency and available memory.')+
- '<div style="display:grid;gap:10px;padding:14px"><input id="lanPeer" aria-label="Target computer" value="auto" maxlength="40"><textarea id="lanText" aria-label="Text for peer" maxlength="4096" placeholder="Only send text you want to share"></textarea><div class="ops">'+
+ '<div style="display:grid;gap:10px;padding:14px"><input id="lanPeer" aria-label="Target computer" value="auto" maxlength="168"><textarea id="lanText" aria-label="Text for peer" maxlength="4096" placeholder="Only send text you want to share"></textarea><div class="ops">'+
  netButton('resources','Resources')+netButton('text-stats','Count words')+netButton('generate','Ask peer model')+'</div><p>Peer inference requires an updated worker with local Qwen 0.5B or SmolLM2 135M. Only the typed prompt is shared.</p><h3>CPU byte-pair training</h3><p>Train on a chosen local file on each PC, then combine counts with a named peer. This does not modify LLM weights.</p><div class="ops">'+netButton('fit','Train from file')+netButton('predict','Predict next byte')+netButton('fl','Combine training counts')+'</div></div>');
  return controls+form+'<div id="lanLive">'+lanRows(view)+'</div>';
 }
@@ -99,11 +111,24 @@ document.addEventListener('click',e=>{
  if(action==='auto'&&s.autoDiscovery){s.autoDiscovery=false;save();return center(page,true)}
  const message=$('#lanText')?.value||'';
  const submit=['resources','monitor','text-stats','generate'].includes(action);
- const needsText=['text-stats','predict','generate'].includes(action);
+ const needsText=['text-stats','predict','generate','parallel'].includes(action);
  if(needsText&&!message.trim())return toast('Enter text first');
  if(['fl','predict'].includes(action)&&id==='auto')return toast('Choose a specific computer');
  const modal=$('#operatorConfirm');
  const opts={id,session:state.activeSession||'desktop'};
+ if(action==='parallel'){
+  const devices=id.toLowerCase().split(',').map(n=>lanState.peers.filter(p=>p.connected&&(p.id===n.trim()||p.name?.toLowerCase()===n.trim())));
+  if(devices.length>4||devices.some(d=>d.length!==1))return toast('Choose unique connected names or full IDs');
+  opts.peers=devices.map(d=>d[0].id);
+  if(new Set(opts.peers).size!==devices.length)return toast('Remove duplicate targets');
+  id=opts.peers.join(', ');delete opts.id;
+ }
+ if(action.endsWith('Worker')){
+  const light=action==='lightWorker';
+  opts.limits={slots:action==='pauseWorker'?0:action==='dualWorker'?2:1,reserveMiB:light?2048:512,inference:!light};
+  id=opts.limits.slots+' slots, reserve '+opts.limits.reserveMiB+' MiB, inference '+(opts.limits.inference?'enabled':'disabled');
+  action='limits';delete opts.id;
+ }
  if(submit)opts.kind=action;
  if(needsText)opts.message=message;
  if(['yes','no'].includes(action))opts.message=action;
@@ -148,14 +173,35 @@ function panel(p){
 }
 function refresh(launch=false){
  if(pending||checking)return toast('A request is in progress');
- checking=true;post({op:'status',launch});
+ checking=true;post({op:'status',launch,...(!s.private&&s.memory?{restore:true}:{})});
+}
+let replyText='';
+function showReply(text){
+ if(!pending)return;
+ pending[1]=text;
+ if(messages.at(-1)!==pending||agent.hidden)return;
+ const feed=$('.chat');
+ if(!feed?.lastElementChild)return;
+ const follow=feed.scrollHeight-feed.scrollTop-feed.clientHeight<60;
+ feed.lastElementChild.textContent=text;
+ if(follow)feed.scrollTop=feed.scrollHeight;
+}
+function receiveChunk(data){
+ if(!pending||typeof data.delta!=='string')return;
+ replyText+=data.delta;
+ showReply(replyText);
+}
+function chatControls(){
+ const slot=$('#turnActions');
+ if(!slot)return;
+ slot.innerHTML=pending?btn('stopChat','Stop','','soft'):messages.length&&!s.private?btn('retryChat','Retry','','soft'):'';
 }
 function send(q){
  if(!q.trim())return;
  if(checking||pending)return toast('A request is in progress');
  if(/^aegis\s+/i.test(q)&&reference.some(([cmd])=>cmd.split(' ')[1]===q.trim().split(/\s+/)[1])){draft='';hide();return prepare(q)}
  if(!state.version){refresh();return toast('Rechecking Core · Message kept as a draft')}
- pending=[q,'Working…'];messages.push(pending);draft='';
+ replyText='';pending=[q,'Working…'];messages.push(pending);draft='';chatControls();
  const feed=$('.chat');
  feed.querySelector('.welcome')?.remove();
  for(const [i,text] of pending.entries()){
@@ -171,18 +217,18 @@ function receive(data){
  if(commandRunning)return commandReply(data);
  if(operatorBusy)return operatorReply(data);
  if(pending){
-  pending[1]=data.answer||data.offline||'No response';
-  if(messages.at(-1)===pending&&!agent.hidden){
-   const feed=$('.chat'),follow=feed.scrollHeight-feed.scrollTop-feed.clientHeight<60;
-   feed.lastElementChild.textContent=pending[1];
-   if(follow)feed.scrollTop=feed.scrollHeight;
-  }
-  pending=null;
+  showReply(data.stopped?(replyText?replyText+'\n\nStopped.':'Stopped.'):data.answer||data.offline||'No response');
+  pending=null;replyText='';chatControls();
   if(data.created)refresh();
   if(!data.offline)return;
  }
  if(state.activeSession&&data.activeSession&&state.activeSession!==data.activeSession){messages=[];draft='';if(!agent.hidden)chat()}
+ if(data.activeSession&&data.activeSession!==state.activeSession&&!s.private&&s.memory&&data.turns?.length&&!messages.length){
+  messages=data.turns;
+  if(!agent.hidden)chat();
+ }
  state=data;checking=false;
+ if(data.providerWarning&&!s.private)toast(data.providerWarning);
  events.unshift(statusText());events.length=Math.min(events.length,50);
  unread=s.notify;
  $('.corner.row').textContent=statusText();

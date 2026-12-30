@@ -38,6 +38,18 @@ const {chromium}=require('playwright-core'),fs=require('fs'),assert=require('nod
  await p.locator('.ask').click();
  await p.waitForSelector('.ask.reading .composer');
  assert.equal(await p.locator('.bubble').last().innerText(),'Done');
+ await p.evaluate(()=>{
+  window.sent=[];window.ipc.postMessage=m=>sent.push(JSON.parse(m));
+  send('A question');receiveChunk({delta:'<b>partial</b>'});
+ });
+ assert.equal(await p.locator('.bubble').last().innerText(),'<b>partial</b>');
+ await click('stopChat');
+ assert.equal(await p.evaluate(()=>sent.at(-1).op),'stopChat');
+ await p.evaluate(()=>receive({stopped:true}));
+ assert.match(await p.locator('.bubble').last().innerText(),/Stopped/);
+ await click('retryChat');
+ assert.equal(await p.evaluate(()=>sent.at(-1).text),'A question');
+ await p.evaluate(()=>receive({answer:'complete'}));
  assert.deepEqual(errors,[]);
  console.log('PASS 151 turns, draft, preferences, drag, navigation, reopen');
  }finally{await browser.close()}
