@@ -41,13 +41,21 @@ function netSend(action,params={}){
  post({op:'network',action,...params});
 }
 function gpuPanel(){
- return group('GPU inference',row('Models','GGUF layer split','Check device IDs, then select one or more local GPUs. For a paired worker, select one local GPU and enter the worker’s full LAN ID.',netButton('gpuDevices','Find GPUs'))+
+ return group('Model library',row('Models','Add a trusted model','Imported GGUFs are stored separately from your chat selection.',netButton('libraryImport','Import GGUF'))+
+ '<details style="padding:12px"><summary>Download a model</summary><div style="display:grid;gap:10px;padding:12px">'+
+ '<input id="ollamaTag" aria-label="Ollama tag" placeholder="Ollama tag · smollm2:135m">'+netButton('libraryPull','Download with Ollama')+
+ '<input id="hfRepo" aria-label="Hugging Face repository" placeholder="Hugging Face · owner/repository">'+
+ '<input id="hfFile" aria-label="GGUF filename" placeholder="Filename.gguf">'+
+ '<input id="hfHash" aria-label="Expected SHA-256" placeholder="Expected SHA-256 from the model publisher">'+netButton('libraryFetch','Download and verify GGUF')+
+ '</div></details><p id="libraryStatus" aria-live="polite"></p>')+
+ group('GPU inference',row('Models','GGUF layer split','Check device IDs, then select one or more local GPUs. For a paired worker, select one local GPU and enter the worker’s full LAN ID.',netButton('gpuDevices','Find GPUs'))+
  '<div style="display:grid;gap:10px;padding:14px"><div id="gpuList" aria-live="polite"></div>'+
  '<input id="gpuFile" aria-label="GGUF file" placeholder="Local GGUF path or filename in models" list="gpuFiles"><datalist id="gpuFiles"></datalist>'+
  '<input id="gpuDevices" aria-label="GPU device IDs" value="auto" placeholder="auto, cpu or Vulkan0,Vulkan1">'+
  '<input id="gpuWeights" aria-label="Split weights" placeholder="Weights in device order, e.g. 1,2 · blank for equal">'+
  '<input id="gpuPeer" aria-label="GPU worker" placeholder="Optional · trusted worker LAN ID">'+
  '<textarea id="gpuPrompt" maxlength="4096" aria-label="GPU prompt" placeholder="Prompt for this model"></textarea>'+
+ '<div class="ops"><select id="compareModel" aria-label="Comparison model"><option value="">Compare against…</option></select>'+netButton('gpuCompare','Compare locally')+'</div>'+
  '<label><input type="checkbox" id="gpuFallback"> Retry once on local CPU if the GPU or peer fails</label>'+
  '<div class="ops">'+netButton('gpuPlan','Preview local plan')+netButton('gpuRun','Run GGUF')+'</div><p>Auto runs locally and considers available memory, battery and NVIDIA temperature when available. For remote use, start discovery on the worker with aegis runtime find node --gpu-worker Vulkan0 using its own GPU ID.</p>'+
  '<div id="gpuAnswer" style="white-space:pre-wrap;overflow-wrap:anywhere" aria-live="polite"></div></div>');
@@ -73,12 +81,18 @@ function networkReply(data){
   if(el)el.textContent=data.error||(data.gpus?data.gpus.map(g=>g.id+' · '+g.name+' · '+g.free+' MiB free').join(' / ')||'No Vulkan GPUs detected':
    data.plan?data.plan.devices+' · '+data.plan.estimatedMiB+' MiB estimated · '+data.plan.reason+
     (data.plan.system.temperature!=null?' · '+data.plan.system.temperature+' °C':''):
+   data.comparison?data.comparison.map((r,i)=>(i?'Comparison':'Selected')+' · '+r.mode+' · '+r.elapsedMs+' ms · '+(r.tokensPerSecond||'–')+' tokens/s\n'+r.answer).join('\n\n'):
    data.gpuResult?[data.gpuResult.answer,data.gpuResult.fallback,data.gpuResult.mode,
     data.gpuResult.elapsedMs+' ms',data.gpuResult.tokensPerSecond?data.gpuResult.tokensPerSecond+' tokens/s':'',
     ...data.gpuResult.allocation.map(a=>a.id+' · '+a.modelMiB+' MiB')].filter(Boolean).join('\n'):'GPU unavailable');
   gpuPending='';
  }
- if(data.inventory&&$('#gpuFiles'))$('#gpuFiles').replaceChildren(...data.inventory.gguf.map(file=>new Option(file,file)));
+ if(data.library&&$('#libraryStatus'))$('#libraryStatus').textContent=data.library;
+ if(data.inventory&&$('#gpuFiles')){
+  const library=data.inventory.library||[];
+  $('#gpuFiles').replaceChildren(...data.inventory.gguf.map(file=>new Option(file,file)),...library.map(m=>new Option(m.name,m.file)));
+  $('#compareModel').replaceChildren(new Option('Compare against…',''),...library.map(m=>new Option(m.name+' · '+m.quant,m.file)));
+ }
  if(data.inventory)localFiles=data.inventory;
  if(data.splitCheck)splitCheck=data.splitCheck.message;
  if(data.error&&splitCheck==='Checking…')splitCheck=data.error;
@@ -102,7 +116,9 @@ function modelRows(){
  if(s.private)return '';
  if(!localFiles)return row('Models','Reading local models…');
  const {ollama,gguf}=localFiles;
- return group('Split inference',row('Models','SmolLM2 135M · CPU',splitCheck||'Verify the model and Python dependencies on each computer.',netButton('splitCheck','Check this PC')))+
+ return group('Imported GGUFs',(localFiles.library||[]).map(m=>row('Models',m.name,m.architecture+' · '+m.quant+' · '+Math.ceil(m.size/1048576)+' MiB · '+m.file.slice(8,20),netButton('chooseGpu','Use for inference',m.file)+
+  (['F16','ALL_F32','BF16'].includes(m.quant)?netButton('libraryQuantize','Create Q4',m.file):''))).join('')||row('Models','No imported files'))+
+ group('Split inference',row('Models','SmolLM2 135M · CPU',splitCheck||'Verify the model and Python dependencies on each computer.',netButton('splitCheck','Check this PC')))+
  group('Ollama · localhost',ollama?.map(n=>row('Models',n,'Installed')).join('')||row('Models',ollama?'No models':'Ollama offline'))+
  group('Local GGUF',gguf.map(n=>row('Models',n,n===state.selected?'Selected':'Installed',netButton('use','Select',n))).join('')||row('Models','No local GGUF files'));
 }
@@ -164,6 +180,33 @@ document.addEventListener('click',e=>{
  if(action==='use')return prepare('aegis model use '+id);
  if(action==='fit')return prepare('aegis train start --file "REPLACE_WITH_LOCAL_TEXT_FILE"');
  if(lanBusy)return toast('Network request in progress');
+ if(action==='chooseGpu'){
+  $('#gpuFile').value=id;$('#gpuFile').focus();return;
+ }
+ if(['libraryImport','libraryPull','libraryFetch','libraryQuantize'].includes(action)){
+  const kind=action.slice(7).toLowerCase();
+  const values=kind==='quantize'?[id]:(kind==='fetch'?['hfRepo','hfFile','hfHash']:kind==='pull'?['ollamaTag']:[]).map(key=>$('#'+key).value.trim());
+  if(values.some(x=>!x))return toast('Complete the model details first');
+  const start=()=>{
+   if(lanBusy||s.private||!$('#libraryStatus'))return;
+   gpuPending='#libraryStatus';$(gpuPending).textContent=kind==='import'?'Choose a GGUF…':kind==='quantize'?'Creating a Q4 version…':'Downloading…';
+   netSend('library',{kind,values});
+  };
+  if(kind==='import')return start();
+  const dialog=$('#operatorConfirm');
+  dialog.querySelector('h2').textContent='Download this model?';
+  dialog.querySelector('p').textContent=(kind==='pull'?'Ollama':'Hugging Face')+' · '+values.join(' · ')+' · Large downloads may use several GB.';
+  if(kind==='quantize'){
+   dialog.querySelector('h2').textContent='Create a smaller Q4_K_M copy?';
+   dialog.querySelector('p').textContent='Keeps the original and adds a new library version. Quantization may affect quality.';
+  }
+  dialog.returnValue='';dialog.onclose=()=>{if(dialog.returnValue==='yes')start()};return dialog.showModal();
+ }
+ if(action==='gpuCompare'){
+  const file=$('#gpuFile').value.trim(),other=$('#compareModel').value,prompt=$('#gpuPrompt').value;
+  if(!file||!other||!prompt.trim()||file===other)return toast('Choose two different files and a prompt');
+  gpuPending='#gpuAnswer';$(gpuPending).textContent='Running two local prompts…';return netSend(action,{file,other,prompt});
+ }
  if(action==='gpuDevices'){
   gpuPending='#gpuList';$(gpuPending).textContent='Checking devices…';return netSend(action);
  }

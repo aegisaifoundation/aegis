@@ -26,8 +26,23 @@ async function lanModule(){
 }
 async function networkRequest(input){
  try{
+  if(integrated&&input.action==='library'){
+   const {kind,values}=input;
+   if(!['import','fetch','pull','quantize'].includes(kind)||!Array.isArray(values)||
+     values.length!==({import:0,fetch:3,pull:1,quantize:1})[kind]||values.some(x=>typeof x!=='string'||!x||x.startsWith('-')))throw Error('Invalid library request');
+   if(kind==='import'){
+    const shell=path.join(process.env.SystemRoot,'System32/WindowsPowerShell/v1.0/powershell.exe');
+    const script="[Console]::OutputEncoding=[System.Text.UTF8Encoding]::new($false); Add-Type -AssemblyName System.Windows.Forms; $f=New-Object Windows.Forms.OpenFileDialog; $f.Filter='GGUF model|*.gguf'; if($f.ShowDialog() -eq 'OK'){[Console]::Write($f.FileName)}";
+    const file=await new Promise((resolve,reject)=>execFile(shell,['-NoProfile','-STA','-Command',script],{windowsHide:true},(err,out)=>err?reject(err):resolve(out.trim())));
+    if(!file)return {network:true,library:'Import cancelled'};
+    values.push(file);
+   }
+   const result=await coreCommand(['library',kind,...values]);
+   if(!result.ok)throw Error(result.output.slice(-360));
+   return {...await inventoryModels(),library:'Library updated'};
+  }
   if(input.action==='watch')return await watchCore(input.recover===true);
-  if(integrated&&['gpuDevices','gpuRun','gpuPlan'].includes(input.action)){
+  if(integrated&&['gpuDevices','gpuRun','gpuPlan','gpuCompare'].includes(input.action)){
    const gpu=await import(pathToFileURL(path.join(root,'apps/aegis-cli/dist/gpu.js')).href);
    if(input.action==='gpuDevices')return {network:true,gpus:await gpu.devices()};
    const {file,devices,weights,peer,prompt}=input;
@@ -35,6 +50,14 @@ async function networkRequest(input){
        file.startsWith('\\\\')||file.startsWith('//'))throw Error('Use a local GGUF file.');
    const {control}=await lanModule();
    const model=path.resolve(root,'models',file);
+   if(input.action==='gpuCompare'){
+    if(!/^library-[0-9a-f]{64}\.gguf$/.test(input.other)||input.other===file||peer)throw Error('Select a different local library model');
+    const results=[];
+    for(const f of [model,path.join(root,'models',input.other)]){
+     results.push(await gpu.runGpu(f,{devices:'auto',prompt,tokens:32}));
+    }
+    return {network:true,comparison:results};
+   }
    if(input.action==='gpuPlan')return {network:true,plan:await gpu.preview(model)};
    const result=await gpu.runGpu(model,{devices,weights,peer,prompt,fallback:input.fallback===true},action=>control(workspace,action));
    return {network:true,gpuResult:result};
@@ -58,6 +81,14 @@ async function networkRequest(input){
  }catch(e){return {network:true,error:e.message}}
 }
 async function inventoryModels(){
+ const library=[];
+ if(integrated&&existsSync(path.join(root,'models'))){
+  for(const entry of readdirSync(path.join(root,'models'),{withFileTypes:true})){
+   if(!entry.isFile()||!/^library-[0-9a-f]{64}\.gguf$/.test(entry.name))continue;
+   const meta=jsonFile(path.join(root,'models',entry.name.slice(0,-5)+'.json'));
+   if(meta&&typeof meta.name==='string')library.push({file:entry.name,name:meta.name,quant:meta.quantization,size:meta.bytes,architecture:meta.architecture});
+  }
+ }
  const files=()=>{try{return readdirSync(path.join(root,'models'),{withFileTypes:true})
   .filter(f=>f.isFile()&&/^smol-[a-f0-9]{12}\.gguf$/.test(f.name)).map(f=>f.name)}catch{return []}};
  const gguf=integrated?files():[];
@@ -65,8 +96,8 @@ async function inventoryModels(){
   const response=await fetch('http://127.0.0.1:11434/api/tags',{signal:AbortSignal.timeout(2000)});
   if(!response.ok)throw Error();
   const models=(await response.json()).models.map(m=>m.name).filter(n=>typeof n==='string');
-  return {network:true,inventory:{gguf,ollama:models}};
- }catch{return {network:true,inventory:{gguf,ollama:null}}}
+  return {network:true,inventory:{gguf,library,ollama:models}};
+ }catch{return {network:true,inventory:{gguf,library,ollama:null}}}
 }
 async function localModel(text){
  if(!integrated)return;

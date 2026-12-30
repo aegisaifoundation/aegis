@@ -171,6 +171,41 @@ aegis gpu run "D:\Models\custom.gguf" --devices Vulkan1 --peer PEER_ID --weights
 
 For source builds set `AEGIS_LLAMA_DIR` to the extracted Windows x64 Vulkan release directory. The installer builders verify dependencies against `installer/inference-lock.json`. Set `AEGIS_RUNTIME_CACHE` to the directory containing those files for offline builds.
 
+### Resource planning, model library and crash recovery
+
+Open **Models → GPU inference → Preview local plan** to check a GGUF before loading. The planner estimates weight and overhead requirements from file sizes, including numbered shards. It considers the current free memory on each adapter and counts integrated graphics against system RAM. The estimate cannot guarantee that a model or its context will fit.
+
+```powershell
+aegis gpu plan "D:\Models\custom.gguf" --reserve 1024 --ram-reserve 1536 --max-temp 83
+aegis gpu run "D:\Models\custom.gguf" --devices auto --threads 2 --tokens 32 --prompt "The capital of France is"
+aegis gpu run "D:\Models\custom.gguf" --devices cpu --prompt "Hello"
+aegis gpu run "D:\Models\custom.gguf" --devices Vulkan0 --peer PEER_ID --fallback --prompt "Hello"
+```
+
+Auto is local only. It requests automatic layer fitting from llama.cpp and chooses one CPU thread on battery or at the configured NVIDIA temperature threshold. The battery and thermal checks are Windows preflight checks when sensors are available. The memory reserves are placement targets. Explicit Vulkan device lists keep manual placement. With `--fallback`, an unavailable GPU or disconnected peer can trigger one local CPU retry from the beginning. It never selects another peer.
+
+**Models → Model library** accepts trusted standalone GGUF files. Use **Import GGUF** or choose a download. Ollama must be running for a pull. Public Hugging Face GGUF downloads require the full SHA-256 from the publisher. Imported models use content hashes so different versions coexist and identical files share one entry. The active chat override stays unchanged. Choose **Use for inference** and optionally **Compare locally** for two sequential short completions. Compare the responses as well as the runtime and generation speed. Timings vary with caching and power state.
+
+```powershell
+aegis library import "D:\Models\custom.gguf"
+aegis library list
+aegis library pull smollm2:135m
+aegis library fetch OWNER/REPOSITORY MODEL.gguf EXPECTED_SHA256
+aegis library quantize LIBRARY_FILENAME --format Q4_K_M
+```
+
+Quantization accepts an imported floating-point original and writes a new version. Available presets are Q4_K_M, Q5_K_M and Q8_0. The backend can use different formats for individual tensors.
+
+**Settings → Automatic Core recovery** is off by default. When enabled, Desktop checks the agent, memory and API every 30 seconds while idle. After a second missed check it attempts recovery. Repeated failures or a foreign workspace pause retries. Disable it before manually stopping engines in another terminal. Desktop preserves a backup of its previous valid preferences.
+
+Discovery records a bounded journal of pending job IDs, peer IDs, kinds, priorities and start times. No prompts, responses or authorizations are persisted in that journal. After an unexpected discovery exit, restart discovery and reconnect. Open **Tasks → Interrupted tasks** or use the commands below. Retry is restricted to resource checks and monitors on the original peer, with new approval. Resubmit private inputs explicitly.
+
+```powershell
+aegis task interrupted
+aegis task retry JOB_ID
+aegis task dismiss JOB_ID
+```
+
 ## Backups, updates and permissions
 
 ```powershell

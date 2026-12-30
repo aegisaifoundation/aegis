@@ -68,6 +68,23 @@ const {chromium}=require('playwright-core'),fs=require('fs'),assert=require('nod
  await p.evaluate(()=>networkReply({gpuResult:{answer:'<img>Paris',allocation:[{id:'RPC0',modelMiB:80}]}}));
  assert.match(await p.locator('#gpuAnswer').innerText(),/Paris.*[\s\S]*RPC0/);
  assert.equal(await p.locator('#gpuAnswer img').count(),0);
+ await p.evaluate(()=>networkReply({inventory:{gguf:[],ollama:[],library:[{name:'Qwen <img>',architecture:'qwen2',quant:'Q4_K_M',file:'library-'+'b'.repeat(64)+'.gguf',size:397807936}]}}));
+ await p.click('[data-net="chooseGpu"]');
+ assert.match(await p.inputValue('#gpuFile'),/^library-b/);
+ assert.equal(await p.locator('#modelInventory img').count(),0);
+ await p.click('[data-net="gpuPlan"]');
+ await p.evaluate(()=>networkReply({plan:{devices:'cpu',estimatedMiB:938,reason:'Battery power',system:{temperature:46.3}}}));
+ assert.match(await p.locator('#gpuAnswer').innerText(),/Battery power/);
+ await p.click('[data-net="libraryImport"]');
+ assert.equal(await p.evaluate(()=>requests.at(-1).kind),'import');
+ await p.evaluate(()=>networkReply({library:'Import cancelled'}));
+ assert.match(await p.locator('#libraryStatus').innerText(),/cancelled/);
+ await p.fill('#gpuFile','second.gguf');
+ await p.selectOption('#compareModel',{index:1});
+ await p.click('[data-net="gpuCompare"]');
+ assert.equal(await p.evaluate(()=>requests.at(-1).peer),undefined);
+ await p.evaluate(()=>networkReply({comparison:[{mode:'cpu',elapsedMs:90,answer:'A'},{mode:'gpu',elapsedMs:50,answer:'B'}]}));
+ assert.match(await p.locator('#gpuAnswer').innerText(),/Comparison · gpu/);
  assert.deepEqual(errors,[]);
  console.log('PASS network UI, approvals, tasks and model inventory');
  }finally{await browser.close()}
