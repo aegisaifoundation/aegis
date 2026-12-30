@@ -425,3 +425,9 @@ The REST API runs on **Port 3005** (localhost only):
 ## License
 
 MIT — See [LICENSE](./LICENSE) for details.
+
+---
+
+## Contributors
+
+- **Sreenidhi**
