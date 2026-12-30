@@ -39,6 +39,18 @@ export declare class PeerTasks {
     private jobs;
     private readonly pending;
     private readonly busy;
+    private journal?;
+    private journalError;
+    private interrupted;
+    enableRecovery(): void;
+    recovery(): {
+        interrupted: Job[];
+        storageError: boolean;
+    };
+    recover(id: string, dismiss?: boolean): Job | {
+        dismissed: string;
+    };
+    private persist;
     private readonly history;
     private record;
     events(): {

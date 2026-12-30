@@ -70,7 +70,7 @@ async function resources(root, signal) {
     }
     return result;
 }
-// All task data is scoped to one discovery process. Peers cannot select arbitrary tools or paths.
+// Prompts, answers and approvals never leave the running discovery process on disk.
 export class PeerTasks {
     root;
     peers;
@@ -95,12 +95,72 @@ export class PeerTasks {
     jobs = new Map();
     pending = new Map();
     busy = new Set();
+    journal;
+    journalError = false;
+    interrupted = new Map();
+    // Call after taking ownership of the workspace control pipe.
+    enableRecovery() {
+        this.journal = path.join(this.root, 'lan', 'pending-tasks.json');
+        try {
+            fs.mkdirSync(path.dirname(this.journal), { recursive: true });
+            if (fs.statSync(this.journal).size > 65536)
+                throw Error('Oversized journal');
+            const rows = JSON.parse(fs.readFileSync(this.journal, 'utf8'));
+            if (!Array.isArray(rows) || rows.length > 32)
+                throw Error('Invalid journal');
+            for (const j of rows) {
+                if (!key(j?.id) || !/^lan-[a-f0-9]{32}$/.test(j.peer) || !tools.has(j.kind) ||
+                    !Number.isSafeInteger(j.started) || !['normal', 'low', 'high'].includes(j.priority))
+                    continue;
+                const { id, peer, kind, started, priority } = j;
+                this.interrupted.set(id, { id, peer, kind, priority, started, session: 'cli', state: 'interrupted', progress: 0, attempt: 1 });
+            }
+        }
+        catch (e) {
+            if (e.code !== 'ENOENT') {
+                this.journalError = true;
+                this.journal = undefined;
+            }
+        }
+    }
+    recovery() { return { interrupted: [...this.interrupted.values()], storageError: this.journalError }; }
+    recover(id, dismiss = false) {
+        const job = this.interrupted.get(id);
+        if (!job)
+            throw Error('Unknown interrupted task.');
+        if (!dismiss && !['resources', 'monitor'].includes(job.kind))
+            throw Error('Submit the prompt again. Private inputs are never saved.');
+        const retried = dismiss ? undefined : this.submit(job.peer, job.kind, '', 'cli', job.priority);
+        this.interrupted.delete(id);
+        this.persist();
+        return retried || { dismissed: id };
+    }
+    persist() {
+        if (!this.journal)
+            return;
+        const tmp = this.journal + '.' + randomUUID();
+        try {
+            const rows = [...this.interrupted.values(), ...this.list().filter(active)].slice(-32)
+                .map(({ id, peer, kind, started, priority }) => ({ id, peer, kind, started, priority }));
+            fs.writeFileSync(tmp, JSON.stringify(rows), { flag: 'wx', mode: 0o600 });
+            fs.renameSync(tmp, this.journal);
+            this.journalError = false;
+        }
+        catch {
+            this.journalError = true;
+            try {
+                fs.unlinkSync(tmp);
+            }
+            catch { }
+        }
+    }
     history = [];
     record(job) {
         const { id, peer, session, kind, state } = job;
         this.history.push({ id, peer, session, kind, state, time: Date.now() });
         if (this.history.length > 100)
             this.history.shift();
+        this.persist();
     }
     events() { return [...this.history].reverse(); }
     drain() {

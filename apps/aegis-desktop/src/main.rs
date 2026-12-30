@@ -22,6 +22,23 @@ enum Msg {
     Chunk(Value),
 }
 
+fn load_preferences(file: &std::path::Path) -> Option<Value> {
+    fs::read(file)
+        .ok()
+        .and_then(|b| serde_json::from_slice::<Value>(&b).ok())
+        .filter(Value::is_object)
+}
+fn save_preferences(file: &std::path::Path, value: &Value) -> std::io::Result<()> {
+    if !value.is_object() {
+        return Err(std::io::Error::other("Invalid preferences"));
+    }
+    if let Some(previous) = load_preferences(file) {
+        fs::write(file.with_extension("bak"), previous.to_string())?;
+    }
+    let temp = file.with_extension("tmp");
+    fs::write(&temp, value.to_string())?;
+    fs::rename(temp, file)
+}
 fn start_bridge(input: &Value) -> Option<Child> {
     let code = concat!(
         include_str!("../vendor/CoreClient.mjs"),
@@ -137,9 +154,8 @@ fn main() {
     };
     fs::create_dir_all(&dir).unwrap();
     let prefs = dir.join("preferences.json");
-    let settings = fs::read(&prefs)
-        .ok()
-        .and_then(|b| serde_json::from_slice::<Value>(&b).ok())
+    let settings = load_preferences(&prefs)
+        .or_else(|| load_preferences(&prefs.with_extension("bak")))
         .unwrap_or(json!({}));
     let init =
         json!({"prefs":settings,"name":env::var("USERNAME").unwrap_or_default(),"test":test});
@@ -219,7 +235,7 @@ fn main() {
                     }
                 }
                 Some("save") if !test => {
-                    if fs::write(&prefs, v["prefs"].to_string()).is_err() {
+                    if save_preferences(&prefs, &v["prefs"]).is_err() {
                         let _ = view.evaluate_script("toast('Could not save preferences')");
                     }
                 }
@@ -299,6 +315,20 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn preferences_backup_survives_invalid_json() {
+        let file = env::temp_dir().join(format!("aegis-pref-{}.json", std::process::id()));
+        let first = json!({"efficient":true});
+        save_preferences(&file, &first).unwrap();
+        save_preferences(&file, &json!({"efficient":false})).unwrap();
+        fs::write(&file, "{").unwrap();
+        assert_eq!(
+            load_preferences(&file).or_else(|| load_preferences(&file.with_extension("bak"))),
+            Some(first)
+        );
+        fs::remove_file(&file).unwrap();
+        fs::remove_file(file.with_extension("bak")).unwrap();
+    }
     #[test]
     fn streaming_frames() {
         let mut text = String::new();

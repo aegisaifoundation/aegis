@@ -214,6 +214,7 @@ if(a==='replay'){detachInline();agent.hidden=true;center('Home');shell(true);ret
 if(a==='dismiss'){menu.hidden=true;fly='';return}
 if(a==='restore'){s={...s,motion:defaults.motion,zoom:true,waves:true,efficient:true,blur:22,tint:62};white=false;toast('Appearance restored')}
 if(a==='toggle'){s[k]=!s[k];
+if(k==='recovery'){watchFailures=0;watchStatus='Checks every 30 seconds · Restarts stopped Core engines';}
 if((k==='private'&&s.private)||(k==='memory'&&!s.memory))sessionDrafts.clear();
 if((k==='zoom'||k==='motion')&&!s[k])for(const b of $$('.dock button')){b.style.removeProperty('--lift');b.style.removeProperty('--zoom')}
 if(k==='private'){if(s.private){clearConsole();detachInline();messages=[];draft='';voice=false;agent.hidden=true;$('#toast').hidden=true}if(!s.private)toast('Personal view')}if(k==='notify')unread=false}

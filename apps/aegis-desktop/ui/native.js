@@ -1,6 +1,19 @@
 let inline=false, state={}, pending=null, checking=false;
 const user=boot.name.split('_')[0]||'User',person=user[0].toUpperCase()+user.slice(1);
-const post=data=>window.ipc.postMessage(JSON.stringify(data));
+let watchFailures=0,watchStatus='Checks the agent, memory and API every 30 seconds while Desktop is open.';
+function watchTick(){
+ if(!s.recovery||s.private||watchFailures>=4||!state.integrated||lanBusy||pending||checking||operatorBusy||commandRunning)return;
+ netSend('watch',{recover:watchFailures>0});
+}
+if(!boot.test)setInterval(watchTick,30000);
+function post(data){
+ if(s.recovery&&((data.op==='cli'&&['stop','shutdown','safe-mode','pause','update'].some(v=>data.args.includes(v)))||
+ (data.op==='operate'&&['stop','disable','pause'].includes(data.action)))){
+  s.recovery=false;save();toast('Automatic recovery turned off for manual maintenance');
+ }
+ window.ipc.postMessage(JSON.stringify(data));
+}
+defaults.recovery=false;s.recovery=false;
 for(const k of Object.keys(defaults)){
  const v=boot.prefs?.[k];
  if(typeof v===typeof defaults[k])s[k]=v;
@@ -42,6 +55,18 @@ let gpuPending='';
 function networkReply(data){
  lanBusy=false;
  if(s.private){lanState=localFiles=null;lanPending=gpuPending='';return}
+ if(data.watch){
+  const healthy=['Healthy','Recovered'].includes(data.watch);
+  watchFailures=healthy?0:data.blocked?4:watchFailures+1;
+  watchStatus=data.watch+(watchFailures>=4?' · Paused. Toggle recovery to retry.':'');
+  if($('#watchStatus'))$('#watchStatus').textContent=watchStatus;
+  if(data.watch==='Recovered'||watchFailures>=4){
+   if(!pending&&!checking&&!commandRunning&&!operatorBusy)refresh();
+   toast(watchStatus);
+  }
+  if(lanPending){const next=lanPending;lanPending='';netSend(next)}
+  return;
+ }
  if(gpuPending){
   const el=$(gpuPending);
   if(el)el.textContent=data.error||(data.gpus?data.gpus.map(g=>g.id+' · '+g.name+' · '+g.free+' MiB free').join(' / ')||'No Vulkan GPUs detected':
@@ -98,6 +123,10 @@ function lanRows(view){
     (p.connected||p.remembered?row('Settings','Reconnect automatically','Both devices must remember each other.',netButton(p.remembered?'forget':'remember',p.remembered?'Forget':'Remember',p.id)):'');
   }).join('')||row('Devices','No nearby devices','Start discovery on the other computer.'));
  }
+ if(view==='Tasks'&&d.recovery?.storageError)out+=box(row('Tasks','Task recovery unavailable','Check the workspace journal and free disk space.'));
+ if(view==='Tasks'&&d.recovery?.interrupted.length)out+=group('Interrupted tasks',d.recovery.interrupted.map(j=>
+  row('Tasks',j.kind+' · '+new Date(j.started).toLocaleString(),j.peer,
+   (['resources','monitor'].includes(j.kind)?netButton('retry','Retry check',j.id):'')+netButton('dismiss','Dismiss',j.id))).join(''));
  const jobs=d.jobs.filter(j=>j.session===(state.activeSession||'desktop')||j.session==='cli');
  if(view==='Tasks'&&d.limits){
   out+=group('Split inference',row('Tasks','SmolLM2 135M · two computers','Enter one connected name or ID and a short prompt above. Both PCs need the same F16 model. Check each PC under Models. Up to 64 new tokens.',netButton('split','Run split inference')));
@@ -215,7 +244,7 @@ function panel(p){
  case 'Library':out=box(core)+launch([['packages','Installed packages'],['stats','System tool'],['files','Workspace tool']])+group('Installed capabilities',operatorLinks(['Skills','Tools','Plugins','Functions']));break;
  case 'Activity':out=box(events.map(t=>row('Activity',t)).join('')||row('Activity','No events yet'));break;
  case 'Privacy':out=box(row('Privacy','Shared screen','Mask names and clear the visible chat. Core history is retained.',toggle('private','Shared screen'))+stub('Remote approvals'));break;
- case 'Settings':out=box(row('Appearance','Appearance','Halo, Silk and motion',btn('Appearance','Customize'))+row('Privacy','Privacy','Screen sharing',btn('Privacy','Manage'))+row('Agent','Hide floating Agent on outside click','Ctrl + Space inside the app',toggle('hide','Auto hide'))+row('bell','Notifications','Desktop activity indicator',toggle('notify','Notifications'))+row('Home','Opening sequence','',btn('replay','Replay'))+stub('Website sign-in and updates'));break;
+ case 'Settings':out=box(row('Agent','Automatic Core recovery','May restart stopped engines. Turn off during maintenance.',toggle('recovery','Automatic recovery'))+'<p id=watchStatus>'+esc(watchStatus)+'</p>'+row('Appearance','Appearance','Halo, Silk and motion',btn('Appearance','Customize'))+row('Privacy','Privacy','Screen sharing',btn('Privacy','Manage'))+row('Agent','Hide floating Agent on outside click','Ctrl + Space inside the app',toggle('hide','Auto hide'))+row('bell','Notifications','Desktop activity indicator',toggle('notify','Notifications'))+row('Home','Opening sequence','',btn('replay','Replay'))+stub('Website sign-in and updates'));break;
  default:out=box(stub(stubs[p]||p));break;
  }
  return '<div class="between"><h2>'+esc(p)+'</h2>'+round('Home','close','Close Control Center')+'</div><p>Desktop · Local workspace</p>'+out;

@@ -26,6 +26,7 @@ async function lanModule(){
 }
 async function networkRequest(input){
  try{
+  if(input.action==='watch')return await watchCore(input.recover===true);
   if(integrated&&['gpuDevices','gpuRun'].includes(input.action)){
    const gpu=await import(pathToFileURL(path.join(root,'apps/aegis-cli/dist/gpu.js')).href);
    if(input.action==='gpuDevices')return {network:true,gpus:await gpu.devices()};
@@ -42,11 +43,12 @@ async function networkRequest(input){
   }
   const {control}=await lanModule();
   const {action:op,id,message,kind,session}=input;
-  if(!['inspect','answer','connect','disconnect','remember','forget','submit','cancel','predict','fl','parallel','limits'].includes(op))
+  if(!['inspect','answer','connect','disconnect','remember','forget','submit','cancel','predict','fl','parallel','limits','retry','dismiss'].includes(op))
    throw Error('Unknown network action.');
   if(!['inspect','parallel','limits'].includes(op) && (typeof id!=='string'||!id||id.length>80))throw Error('Choose a device or task.');
   if(message!==undefined && (typeof message!=='string'||message.length>4096))throw Error('Message too long.');
   const reply=await control(workspace,{op,id,message,kind,session,peers:input.peers,limits:input.limits});
+  if(op==='retry'||op==='dismiss')return {network:true,notice:op==='retry'?'Check resubmitted for approval':'Interrupted task dismissed'};
   if(op==='parallel')return {network:true,notice:'Word count split across '+JSON.parse(reply).length+' computers.'};
   if(op==='limits')return {network:true,notice:'Worker policy updated for this discovery session.'};
   if(op==='inspect')return {network:true,snapshot:JSON.parse(reply)};

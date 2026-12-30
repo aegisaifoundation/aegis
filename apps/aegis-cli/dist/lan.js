@@ -471,6 +471,10 @@ async function find(root, gpuWorker) {
             return JSON.stringify(tasks.parallel(peers, message, session));
         if (op === 'limits')
             return JSON.stringify(tasks.configure(limits));
+        if (op === 'recovery')
+            return JSON.stringify(tasks.recovery());
+        if ((op === 'retry' || op === 'dismiss') && id)
+            return JSON.stringify(tasks.recover(id, op === 'dismiss'));
         if (id && !['answer', 'cancel'].includes(op))
             id = resolveDevice(id);
         if (op === 'gpu-open' && id) {
@@ -508,7 +512,7 @@ async function find(root, gpuWorker) {
             return JSON.stringify(tasks.list());
         if (op === 'inspect')
             return JSON.stringify({
-                me, profile: deviceName(root), limits: tasks.configure(), jobs: tasks.list(), events: tasks.events().slice(0, 20), attached: !!kernel, interfaces: interfaces.length,
+                me, profile: deviceName(root), limits: tasks.configure(), recovery: tasks.recovery(), jobs: tasks.list(), events: tasks.events().slice(0, 20), attached: !!kernel, interfaces: interfaces.length,
                 question: question && { key: question.key, label: question.label },
                 peers: [...new Set([...nearby.keys(), ...connected.keys(), ...remembered])].map(key => ({
                     id: key, name: labels.get(key) ?? null, connected: connected.has(key), nearby: nearby.has(key), trusted: trusted.has(key),
@@ -705,6 +709,7 @@ async function find(root, gpuWorker) {
     try {
         ipc.listen(pipe(root));
         await once(ipc, 'listening');
+        tasks.enableRecovery();
         server.listen(0, '0.0.0.0');
         await once(server, 'listening');
         udp.bind(port);
@@ -893,6 +898,9 @@ export function registerLan(program, runtime, root) {
     lan.command('forget <nodeId>').description('Revoke reconnection permission and close this connection').action(id => run({ op: 'forget', id }));
     lan.command('answer <request> <decision>').description('Answer a pending approval with yes or no').action((id, message) => run({ op: 'answer', id, message }));
     const task = program.command('task').description('Approved peer tasks');
+    task.command('interrupted').description('List checks interrupted by a discovery crash').action(() => run({ op: 'recovery' }));
+    task.command('retry <id>').description('Resubmit an interrupted resource check to its original peer').action(id => run({ op: 'retry', id }));
+    task.command('dismiss <id>').description('Dismiss an interrupted task').action(id => run({ op: 'dismiss', id }));
     task.command('doctor').description('Check local split inference dependencies and model integrity').action(async () => {
         const result = await checkSplit();
         console.log(result.message);

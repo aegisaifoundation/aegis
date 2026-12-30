@@ -48,6 +48,22 @@ async function startOllama(){
 }
 
 // A launch is the only automatic start trigger. Status refresh and Stop stay passive.
+async function watchCore(recover){
+ if(!bundled||!integrated)return {network:true,watch:'Unavailable'};
+ try{
+  let engines=[];
+  try{engines=await runtimeStatus()}catch(e){
+   if(!['ENOENT','ECONNREFUSED'].includes(e.code))throw e;
+  }
+  const missing=['aegis-agent','aegis-memory','aegis-api'].filter(id=>!engines.some(e=>e.id===id&&e.started));
+  if(!missing.length)return {network:true,watch:'Healthy'};
+  if(!recover)return {network:true,watch:'Checking '+missing.join(', ')};
+  await ensureDesktopCore();
+  const current=await runtimeStatus();
+  if(missing.some(id=>!current.some(e=>e.id===id&&e.started)))throw Error('Still starting');
+  return {network:true,watch:'Recovered'};
+ }catch(e){return {network:true,watch:startupFailure(e),blocked:e.message==='Different workspace'||e.message==='Core port occupied'}}
+}
 async function ensureDesktopCore(){
  if(!bundled||!integrated)return;
  const guard=path.join(workspace,'.desktop-start.lock');
