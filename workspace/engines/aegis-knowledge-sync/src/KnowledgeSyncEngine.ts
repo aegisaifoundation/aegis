@@ -23,7 +23,7 @@ export class KnowledgeSyncEngine implements IEngine {
     kernelApiVersion: '1.0.0',
     dependencies: ['distributed-intelligence'],
     priority: 15,
-    autoStart: false,
+    autoStart: true,
     singleton: true,
     permissions: []
   };

@@ -65,6 +65,8 @@ export class OllamaProvider implements Provider {
     const response = await this.client(signal).generate({
       model: this.model,
       prompt,
+      // Bound non-streaming requests when a small model never emits a stop token.
+      options: { num_predict: 2048 },
     });
     return response.response;
   }

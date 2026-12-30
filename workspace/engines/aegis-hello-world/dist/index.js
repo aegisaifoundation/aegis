@@ -4,7 +4,8 @@ export class HelloWorldEngine {
       id: "aegis-hello-world",
       displayName: "Hello World Engine",
       version: "1.0.0",
-      kernelApiVersion: "1.0.0"
+      kernelApiVersion: "1.0.0",
+      autoStart: true
     };
   }
   async initialize(context) {
