@@ -45,6 +45,9 @@ def add_runtime(archive):
                 if p.is_absolute() or ".." in p.parts or "\\" in entry.filename or ":" in entry.filename:
                     raise ValueError("Unexpected dependency path")
                 if name == "llama.zip":
+                    # Keep the implementation for llama-completion, omit unshipped tools.
+                    if p.name == "mtmd.dll" or (p.name.endswith("-impl.dll") and p.name != "llama-completion-impl.dll"):
+                        continue
                     if not (p.suffix == ".dll" or p.name.startswith("LICENSE") or p.name in
                             ("ggml-rpc-server.exe", "llama-completion.exe", "llama-gguf-split.exe")):
                         continue
