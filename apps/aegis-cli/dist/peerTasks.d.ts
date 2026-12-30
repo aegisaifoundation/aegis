@@ -8,7 +8,7 @@ type Job = {
     attempt: number;
     started: number;
     progress: number;
-    result?: Record<string, number | null>;
+    result?: Record<string, number | null | string>;
 };
 type Request = {
     id: string;
@@ -46,6 +46,9 @@ export declare class PeerTasks {
     stop(peer?: string): void;
     disconnected(peer: string): void;
     receive(peer: string, request: Request, approve: (label: string, signal: AbortSignal) => Promise<void>): Promise<{
+        model: string;
+        answer: string;
+    } | {
         cpuCount: number;
         freeMiB: number;
         totalMiB: number;

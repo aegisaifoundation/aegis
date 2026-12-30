@@ -18,6 +18,7 @@ use wry::{WebContext, WebViewBuilder};
 enum Msg {
     Input(Value),
     Reply(Value),
+    Network(Value),
 }
 
 fn bridge(input: &Value) -> Option<Value> {
@@ -174,6 +175,7 @@ fn main() {
         });
     }
     let mut busy = false;
+    let mut network_busy = false;
     event_loop.run(move |event, _, control| {
         *control = ControlFlow::Wait;
         match event {
@@ -199,6 +201,15 @@ fn main() {
                         let _ = view.evaluate_script("toast('Could not save preferences')");
                     }
                 }
+                Some("network") if !test && !network_busy => {
+                    network_busy = true;
+                    let sink = proxy.clone();
+                    std::thread::spawn(move || {
+                        let result =
+                            bridge(&v).unwrap_or(json!({"error":"Network bridge unavailable"}));
+                        let _ = sink.send_event(Msg::Network(result));
+                    });
+                }
                 Some("status" | "chat" | "operate" | "cli" | "dashboard") if !test && !busy => {
                     busy = true;
                     let sink = proxy.clone();
@@ -210,6 +221,10 @@ fn main() {
                 }
                 _ => {}
             },
+            Event::UserEvent(Msg::Network(data)) => {
+                network_busy = false;
+                let _ = view.evaluate_script(&format!("networkReply({data})"));
+            }
             Event::UserEvent(Msg::Reply(data)) => {
                 busy = false;
                 let _ = view.evaluate_script(&format!("receive({data})"));

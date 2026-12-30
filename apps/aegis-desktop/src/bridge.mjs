@@ -12,6 +12,7 @@ try {
  local.available=disk.bavail*disk.bsize;
 } catch {}
 async function run(){
+ if(request.op==='network')return request.action==='models'?inventoryModels():networkRequest(request);
  if(request.op==='status'&&request.launch===true)await ensureDesktopCore();
  if(request.op==='cli')return coreCommand(request.args);
  if(request.op==='dashboard')return dashboard();
@@ -32,6 +33,13 @@ async function run(){
   let created=false;
   if(bundled&&integrated){
    const memory=await client.memory.getSessions();
+   if(/^(?:please\s+)?(?:show|list|check|get|which|what|count|ask)\b/i.test(request.text.trim())){
+    try{
+     const {networkAsk}=await lanModule();
+     const answer=await networkAsk(workspace,request.text,memory.activeSessionId||'desktop');
+     if(answer!==undefined)return {answer};
+    }catch(e){return {answer:'Network request: '+e.message}}
+   }
    if(!memory.activeSessionId&&Array.isArray(memory.sessions)&&!memory.sessions.length){
     const session=await coreCommand(['agent','memory','new']);
     if(!session.ok)return {answer:'Unable to create your first session. Open Memory and choose New session to retry.'};

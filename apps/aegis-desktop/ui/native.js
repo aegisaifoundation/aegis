@@ -15,6 +15,111 @@ const statusText=()=>checking?'Connecting to local Core…':state.version?'Conne
 const gb=n=>n==null?'—':(n/1073741824).toFixed(1);
 const metrics=()=>[['Models','Models',state.models?.length??'—','available'],['Memory','Sessions',state.sessions?.length??'—','saved'],['Storage','Free RAM',gb(state.local?.free),'GB']];
 const stubs={Marketplace:'Account approval and .aeg purchases',Automations:'Scheduled workflows'};
+let lanState=null,lanBusy=false,lanError='',lanNotice='',localFiles=null,autoStart=false,lanPending='';
+const netButton=(action,label,id='')=>'<button class="soft" data-net="'+action+'" data-key="'+esc(id)+'">'+esc(label)+'</button>';
+function netSend(action,params={}){
+ if(s.private||boot.test)return;
+ if(lanBusy){
+  if(['inspect','models'].includes(action))lanPending=action;
+  else toast('Network request in progress');
+  return;
+ }
+ lanBusy=true;
+ post({op:'network',action,...params});
+}
+function networkReply(data){
+ lanBusy=false;
+ if(s.private){lanState=localFiles=null;lanPending='';return}
+ if(data.inventory)localFiles=data.inventory;
+ if(data.snapshot){lanState=data.snapshot;lanError=''}
+ if(data.error){
+  lanError=data.error;
+  if(data.error.includes('runtime find node')){
+   lanState=null;
+   if(autoStart)post({op:'terminal',discovery:true});
+  }
+ }
+ autoStart=false;
+ if(data.notice){lanNotice=data.notice;lanError='';netSend('inspect')}
+ const view=$('#lanLive');
+ if(view)view.innerHTML=lanRows(page);
+ const models=$('#modelInventory');
+ if(models)models.innerHTML=modelRows();
+ if(lanPending&&!lanBusy){const next=lanPending;lanPending='';netSend(next)}
+}
+function modelRows(){
+ if(s.private)return '';
+ if(!localFiles)return row('Models','Reading local models…');
+ const {ollama,gguf}=localFiles;
+ return group('Ollama · localhost',ollama?.map(n=>row('Models',n,'Installed')).join('')||row('Models',ollama?'No models':'Ollama offline'))+
+ group('Local GGUF',gguf.map(n=>row('Models',n,n===state.selected?'Selected':'Installed',netButton('use','Select',n))).join('')||row('Models','No local GGUF files'));
+}
+function lanRows(view){
+ if(s.private)return '';
+ const d=lanState;
+ let out=lanError?box(row('Devices','Network',lanError)):lanNotice?box(row('Tasks','Network',lanNotice)):'';
+ if(!d)return out||row('Devices','Checking discovery…');
+ if(d.question)out+=box(row('Devices','Approval requested',d.question.label,
+  netButton('yes','Approve',d.question.key)+netButton('no','Decline',d.question.key)));
+ if(view==='Devices'){
+  out+=group('This computer',row('Devices',d.profile.name||d.profile.hostname,d.me+' · '+(d.attached?'Runtime attached':'Runtime detached')));
+  out+=group('Local network',d.peers.map(p=>{
+   const sample=d.jobs.find(j=>j.peer===p.id&&['resources','monitor'].includes(j.kind)&&j.result&&['running','completed'].includes(j.state));
+   const r=sample?.result;
+   const info=r?' · '+r.cpuCount+' CPUs · '+r.freeMiB+' MiB RAM free · '+r.diskFreeMiB+' MiB disk free'+
+    (r.cpuLoad!=null?' · CPU '+r.cpuLoad+'%':'')+(r.gpuLoad!=null?' · GPU '+r.gpuLoad+'% · '+r.gpuFreeMiB+' MiB free':'')+' · requested '+new Date(sample.started).toLocaleTimeString():'';
+   return row('Devices',p.name||'Computer',p.id+' · '+(p.connected?'Connected'+(p.latency!=null?' · '+p.latency+' ms':'')+info:p.nearby?'Nearby':'Offline'),
+    p.connected?'<div class="ops">'+netButton('resources','Refresh stats',p.id)+netButton('monitor','Monitor 30s',p.id)+netButton('disconnect','Disconnect',p.id)+'</div>':p.nearby?netButton('connect','Connect',p.id):'')+
+    (p.connected||p.remembered?row('Settings','Reconnect automatically','Both devices must remember each other.',netButton(p.remembered?'forget':'remember',p.remembered?'Forget':'Remember',p.id)):'');
+  }).join('')||row('Devices','No nearby devices','Start discovery on the other computer.'));
+ }
+ const jobs=d.jobs.filter(j=>j.session===(state.activeSession||'desktop')||j.session==='cli');
+ if(view==='Tasks')out+=group('Current session and CLI jobs',jobs.map(j=>row('Tasks',j.kind+' · '+j.state+' · '+j.progress+'%',j.peer+' · '+new Date(j.started).toLocaleTimeString()+
+  (j.result?' · '+JSON.stringify(j.result):''),['queued','waiting','running','reconnecting'].includes(j.state)?netButton('cancel','Cancel',j.id):'')).join('')||row('Tasks','No tasks yet'));
+ return out;
+}
+function networkPage(view){
+ if(s.private)return box(row('Devices','Hidden in shared screen mode'));
+ if(state.integrated)queueMicrotask(()=>netSend('inspect'));
+ const controls='<div class="ops">'+btn('run:discovery','Start discovery','','soft')+netButton('inspect','Refresh')+btn('run:terminal','Terminal','','soft')+'</div>';
+ const form=view==='Devices'?box(row('Settings','Start discovery on launch','Advertise this PC on the local network when Desktop opens. Enable only on trusted networks.',netButton('auto',s.autoDiscovery?'Enabled':'Disabled'))):
+ box(row('Tasks','Send an approved task','Enter a device name, full LAN ID or auto. Auto uses queued work, latency and available memory.')+
+ '<div style="display:grid;gap:10px;padding:14px"><input id="lanPeer" aria-label="Target computer" value="auto" maxlength="40"><textarea id="lanText" aria-label="Text for peer" maxlength="4096" placeholder="Only send text you want to share"></textarea><div class="ops">'+
+ netButton('resources','Resources')+netButton('text-stats','Count words')+netButton('generate','Ask peer model')+'</div><p>Peer inference requires an updated worker with local Qwen 0.5B or SmolLM2 135M. Only the typed prompt is shared.</p><h3>CPU byte-pair training</h3><p>Train on a chosen local file on each PC, then combine counts with a named peer. This does not modify LLM weights.</p><div class="ops">'+netButton('fit','Train from file')+netButton('predict','Predict next byte')+netButton('fl','Combine training counts')+'</div></div>');
+ return controls+form+'<div id="lanLive">'+lanRows(view)+'</div>';
+}
+document.addEventListener('click',e=>{
+ const b=e.target.closest('[data-net]');
+ if(!b||s.private)return;
+ let action=b.dataset.net,id=b.dataset.key||$('#lanPeer')?.value.trim();
+ if(action==='use')return prepare('aegis model use '+id);
+ if(action==='fit')return prepare('aegis train start --file "REPLACE_WITH_LOCAL_TEXT_FILE"');
+ if(lanBusy)return toast('Network request in progress');
+ if(action==='inspect')return netSend(action);
+ if(action==='auto'&&s.autoDiscovery){s.autoDiscovery=false;save();return center(page,true)}
+ const message=$('#lanText')?.value||'';
+ const submit=['resources','monitor','text-stats','generate'].includes(action);
+ const needsText=['text-stats','predict','generate'].includes(action);
+ if(needsText&&!message.trim())return toast('Enter text first');
+ if(['fl','predict'].includes(action)&&id==='auto')return toast('Choose a specific computer');
+ const modal=$('#operatorConfirm');
+ const opts={id,session:state.activeSession||'desktop'};
+ if(submit)opts.kind=action;
+ if(needsText)opts.message=message;
+ if(['yes','no'].includes(action))opts.message=action;
+ modal.querySelector('h2').textContent=action==='auto'?'Start discovery whenever Desktop opens?':'Confirm network action';
+ modal.querySelector('p').textContent=action==='auto'?'Advertises this device on each launch. Only enable on trusted networks.':
+  ['yes','no'].includes(action)?lanState.question.label+' · '+action:
+  action+' · '+id+(action==='fl'?' · Share local byte-pair counts and save the combined model. Counts may reveal training text.':'')+(needsText?' · Send this text to the peer: '+message:'');
+ modal.returnValue='';modal.onclose=()=>{
+  if(modal.returnValue!=='yes'||s.private)return;
+  if(action==='auto'){s.autoDiscovery=true;save();center(page,true);return}
+  netSend(submit?'submit':['yes','no'].includes(action)?'answer':action,opts);
+ };modal.showModal();
+});
+if(!boot.test)setInterval(()=>{
+ if(!document.hidden&&!s.private&&['Devices','Tasks'].includes(page)&&state.integrated)netSend('inspect');
+},5000);
 function panel(p){
  const pc=state.local, retry=btn('refresh',checking?'Checking…':'Refresh');
  const core=row('Agent',statusText(),state.version?'Version '+state.version:'Start the installed Core and refresh.',!state.version&&state.integrated?btn('run:start','Start Core'):retry);
@@ -25,11 +130,11 @@ function panel(p){
  if(operatorSections.includes(p))out=operatorPanel(p);else switch(p){
  case 'Commands':out=consolePanel();break;
  case 'Training':out=box(core)+launch([['doctor','Check dependencies'],['training','Models'],['jobs','Training history'],['gguf','GGUF files'],['dashboard','Training dashboard']])+sessionsPanel(true);break;
- case 'Tasks':out=box(core)+launch([['discovery','Start discovery'],['tasks','Task list'],['events','Task events'],['lan','LAN status']])+group('Peer jobs',row('Tasks','Submit a task','Use aegis task run in Commands.',btn('Commands','Commands')));break;
+ case 'Tasks':out=networkPage(p);break;
  case 'Overview':out=box(core)+launch([['dashboard','Core dashboard'],['status','Agent status'],['check','Diagnostics']])+group('Quick access',row('Tasks','Commands','Search and run the complete Aegis CLI.',btn('Commands','Open')))+group('Operator workspace',operatorLinks(['Engines','Learning','Distributed'])+row('Library','Extension library','Skills, tools, plugins and functions',btn('Library','Open')))+group('This computer',row('Devices',s.private?'Local PC':pc?.host||'Local PC',pc?pc.threads+' logical processors · '+gb(pc.free)+' GB free RAM':'Waiting for system information')+row('Models','Models and providers','',btn('Models','View'))+row('Memory','Session history','',btn('Memory','View')));break;
- case 'Devices':out=box(row('Devices',s.private?'This computer':pc?.host||'This computer','Local')+row('Devices','LAN and pairing','Use aegis node connect in Commands.',btn('Commands','Commands')))+launch([['discovery','Start discovery'],['nodes','Nodes'],['requests','Requests'],['lan','LAN status']])+group('Known peers',state.peers?.map((n,i)=>row('Devices',s.private?'Peer '+(i+1):n,'Recorded by discovery · Connectivity unverified')).join('')||row('Devices',state.peers?'No peers reported':'Discovery unavailable','',retry));break;
+ case 'Devices':out=networkPage(p);break;
  case 'Storage':out=box(row('Storage','Home drive',gb(pc?.available)+' GB available')+row('Memory','System memory',gb(pc?.free)+' GB free of '+gb(pc?.total)+' GB'));break;
- case 'Models':out=box(core)+group('Chat setup',row('Agent','Local actions work without a model','For open-ended chat, configure a provider or use aegis model use with a downloaded model in Commands.'))+launch([['models','Model list'],['gguf','GGUF files'],['resetmodel','Use provider default']])+group('Core inventory',row('Models','Selected model',s.private?'Hidden':state.selected||'Provider default',btn('Commands','Commands'))+list('models'));break;
+ case 'Models':if(state.integrated&&!s.private)queueMicrotask(()=>netSend('models'));out=box(core)+(state.integrated?'<div id=modelInventory>'+modelRows()+'</div>':'')+group('Chat setup',row('Agent','Local actions work without a model','For open-ended chat, configure a provider or use aegis model use with a downloaded model in Commands.'))+launch([['models','Model list'],['gguf','GGUF files'],['resetmodel','Use provider default']])+group('Core inventory',row('Models','Selected model',s.private?'Hidden':state.selected||'Provider default',btn('Commands','Commands'))+list('models'));break;
  case 'Providers':out=box(core)+group('Providers',(state.providers||[]).map((name,i)=>row('Providers',s.private?'Provider '+(i+1):name,'',s.private?'':btn('run:provider:'+i,'Use'))).join('')+row('Providers','Active provider',s.private?'Hidden':state.active||'Unavailable'));break;
  case 'Memory':out=box(core)+launch([['create','New session'],['history','View history'],['sessions','List sessions']])+sessionsPanel();break;
 
@@ -88,7 +193,7 @@ function receive(data){
   if(button&&state.version){button.dataset.act='Commands';button.textContent='Commands'}
  }
 }
-paint();if(!boot.test)refresh(true);shell(true);
+paint();if(!boot.test){refresh(true);if(s.autoDiscovery&&!s.private){autoStart=true;netSend('inspect')}}shell(true);
 if(boot.test){
  s.motion=false;
  receive({version:'test',models:['<img>'],sessions:['Sample']});

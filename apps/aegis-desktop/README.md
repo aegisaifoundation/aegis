@@ -1,5 +1,25 @@
 # Aegis Desktop with Core · Windows x64
 
+## Testing two computers
+
+Use matching LAN test builds on both PCs for monitoring and remote Ollama requests. Keep discovery on a trusted local network. Open **Devices → Start discovery** on both computers and leave both terminals open. Starting discovery at Desktop launch is opt-in. Check the full LAN ID with the other person before connecting. Matching names alone do not establish identity. Approve on the receiver. Choose Remember on both computers for reconnection.
+
+**Devices** refreshes connection state while open. Refresh stats requests a snapshot. Monitor 30s asks for one approval for six samples of processor load, free memory, disk and available GPU statistics. The latest sample stays visible with its request time. **Tasks** shows progress, cancellation and results for the current session and CLI jobs. Jobs live for this discovery session. A peer can decline requests.
+
+In **Tasks** enter a unique name, full ID or `auto`. Auto considers queue depth, latency and recent approved memory samples, including available GPU memory for generation. It does not guarantee that a peer has a particular model. An unsupported or offline model can cause a declined or failed request. A request sends the supplied text to one peer. Use these prompts in chat with the appropriate device name.
+
+- `Which devices are connected?`
+- `Check resources on Office-PC`
+- `Count words on Office-PC in "One small test"`
+- `Ask Office-PC to answer "What is the capital of France?"`
+- `Show my remote tasks`
+
+Generation uses the receiving computer's loopback Ollama service with a locally installed qwen2.5:0.5b or smollm2:135m, in that order. It limits output to 128 tokens. No model weights, prior chat or tools go with the prompt. This is whole-request offload. It does not pool GPUs. The local Models view lists Ollama tags and compatible named GGUF files in the installation. GGUF execution needs Python inference dependencies.
+
+For CPU training, use **Tasks → Train from file** and replace the example path with a local UTF-8 text file on each computer. Run the command on each PC. Use a specific peer in Tasks for next-byte prediction or Combine training counts. Only use shareable training data. Counts may reveal text. A successful combination saves a federated byte-pair model on both computers. This procedure does not fine-tune an LLM.
+
+Run `node --test tests/peer-tasks.mjs tests/desktop-workers.mjs` from the repository root. Set AEGIS_TEST_LOCAL_OLLAMA=1 for the real local model test. From this directory, run `node tests/network.cjs` with Edge and playwright-core.
+
 The build creates the per-user installer at release/Aegis-Desktop-Setup-x64.exe. For startup and the second-PC test, see Quick-start.txt. This build uses the repository Core and the same Aegis SDK as the browser and CLI. The separate developer installation and global PATH are preserved.
 
 The Rust app uses Tao and Wry. It launches the bundled Node runtime directly with the current installation's workspace and config. The installed app starts Core automatically on launch. It checks the local runtime channel and workspace identity, and refuses to take over another workspace or a busy port. An explicit Stop persists until you open Desktop again. No Windows startup service is installed. An existing daemon for another workspace must be stopped separately. The optional original Core dashboard opens in a dedicated WebView2 window without the desktop command bridge. It uses the loopback dashboard server on port 5001. Core uses port 3005. Use trusted commands and packages. All users have the same local Windows permissions as the launching process. The interface does not implement account isolation.

@@ -20,6 +20,34 @@ function coreCommand(args){
   child.stdin.end();
  });
 }
+async function lanModule(){
+ if(!integrated)throw Error('Open the installed Desktop to use LAN discovery.');
+ return import(pathToFileURL(path.join(root,'apps/aegis-cli/dist/lan.js')).href);
+}
+async function networkRequest(input){
+ try{
+  const {control}=await lanModule();
+  const {action:op,id,message,kind,session}=input;
+  if(!['inspect','answer','connect','disconnect','remember','forget','submit','cancel','predict','fl'].includes(op))
+   throw Error('Unknown network action.');
+  if(op!=='inspect' && (typeof id!=='string'||!id||id.length>80))throw Error('Choose a device or task.');
+  if(message!==undefined && (typeof message!=='string'||message.length>4096))throw Error('Message too long.');
+  const reply=await control(workspace,{op,id,message,kind,session});
+  if(op==='inspect')return {network:true,snapshot:JSON.parse(reply)};
+  return {network:true,notice:op==='submit'?'Task submitted for approval':reply};
+ }catch(e){return {network:true,error:e.message}}
+}
+async function inventoryModels(){
+ const files=()=>{try{return readdirSync(path.join(root,'models'),{withFileTypes:true})
+  .filter(f=>f.isFile()&&/^smol-[a-f0-9]{12}\.gguf$/.test(f.name)).map(f=>f.name)}catch{return []}};
+ const gguf=integrated?files():[];
+ try{
+  const response=await fetch('http://127.0.0.1:11434/api/tags',{signal:AbortSignal.timeout(2000)});
+  if(!response.ok)throw Error();
+  const models=(await response.json()).models.map(m=>m.name).filter(n=>typeof n==='string');
+  return {network:true,inventory:{gguf,ollama:models}};
+ }catch{return {network:true,inventory:{gguf,ollama:null}}}
+}
 async function localModel(text){
  if(!integrated)return;
  const model=jsonFile(path.join(workspace,'.aegis/management/selection.json'))?.active;

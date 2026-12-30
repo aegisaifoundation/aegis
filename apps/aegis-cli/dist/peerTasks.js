@@ -5,10 +5,35 @@ import { randomUUID } from 'node:crypto';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { setTimeout as sleep } from 'node:timers/promises';
-const tools = new Map([['resources', 'SystemTool'], ['text-stats', 'TextStats']]);
+const tools = new Map([['resources', 'SystemTool'], ['monitor', 'SystemTool'], ['text-stats', 'TextStats'], ['generate', 'LocalInference']]);
+// Never let the sender supply a URL, model name, system prompt, files or tools.
+async function generate(text, signal) {
+    const url = 'http://127.0.0.1:11434/api/';
+    const request = { signal: AbortSignal.any([signal, AbortSignal.timeout(45000)]), redirect: 'error' };
+    const tags = await fetch(url + 'tags', request);
+    if (!tags.ok)
+        throw Error('Ollama offline');
+    const models = (await tags.json()).models;
+    const model = ['qwen2.5:0.5b', 'smollm2:135m'].find(name => models.some((m) => m.name === name && !m.remote_host && !m.remote_model));
+    if (!model)
+        throw Error('No supported local model');
+    const reply = await fetch(url + 'generate', { ...request, method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ model, prompt: text, stream: false, options: { num_predict: 128, temperature: 0 } }) });
+    if (!reply.ok)
+        throw Error('Inference failed');
+    const answer = (await reply.json()).response;
+    if (typeof answer !== 'string' || !answer.trim())
+        throw Error('Empty response');
+    return { model, answer: answer.slice(0, 2048) };
+}
 const active = (j) => ['queued', 'waiting', 'running', 'reconnecting'].includes(j.state);
 const key = (id) => typeof id === 'string' && /^[a-f0-9-]{36}$/.test(id);
-const fields = ['cpuCount', 'freeMiB', 'totalMiB', 'diskFreeMiB', 'gpuFreeMiB', 'gpuLoad', 'words', 'characters', 'lines'];
+const fields = ['cpuCount', 'freeMiB', 'totalMiB', 'diskFreeMiB', 'gpuFreeMiB', 'gpuLoad', 'cpuLoad', 'words', 'characters', 'lines'];
+function cpuTimes() {
+    return os.cpus().reduce((sum, { times }) => ({
+        idle: sum.idle + times.idle, total: sum.total + Object.values(times).reduce((a, b) => a + b, 0)
+    }), { idle: 0, total: 0 });
+}
 function allowed(root, kind) {
     const file = path.join(root, '.aegis', 'management', 'permissions.json');
     try {
@@ -92,8 +117,8 @@ export class PeerTasks {
     list() { return [...this.jobs.values()].reverse(); }
     check(kind, text) {
         if (!tools.has(kind) || typeof text !== 'string' || text.length > 4096 ||
-            (kind === 'text-stats' ? !text.trim() : text !== ''))
-            throw new Error('Use resources or text-stats with 1–4096 characters.');
+            (['resources', 'monitor'].includes(kind) ? text !== '' : !text.trim()))
+            throw new Error('Use resources, monitor, text-stats or generate with 1–4096 characters.');
         if (!allowed(this.root, kind))
             throw new Error('Task denied by local tool policy.');
     }
@@ -107,9 +132,10 @@ export class PeerTasks {
         if (peer === 'auto') {
             const score = (id) => {
                 const jobs = this.list().filter(j => j.peer === id);
-                const sample = jobs.find(j => j.kind === 'resources' && j.state === 'completed' && Date.now() - j.started < 120000);
-                const free = Math.min(65536, sample?.result?.freeMiB ?? 0);
-                return jobs.filter(active).length * 100000 + Math.min(5000, this.latency.get(id) ?? 5000) - free / 64;
+                const sample = jobs.find(j => ['resources', 'monitor'].includes(j.kind) && j.state === 'completed' && Date.now() - j.started < 120000);
+                const free = Math.min(65536, Number(sample?.result?.freeMiB ?? 0));
+                const gpu = kind === 'generate' ? Math.min(32768, Number(sample?.result?.gpuFreeMiB ?? 0)) * (100 - Math.min(100, Number(sample?.result?.gpuLoad ?? 0))) / 100 : 0;
+                return jobs.filter(active).length * 100000 + Math.min(5000, this.latency.get(id) ?? 5000) - free / 64 - gpu / 16;
             };
             peer = peers.sort((a, b) => score(a) - score(b))[0];
         }
@@ -137,20 +163,27 @@ export class PeerTasks {
                 job.state = 'declined';
                 return;
             }
+            if (kind === 'generate') {
+                if (typeof response?.answer !== 'string' || !response.answer.trim() || response.answer.length > 2048 ||
+                    !['qwen2.5:0.5b', 'smollm2:135m'].includes(response.model))
+                    throw Error('Invalid inference result');
+                Object.assign(job, { state: 'completed', progress: 100, result: { model: response.model, answer: response.answer } });
+                return;
+            }
             const result = {};
             for (const field of fields) {
                 const v = response?.[field];
                 if (v === null || (Number.isSafeInteger(v) && v >= 0))
                     result[field] = v;
             }
-            if (typeof result[kind === 'resources' ? 'cpuCount' : 'words'] !== 'number')
+            if (typeof result[kind === 'text-stats' ? 'words' : 'cpuCount'] !== 'number')
                 throw new Error('Invalid result');
             Object.assign(job, { state: 'completed', progress: 100, result });
         }
         catch (e) {
             if (!active(job))
                 return;
-            if (job.attempt === 1 && e.message === 'Session closed.') {
+            if (['resources', 'text-stats'].includes(kind) && job.attempt === 1 && e.message === 'Session closed.') {
                 job.state = 'reconnecting';
                 this.record(job);
                 for (let i = 0; i < 30 && active(job); i++) {
@@ -185,8 +218,20 @@ export class PeerTasks {
         if (packet.type === 'task-cancel')
             this.incoming.get(peer + packet.id)?.abort();
         const job = this.jobs.get(packet.id);
+        if (packet.type === 'task-sample' && job?.peer === peer && job.kind === 'monitor' && job.state === 'running') {
+            if (!Number.isInteger(packet.step) || packet.step < 1 || packet.step > 5 || packet.step * 16 <= job.progress)
+                return;
+            const result = {};
+            for (const k of fields) {
+                const v = packet.sample?.[k];
+                if (v === null || Number.isSafeInteger(v) && v >= 0)
+                    result[k] = v;
+            }
+            if (typeof result.cpuCount === 'number')
+                Object.assign(job, { result, progress: packet.step * 16 });
+        }
         if (packet.type === 'task-running' && job?.peer === peer && job.state === 'waiting') {
-            Object.assign(job, { state: 'running', progress: 50 });
+            Object.assign(job, { state: 'running', progress: job.kind === 'monitor' ? 1 : 50 });
             this.record(job);
         }
     }
@@ -211,11 +256,28 @@ export class PeerTasks {
         this.incoming.set(peer + id, controller);
         try {
             this.check(kind, text);
-            await approve(peer + ' requests ' + (kind === 'resources' ? 'CPU count, free RAM, disk and GPU statistics' : 'word, line and character counts') + '. Share this result?', signal);
+            await approve(peer + ' requests ' + (kind === 'monitor' ? 'six CPU, RAM, disk and GPU samples over 30 seconds' : kind === 'resources' ? 'CPU count, free RAM, disk and GPU statistics' : kind === 'generate' ? 'local Ollama generation for ' + text.length + ' characters (128 tokens maximum)' : 'word, line and character counts') + '. Share this result?', signal);
             signal.throwIfAborted();
             this.check(kind, text);
             this.notify(peer, { type: 'task-running', id });
-            const result = kind === 'resources' ? await resources(this.root, signal) :
+            if (kind === 'monitor') {
+                let prev = cpuTimes();
+                const start = Date.now();
+                for (let step = 1; step <= 6; step++) {
+                    await sleep(Math.max(1, start + step * 5000 - Date.now()), undefined, { signal });
+                    this.check(kind, text);
+                    const now = cpuTimes();
+                    const cpuLoad = Math.max(0, Math.min(100, Math.round(100 * (1 - (now.idle - prev.idle) / Math.max(1, now.total - prev.total)))));
+                    prev = now;
+                    const sample = { ...await resources(this.root, signal), cpuLoad };
+                    signal.throwIfAborted();
+                    this.check(kind, text);
+                    if (step === 6)
+                        return sample;
+                    this.notify(peer, { type: 'task-sample', id, step, sample });
+                }
+            }
+            const result = kind === 'resources' ? await resources(this.root, signal) : kind === 'generate' ? await generate(text, signal) :
                 { characters: [...text].length, words: text.trim().split(/\s+/u).length, lines: text.split(/\r?\n/).length };
             signal.throwIfAborted();
             this.check(kind, text);
