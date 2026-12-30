@@ -116,6 +116,18 @@ export class PeerTasks {
     }
   }
   private incoming = new Map<string,AbortController>();
+  private gpuRelease?:()=>void;
+  reserveGpu(signal:AbortSignal,close:()=>void){
+    signal.throwIfAborted();
+    if(this.gpuRelease||this.incoming.size||!this.canReceive('generate')||!allowed(this.root,'generate'))
+      throw Error('GPU worker is busy or disabled');
+    this.gpuRelease=close;
+    const timer=setInterval(()=>{
+      if(!this.limits.slots||!this.limits.inference||!allowed(this.root,'generate'))close();
+    },1000);
+    signal.addEventListener('abort',()=>{clearInterval(timer);this.gpuRelease=undefined},{once:true});
+  }
+  allowGpu(){return allowed(this.root,'generate')}
   private stages = new Map<string,SplitProcess>();
   private outgoing = new Map<string,AbortController>();
   constructor(private root:string, private peers:()=>string[], private latency:Map<string,number>,
@@ -318,7 +330,7 @@ export class PeerTasks {
     }
     const controller=new AbortController();
     const {signal}=controller;
-    if(!this.canReceive(kind))return {denied:true};
+    if(this.gpuRelease||!this.canReceive(kind))return {denied:true};
     if (this.incoming.has(peer+id) || this.incoming.size>=this.limits.slots) throw new Error('Task busy');
     this.incoming.set(peer+id,controller);
     try {

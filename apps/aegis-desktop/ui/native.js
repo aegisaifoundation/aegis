@@ -27,9 +27,28 @@ function netSend(action,params={}){
  lanBusy=true;
  post({op:'network',action,...params});
 }
+function gpuPanel(){
+ return group('GPU inference',row('Models','GGUF layer split','Check device IDs, then select one or more local GPUs. For a paired worker, select one local GPU and enter the worker’s full LAN ID.',netButton('gpuDevices','Find GPUs'))+
+ '<div style="display:grid;gap:10px;padding:14px"><div id="gpuList" aria-live="polite"></div>'+
+ '<input id="gpuFile" aria-label="GGUF file" placeholder="Local GGUF path or filename in models" list="gpuFiles"><datalist id="gpuFiles"></datalist>'+
+ '<input id="gpuDevices" aria-label="GPU device IDs" placeholder="Device IDs, e.g. Vulkan0,Vulkan1">'+
+ '<input id="gpuWeights" aria-label="Split weights" placeholder="Weights in device order, e.g. 1,2 · blank for equal">'+
+ '<input id="gpuPeer" aria-label="GPU worker" placeholder="Optional · trusted worker LAN ID">'+
+ '<textarea id="gpuPrompt" maxlength="4096" aria-label="GPU prompt" placeholder="Prompt for this model"></textarea>'+
+ '<div class="ops">'+netButton('gpuRun','Run GGUF')+'</div><p>For remote use, start discovery on the worker with aegis runtime find node --gpu-worker Vulkan0 using its own GPU ID.</p>'+
+ '<div id="gpuAnswer" style="white-space:pre-wrap;overflow-wrap:anywhere" aria-live="polite"></div></div>');
+}
+let gpuPending='';
 function networkReply(data){
  lanBusy=false;
- if(s.private){lanState=localFiles=null;lanPending='';return}
+ if(s.private){lanState=localFiles=null;lanPending=gpuPending='';return}
+ if(gpuPending){
+  const el=$(gpuPending);
+  if(el)el.textContent=data.error||(data.gpus?data.gpus.map(g=>g.id+' · '+g.name+' · '+g.free+' MiB free').join(' / ')||'No Vulkan GPUs detected':
+   data.gpuResult?data.gpuResult.answer+'\n\n'+data.gpuResult.allocation.map(a=>a.id+' · '+a.modelMiB+' MiB').join(' / '):'GPU unavailable');
+  gpuPending='';
+ }
+ if(data.inventory&&$('#gpuFiles'))$('#gpuFiles').replaceChildren(...data.inventory.gguf.map(file=>new Option(file,file)));
  if(data.inventory)localFiles=data.inventory;
  if(data.splitCheck)splitCheck=data.splitCheck.message;
  if(data.error&&splitCheck==='Checking…')splitCheck=data.error;
@@ -111,6 +130,23 @@ document.addEventListener('click',e=>{
  if(action==='use')return prepare('aegis model use '+id);
  if(action==='fit')return prepare('aegis train start --file "REPLACE_WITH_LOCAL_TEXT_FILE"');
  if(lanBusy)return toast('Network request in progress');
+ if(action==='gpuDevices'){
+  gpuPending='#gpuList';$(gpuPending).textContent='Checking devices…';return netSend(action);
+ }
+ if(action==='gpuRun'){
+  const params={file:$('#gpuFile').value.trim(),devices:$('#gpuDevices').value.trim(),weights:$('#gpuWeights').value.trim(),
+   peer:$('#gpuPeer').value.trim(),prompt:$('#gpuPrompt').value};
+  if(!params.file||!params.devices||!params.prompt.trim())return toast('Choose a model, GPU and prompt');
+  if(params.peer&&!/^lan-[0-9a-f]{32}$/.test(params.peer))return toast('Enter a full LAN ID');
+  const dialog=$('#operatorConfirm');
+  dialog.querySelector('h2').textContent='Run this GGUF?';
+  dialog.querySelector('p').textContent=params.file+' · '+params.devices+(params.peer?
+   ' · Only use a fully trusted PC. Model weights and intermediate data that can reveal your prompt will be shared with '+params.peer:' · Local computer only');
+  dialog.returnValue='';dialog.onclose=()=>{
+   if(dialog.returnValue!=='yes'||s.private||lanBusy||!$('#gpuAnswer'))return;
+   gpuPending='#gpuAnswer';$(gpuPending).textContent='Running…';netSend(action,params);
+  };return dialog.showModal();
+ }
  if(action==='splitCheck'){
   splitCheck='Checking…';$('#modelInventory').innerHTML=modelRows();return netSend(action);
  }
@@ -172,7 +208,7 @@ function panel(p){
  case 'Overview':out=box(core)+launch([['dashboard','Core dashboard'],['status','Agent status'],['check','Diagnostics']])+group('Quick access',row('Tasks','Commands','Search and run the complete Aegis CLI.',btn('Commands','Open')))+group('Operator workspace',operatorLinks(['Engines','Learning','Distributed'])+row('Library','Extension library','Skills, tools, plugins and functions',btn('Library','Open')))+group('This computer',row('Devices',s.private?'Local PC':pc?.host||'Local PC',pc?pc.threads+' logical processors · '+gb(pc.free)+' GB free RAM':'Waiting for system information')+row('Models','Models and providers','',btn('Models','View'))+row('Memory','Session history','',btn('Memory','View')));break;
  case 'Devices':out=networkPage(p);break;
  case 'Storage':out=box(row('Storage','Home drive',gb(pc?.available)+' GB available')+row('Memory','System memory',gb(pc?.free)+' GB free of '+gb(pc?.total)+' GB'));break;
- case 'Models':if(state.integrated&&!s.private)queueMicrotask(()=>netSend('models'));out=box(core)+(state.integrated?'<div id=modelInventory>'+modelRows()+'</div>':'')+group('Chat setup',row('Agent','Local actions work without a model','For open-ended chat, configure a provider or use aegis model use with a downloaded model in Commands.'))+launch([['models','Model list'],['gguf','GGUF files'],['resetmodel','Use provider default']])+group('Core inventory',row('Models','Selected model',s.private?'Hidden':state.selected||'Provider default',btn('Commands','Commands'))+list('models'));break;
+ case 'Models':if(state.integrated&&!s.private)queueMicrotask(()=>netSend('models'));out=box(core)+(state.integrated&&!s.private?gpuPanel()+'<div id=modelInventory>'+modelRows()+'</div>':'')+group('Chat setup',row('Agent','Local actions work without a model','For open-ended chat, configure a provider or use aegis model use with a downloaded model in Commands.'))+launch([['models','Model list'],['gguf','GGUF files'],['resetmodel','Use provider default']])+group('Core inventory',row('Models','Selected model',s.private?'Hidden':state.selected||'Provider default',btn('Commands','Commands'))+list('models'));break;
  case 'Providers':out=box(core)+group('Providers',(state.providers||[]).map((name,i)=>row('Providers',s.private?'Provider '+(i+1):name,'',s.private?'':btn('run:provider:'+i,'Use'))).join('')+row('Providers','Active provider',s.private?'Hidden':state.active||'Unavailable'));break;
  case 'Memory':out=box(core)+launch([['create','New session'],['history','View history'],['sessions','List sessions']])+sessionsPanel();break;
 

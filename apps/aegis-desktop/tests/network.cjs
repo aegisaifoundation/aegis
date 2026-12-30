@@ -53,6 +53,21 @@ const {chromium}=require('playwright-core'),fs=require('fs'),assert=require('nod
  assert.match(await p.locator('#modelInventory').innerText(),/smollm2:135m/);
  await p.evaluate(()=>networkReply({splitCheck:{message:'Model verified'}}));
  assert.match(await p.locator('#modelInventory').innerText(),/Model verified/);
+ await p.click('[data-net="gpuDevices"]');
+ await p.evaluate(()=>networkReply({gpus:[{id:'Vulkan1',name:'<img>',free:1024}]}));
+ assert.match(await p.locator('#gpuList').innerText(),/Vulkan1/);
+ assert.equal(await p.locator('#gpuList img').count(),0);
+ await p.fill('#gpuFile','custom.gguf');
+ await p.fill('#gpuDevices','Vulkan1');
+ await p.fill('#gpuPeer','lan-'+'a'.repeat(32));
+ await p.fill('#gpuPrompt','Test GPU');
+ await p.click('[data-net="gpuRun"]');
+ assert.match(await p.locator('#operatorConfirm p').innerText(),/weights and intermediate data/);
+ await p.evaluate(()=>document.querySelector('#operatorConfirm').close('yes'));
+ await p.waitForFunction(()=>requests.some(x=>x.action==='gpuRun'&&x.prompt==='Test GPU'));
+ await p.evaluate(()=>networkReply({gpuResult:{answer:'<img>Paris',allocation:[{id:'RPC0',modelMiB:80}]}}));
+ assert.match(await p.locator('#gpuAnswer').innerText(),/Paris.*[\s\S]*RPC0/);
+ assert.equal(await p.locator('#gpuAnswer img').count(),0);
  assert.deepEqual(errors,[]);
  console.log('PASS network UI, approvals, tasks and model inventory');
  }finally{await browser.close()}

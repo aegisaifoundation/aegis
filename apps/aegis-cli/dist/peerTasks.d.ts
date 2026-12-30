@@ -51,6 +51,9 @@ export declare class PeerTasks {
     }[];
     private drain;
     private incoming;
+    private gpuRelease?;
+    reserveGpu(signal: AbortSignal, close: () => void): void;
+    allowGpu(): any;
     private stages;
     private outgoing;
     constructor(root: string, peers: () => string[], latency: Map<string, number>, call: (peer: string, request: Request) => Promise<any>, notify: (peer: string, data: object) => void);

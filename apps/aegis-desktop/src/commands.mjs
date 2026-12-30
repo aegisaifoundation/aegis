@@ -26,6 +26,16 @@ async function lanModule(){
 }
 async function networkRequest(input){
  try{
+  if(integrated&&['gpuDevices','gpuRun'].includes(input.action)){
+   const gpu=await import(pathToFileURL(path.join(root,'apps/aegis-cli/dist/gpu.js')).href);
+   if(input.action==='gpuDevices')return {network:true,gpus:await gpu.devices()};
+   const {file,devices,weights,peer,prompt}=input;
+   if(typeof file!=='string'||(!path.isAbsolute(file)&&path.basename(file)!==file)||
+       file.startsWith('\\\\')||file.startsWith('//'))throw Error('Use a local GGUF file.');
+   const {control}=await lanModule();
+   const result=await gpu.runGpu(path.resolve(root,'models',file),{devices,weights,peer,prompt},action=>control(workspace,action));
+   return {network:true,gpuResult:result};
+  }
   if(input.action==='splitCheck'&&integrated){
    const {checkSplit}=await import(pathToFileURL(path.join(root,'apps/aegis-cli/dist/split.js')).href);
    return {network:true,splitCheck:await checkSplit()};

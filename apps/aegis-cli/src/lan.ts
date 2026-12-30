@@ -19,6 +19,8 @@ import { once } from 'node:events';
 import { generate } from 'selfsigned';
 import { PeerTasks } from './peerTasks.js';
 import { checkSplit } from './split.js';
+import { registerGpu } from './gpu.js';
+import { GpuTunnel,gpuProtocol } from './gpuTunnel.js';
 import { Training, merge, validate } from './training.js';
 import type { Command } from 'commander';
 
@@ -99,7 +101,9 @@ export async function networkAsk(root:string, text:string, session:string):Promi
   return 'Requested approval. Ask “show my remote tasks” for results.\n'+answers.join('\n');
 }
 
-async function find(root: string) {
+async function find(root: string,gpuWorker?:string) {
+  if(gpuWorker&&!/^Vulkan\d{1,2}$/.test(gpuWorker))throw Error('Specify a worker GPU such as Vulkan0.');
+  let leased:GpuTunnel|undefined,relay:GpuTunnel|undefined;
   const training = new Training(root);
   const file = credentials(root);
   fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
@@ -248,6 +252,19 @@ async function find(root: string) {
   }
 
   async function terminal(s: net.Socket, id: string, topic: string, payload: any) {
+    if(topic==='gpu-lease'){
+      if(!gpuWorker||question||leased||relay||typeof payload!=='string'||!/^[a-f0-9-]{36}$/.test(payload))
+        throw Error('GPU sharing is off or busy');
+      const current=new GpuTunnel(payload,connected.get(id)!,id);
+      leased=current;
+      current.signal.addEventListener('abort',()=>{leased=undefined},{once:true});
+      try{
+        await approve(s,id+' requests native GPU access to '+gpuWorker+' for up to five minutes. Only approve a fully trusted PC. This can exhaust GPU memory and exposes the native runtime to the peer. Allow?');
+        tasks.reserveGpu(current.signal,current.close);
+        await current.worker(gpuWorker);
+        return {ready:true,port:(server.address() as net.AddressInfo).port};
+      }catch(e){current.close();throw e}
+    }
     if (topic === 'task') return tasks.receive(id,payload, async (label,signal) => {
       const busy = Boolean(question);
       if (busy) throw new Error("Device busy");
@@ -361,6 +378,7 @@ async function find(root: string) {
         return;
       }
       if (['task-running','task-sample','task-cancel'].includes(p.type)) tasks.event(id,p);
+      if(p.type==='gpu-end'&&leased?.owner===s&&leased.id===p.id)leased.close();
       if (p.type === 'probe' && typeof p.nonce === 'string' && p.nonce.length === 36)
         send(s, {type:'echo', nonce:p.nonce});
       if (p.type === 'echo') {
@@ -419,9 +437,31 @@ async function find(root: string) {
     });
   }
   async function execute({ op, id, message, kind, session, priority, peers, limits }: Action) {
+    if(op==='gpu-close'){
+      if(relay&&relay.id===id)relay.close();
+      return 'Closed';
+    }
     if(op==='parallel'&&peers&&message)return JSON.stringify(tasks.parallel(peers,message,session));
     if(op==='limits')return JSON.stringify(tasks.configure(limits));
     if (id && !['answer','cancel'].includes(op)) id=resolveDevice(id);
+    if(op==='gpu-open'&&id){
+      const owner=connected.get(id),link=links.get(id);
+      if(!owner||!link||relay||leased||!tasks.allowGpu())throw Error('Choose a connected peer and check GPU permissions.');
+      const current=new GpuTunnel(randomUUID(),owner,id);
+      relay=current;
+      current.signal.addEventListener('abort',()=>{
+        relay=undefined;
+        if(owner.writable)send(owner,{type:'gpu-end',id:current.id});
+      },{once:true});
+      try{
+        const reply:any=await link.call(new MessageFactory(address(me)).createMessage({
+          sourceEngine:'terminal',targetNodeId:address(id),targetEngine:'terminal',messageType:'gpu-lease',
+          payload:current.id,ttlMs:110000}),105000);
+        if(!reply?.ready||!Number.isInteger(reply.port)||reply.port<1||reply.port>65535)
+          throw Error('Worker unavailable');
+        return JSON.stringify({id:current.id,port:await current.relay(reply.port,{key,cert})});
+      }catch{current.close();throw Error('GPU unavailable. Check worker opt-in, approval and discovery.')}
+    }
     if(op==='events') return JSON.stringify(tasks.events());
     if (op === 'submit' && id && kind) return JSON.stringify(tasks.submit(id,kind,message,session,priority));
     if (op === 'cancel' && id) return JSON.stringify(tasks.cancel(id));
@@ -590,6 +630,7 @@ async function find(root: string) {
       cert,
       minVersion: 'TLSv1.3',
       requestCert: true,
+      ALPNProtocols:[gpuProtocol],
       rejectUnauthorized: false,
       handshakeTimeout: 5000,
     },
@@ -598,6 +639,11 @@ async function find(root: string) {
       const raw = s.getPeerCertificate().raw;
       if (!raw) return s.destroy();
       const id = identity(raw);
+      if(s.alpnProtocol===gpuProtocol){
+        if(leased&&leased.peer===id&&leased.owner===connected.get(id))leased.accept(s);
+        else s.destroy();
+        return;
+      }
       if (id === me || !nearby.has(id) || connected.has(id)) return s.destroy();
       s.setTimeout(65000, () => s.destroy());
       peer(s, id);
@@ -722,6 +768,7 @@ async function find(root: string) {
     clearInterval(timer);
   } finally {
     stopped = true;
+    leased?.close();relay?.close();
     tasks.stop();
     input.close();
     for (const s of sockets) s.destroy();
@@ -734,6 +781,7 @@ async function find(root: string) {
 }
 
 export function registerLan(program: Command, runtime: Command, root: string) {
+  registerGpu(program,action=>control(root,action));
   const train = new Training(root);
   const run = async (action: Action) => {
     console.log(await control(root, action));
@@ -741,8 +789,9 @@ export function registerLan(program: Command, runtime: Command, root: string) {
   runtime
     .command('find')
     .command('node')
+    .option('--gpu-worker <device>','Offer a Vulkan GPU to fully trusted peers with per-job approval')
     .description('Advertise and accept LAN requests')
-    .action(() => find(root));
+    .action(opts => find(root,opts.gpuWorker));
   program
     .command('connect <nodeId>')
     .description('Request approval from a nearby node')

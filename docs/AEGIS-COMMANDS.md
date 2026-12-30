@@ -130,10 +130,9 @@ Automatic selection considers outstanding jobs, measured latency and recent appr
 
 Both PCs must run the same updated discovery service. Use a trusted LAN. On each PC install the original F16 model with `ollama pull smollm2:135m`. The inference process reads the local model directly and checks its SHA-256. A different revision or quantization will fail the check. The Ollama server can be offline during generation.
 
-Use **Models → Check this PC** or `aegis task doctor` on both computers. Fresh installations need Python 3.11+ with NumPy and llama-cpp-python. If the bundled Python lacks these libraries, point `AEGIS_PYTHON` at an existing compatible Python executable before launching discovery and Desktop. In PowerShell, for a Python environment that already has the dependencies, use the following.
+Use **Models → Check this PC** or `aegis task doctor` on both computers. The updated Windows installers include Python, NumPy and llama-cpp-python. For source builds only, use a Python 3.11+ environment with those libraries.
 
 ```powershell
-$env:AEGIS_PYTHON = (Get-Command python.exe).Source
 aegis task doctor
 aegis runtime find node
 ```
@@ -143,6 +142,34 @@ Pair the computers and approve the connection. In **Tasks**, enter one connected
 The initiating PC runs blocks 0–7 and 23–29, tokenization and greedy decoding. The worker runs blocks 8–22. Both cache attention state only for that job. Intermediate activations travel in both directions and can reveal prompt or response content. The split request carries no conversation history or tool permissions. It never moves to a different worker automatically. Disconnects and worker timeouts end the job.
 
 This version runs on two CPUs with a 192-token input limit including the chat template, up to 64 generated tokens and a two-minute worker lease. It requires the pinned model on each PC. It does not pool GPU memory or split arbitrary GGUFs. **Ask peer model** still runs the entire prompt remotely.
+
+### GGUF files and GPU pooling
+
+Use a trusted standalone GGUF compatible with llama.cpp b13815. Windows setup bundles the Vulkan backend. Install a Vulkan-capable graphics driver on each participating PC. Models remain local to the initiating PC. Run `aegis gpu devices` to see available IDs and current free memory. An integrated GPU may use system RAM.
+
+```powershell
+aegis gpu devices
+aegis gpu run "D:\Models\custom.gguf" --devices Vulkan0,Vulkan1 --weights 1,2 --tokens 32 --prompt "The capital of France is"
+aegis gpu shard "D:\Models\custom.gguf" "D:\Models\new-shards" --size 1024
+```
+
+The shard command writes a new directory and keeps the original. Pass the first numbered shard to `gpu run`. The size in MB is a target. Large individual tensors can exceed it. File sharding is optional. Layer placement happens at load time, using the weights as proportions in device order. Loading can fail when a device lacks sufficient memory. The result shows measured model buffers, excluding KV cache and scratch buffers. Device memory remains separate.
+
+**Desktop** — Open Models → GPU inference. Find GPUs, enter a local GGUF path, device IDs, optional weights and a raw completion prompt. Leave the worker field blank to stay on this PC. This action does not change the default chat model.
+
+**Two computers** — Only share native GPU access with computers you fully control. A peer can send native compute requests and consume GPU memory. The coordinator shares model weights and intermediate data that can reveal prompts or responses. Do not enable sharing on public networks. The worker needs the new runtime and driver and does not need a copy of the GGUF.
+
+1. Start a fresh discovery session on the worker using `aegis runtime find node --gpu-worker Vulkan0` with the worker's device ID. Ordinary discovery leaves GPU sharing off.
+2. Start `aegis runtime find node` on the coordinator and pair the devices. Leave discovery running in both windows.
+3. In a second terminal on the coordinator, substitute the worker ID and local device ID below. Desktop accepts the full LAN ID in the GPU inference panel.
+
+```powershell
+aegis gpu run "D:\Models\custom.gguf" --devices Vulkan1 --peer PEER_ID --weights 2,1 --tokens 32 --prompt "The capital of France is"
+```
+
+4. Check the requesting identity on the worker and approve this job. The worker grants exclusive native GPU access for up to five minutes. Disconnect or stop discovery to revoke it. The job uses a loopback RPC server and a TLS relay pinned to the active pairing. Leave RPC ports closed on your firewall.
+
+For source builds set `AEGIS_LLAMA_DIR` to the extracted Windows x64 Vulkan release directory. The installer builders verify dependencies against `installer/inference-lock.json`. Set `AEGIS_RUNTIME_CACHE` to the directory containing those files for offline builds.
 
 ## Backups, updates and permissions
 
