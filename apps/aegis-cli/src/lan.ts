@@ -20,6 +20,7 @@ import { generate } from 'selfsigned';
 import { PeerTasks } from './peerTasks.js';
 import { checkSplit } from './split.js';
 import { registerGpu } from './gpu.js';
+import { registerProjects,projectAsk } from './projects.js';
 import { GpuTunnel,gpuProtocol } from './gpuTunnel.js';
 import { Training, merge, validate } from './training.js';
 import type { Command } from 'commander';
@@ -73,6 +74,11 @@ export async function control(root: string, action: Action) {
 
 // Recognize only explicit network requests. Unrelated chat stays with the current provider.
 export async function networkAsk(root:string, text:string, session:string):Promise<string|undefined> {
+  const local=await projectAsk(root,text,session,a=>control(root,a));
+  if(local!==undefined)return local;
+  return peerQuestion(root,text,session);
+}
+async function peerQuestion(root:string,text:string,session:string):Promise<string|undefined>{
   const q=text.trim().replace(/[?!.]+$/,'').replace(/^please\s+/i,'');
   const devices=/^(?:(?:which|what) (?:devices|computers|laptops) are connected|(?:show|list)(?: me)?(?: all)?(?: the)? connected (?:devices|computers|laptops))$/i.test(q);
   const jobs=/^(?:show|list)(?: my)? (?:network|remote|peer) tasks$/i.test(q);
@@ -785,6 +791,7 @@ async function find(root: string,gpuWorker?:string) {
 
 export function registerLan(program: Command, runtime: Command, root: string) {
   registerGpu(program,action=>control(root,action));
+  registerProjects(program,root,a=>control(root,a));
   const train = new Training(root);
   const run = async (action: Action) => {
     console.log(await control(root, action));
@@ -817,7 +824,7 @@ export function registerLan(program: Command, runtime: Command, root: string) {
     .action(async()=>{
       const input=JSON.parse(fs.readFileSync(0,'utf8'));
       if(typeof input.text!=='string'||input.text.length>4300||typeof input.session!=='string') throw Error('Invalid network question');
-      const message=await networkAsk(root,input.text,input.session);
+      const message=await peerQuestion(root,input.text,input.session);
       console.log(JSON.stringify({message:message??null}));
     });
   lan.command('inspect').description('Show device IDs, connection state, approvals and latency').action(() => run({op:'inspect'}));

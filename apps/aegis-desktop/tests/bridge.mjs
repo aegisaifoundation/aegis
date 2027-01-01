@@ -1,4 +1,7 @@
-import {readFileSync} from 'node:fs';
+import {readFileSync,mkdtempSync,mkdirSync,writeFileSync,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import path from 'node:path';
+import {pathToFileURL} from 'node:url';
 import {spawn} from 'node:child_process';
 import {createServer} from 'node:http';
 import assert from 'node:assert/strict';
@@ -36,3 +39,28 @@ try {
 }finally{server.close()}
 assert.ok((await run('status')).offline);
 console.log('PASS v1, chat, legacy, offline');
+
+const profile=mkdtempSync(path.join(tmpdir(),'aegis-bridge-'));
+try{
+ const app=path.join(profile,'AEGIS/app'),dist=path.join(app,'apps/aegis-cli/dist');
+ mkdirSync(dist,{recursive:true});
+ writeFileSync(path.join(app,'.aegis-install.json'),'{}');
+ writeFileSync(path.join(dist,'index.js'),'');
+ writeFileSync(path.join(dist,'package.json'),'{"type":"module"}');
+ for(const file of ['lan.js','projects.js']){
+  const url=pathToFileURL(path.resolve('../aegis-cli/dist',file)).href;
+  writeFileSync(path.join(dist,file),'export * from '+JSON.stringify(url));
+ }
+ process.env.LOCALAPPDATA=profile;
+ process.env.AEGIS_PROJECT_KEYS=path.join(profile,'keys');
+ const project=(action,x={})=>run('network',{action:'project',request:{project:'atlas',action,...x}});
+ const saved=await project('add',{text:'Autumn launch'});
+ assert.equal(saved.list.revision,1);
+ assert.equal((await project('read',{id:saved.result.id})).result,'Autumn launch');
+ assert.match((await project('search',{query:'release'})).result,/Autumn/);
+ assert.match((await project('import',{files:['arbitrary.md']})).error,/Unknown project action/);
+ assert.equal((await project('create',{name:'brief'})).result.approval,true);
+ assert.match((await project('run',{name:'brief'})).error,/approval/);
+ assert.match((await project('run',{name:'brief',approve:true})).result.output,/2 words/);
+ console.log('PASS Desktop project bridge, local persistence and workflow approval');
+}finally{rmSync(profile,{recursive:true,force:true})}

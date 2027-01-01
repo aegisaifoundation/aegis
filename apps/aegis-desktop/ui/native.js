@@ -27,7 +27,7 @@ document.addEventListener('change',e=>{if(e.target.dataset.range)save()});
 const statusText=()=>checking?'Connecting to local Core…':state.version?'Connected to local Core · Active session':state.offline||'Checking local Core…';
 const gb=n=>n==null?'—':(n/1073741824).toFixed(1);
 const metrics=()=>[['Models','Models',state.models?.length??'—','available'],['Memory','Sessions',state.sessions?.length??'—','saved'],['Storage','Free RAM',gb(state.local?.free),'GB']];
-const stubs={Marketplace:'Account approval and .aeg purchases',Automations:'Scheduled workflows'};
+const stubs={Marketplace:'Account approval and .aeg purchases'};
 let lanState=null,lanBusy=false,lanError='',lanNotice='',localFiles=null,autoStart=false,lanPending='',splitCheck='';
 const netButton=(action,label,id='')=>'<button class="soft" data-net="'+action+'" data-key="'+esc(id)+'">'+esc(label)+'</button>';
 function netSend(action,params={}){
@@ -39,6 +39,78 @@ function netSend(action,params={}){
  }
  lanBusy=true;
  post({op:'network',action,...params});
+}
+let projectBusy=false;
+function projectPanel(){
+ if(s.private||!s.memory)return box(row('Memory','Projects paused','Enable memory and leave private mode to use saved projects.'));
+ const grid='<div style="display:grid;gap:12px;padding:16px">';
+ return group('Project memory',grid+
+ '<input id="projectName" aria-label="Project name" maxlength="48" value="personal">'+
+ '<div class="ops">'+netButton('pr-list','Open project')+netButton('pr-plan','Preview plan')+netButton('pr-graph','Shared topics')+'</div>'+
+ '<input id="noteTitle" aria-label="Note title" maxlength="128" placeholder="Note title">'+
+ '<textarea id="noteText" rows="3" aria-label="Note or question" placeholder="Write a note or ask about this project"></textarea>'+
+ '<div class="ops">'+netButton('pr-add','Save note')+netButton('pr-pick','Import file')+netButton('pr-search','Find sources')+netButton('pr-ask','Ask locally')+'</div>'+
+ '<div id="projectResult" role="status" style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:280px;overflow:auto"></div></div><div id="projectNotes"></div>')+
+ group('Analysis',grid+'<p>Leave blank for local analysis. For shared word counts, open the project first and review its entries.</p>'+
+ '<input id="projectPeers" aria-label="Approved devices" placeholder="Optional · full LAN IDs, separated by commas">'+
+ '<label><input type="checkbox" id="projectDrafts"> Request model summaries from selected peers instead of counts</label>'+
+ '<div class="ops">'+netButton('pr-analyze','Analyze project')+'</div></div>')+
+ group('Workflows',grid+
+ '<input id="flowName" aria-label="Workflow name" placeholder="Workflow name">'+
+ '<select id="flowTemplate" aria-label="Template"><option value="brief">Brief · count and summarize</option><option value="review">Review · count, compare and summarize</option><option value="lookup">Lookup · search and summarize</option></select>'+
+ '<input id="flowQuery" aria-label="Lookup terms" placeholder="Search terms for Lookup">'+
+ '<select id="flowTrigger" aria-label="Schedule"><option value="manual">Manual</option><option value="change">After a project change</option><option value="interval">At intervals</option></select>'+
+ '<label>Interval in minutes <input type="number" id="flowMinutes" min="1" value="60"></label>'+
+ '<label>Minimum entries <input type="number" id="flowMinimum" min="1" value="1"></label>'+
+ '<label><input type="checkbox" id="flowAuto"> Allow automatic local runs without approval</label>'+
+ '<div class="ops">'+netButton('pr-create','Create workflow')+netButton('pr-tick','Check schedule')+'</div>'+
+ '<p>Check manually or keep <code>aegis workflow watch &lt;project&gt;</code> running in a terminal.</p></div><div id="projectFlows"></div>')+
+ group('Recent reports','<div id="projectHistory"></div>');
+}
+function renderProject(data){
+ const result=$('#projectResult');
+ if(data.error||!data.list){result.textContent=data.error||'Project unavailable';return}
+ if(data.project!==$('#projectName').value.trim()){result.textContent='Project changed. Open it again.';return}
+ const {revision,entries,flows,history}=data.list;
+ result.dataset.project=data.project;result.dataset.revision=revision;
+ result.textContent=(data.result?.output??(typeof data.result==='string'?data.result:JSON.stringify(data.result,null,2)));
+ result.scrollTop=0;
+ $('#projectNotes').innerHTML=entries.map(e=>row('Memory',e.title,e.characters+' characters · '+(e.characters<=4096?'Eligible for sharing':'Local only'),netButton('pr-read','Read',e.id)+netButton('pr-forget','Forget',e.id))).join('')||row('Memory','No notes yet');
+ $('#projectFlows').innerHTML=flows.map(f=>row('Tasks',f.name,[f.steps.join(' → '),f.query,f.trigger,f.paused?'Paused':f.approval?'Approval required':'Automatic'].filter(Boolean).join(' · '),
+ '<div class="ops">'+(f.paused?netButton('pr-resume','Resume',f.name):netButton('pr-run','Run',f.name)+netButton('pr-pause','Pause',f.name))+netButton('pr-delete','Delete',f.name)+'</div>')).join('');
+ $('#projectHistory').innerHTML=history.map(r=>row('Tasks',r.name,r.status+' · '+new Date(r.time).toLocaleString(),netButton('pr-show','View',r.id))).join('')||row('Tasks','No reports yet');
+}
+function projectClick(action,id){
+ if(!s.memory||s.private||boot.test)return;
+ const project=$('#projectName').value.trim(),result=$('#projectResult');
+ const request={project,action},text=$('#noteText').value;
+ let confirm='';
+ if(action==='add')Object.assign(request,{title:$('#noteTitle').value,text});
+ if(['ask','search'].includes(action))request.query=text;
+ if(action==='create')Object.assign(request,{name:$('#flowName').value,template:$('#flowTemplate').value,query:$('#flowQuery').value,
+  trigger:$('#flowTrigger').value,minutes:+$('#flowMinutes').value,minDocs:+$('#flowMinimum').value,auto:$('#flowAuto').checked});
+ if(id){
+  if(project!==result.dataset.project)return toast('Open this project first');
+  if(['show','forget','read'].includes(action))request.id=id;else request.name=id;
+  if(['run','delete','forget'].includes(action))confirm=action==='forget'?'Remove this entry and all derived reports?':action+' workflow '+id+'?';
+ }
+ if(action==='analyze'&&$('#projectPeers').value.trim()){
+  if(project!==result.dataset.project)return toast('Open this project first');
+  request.peers=$('#projectPeers').value.split(',').map(x=>x.trim());
+  request.revision=Number(result.dataset.revision);
+  request.drafts=$('#projectDrafts').checked;
+  confirm='Share the full text of eligible entries for '+(request.drafts?'model summaries':'word counts')+' with '+request.peers.join(', ')+'?';
+ }
+ const sendRequest=()=>{
+  if(s.private||!s.memory||lanBusy||result!==$('#projectResult')||project!==$('#projectName').value.trim())return;
+  projectBusy=true;result.textContent='Working…';netSend('project',{request});
+ };
+ if(!confirm)return sendRequest();
+ const dialog=$('#operatorConfirm');
+ dialog.querySelector('h2').textContent='Review · '+project;
+ dialog.querySelector('p').textContent=confirm;
+ dialog.returnValue='';dialog.onclose=()=>{if(dialog.returnValue==='yes'){request.approve=true;sendRequest()}};
+ dialog.showModal();
 }
 function gpuPanel(){
  return group('Model library',row('Models','Add a trusted model','Imported GGUFs are stored separately from your chat selection.',netButton('libraryImport','Import GGUF'))+
@@ -63,7 +135,13 @@ function gpuPanel(){
 let gpuPending='';
 function networkReply(data){
  lanBusy=false;
- if(s.private){lanState=localFiles=null;lanPending=gpuPending='';return}
+ if(s.private){projectBusy=false;lanState=localFiles=null;lanPending=gpuPending='';return}
+ if(projectBusy){
+  projectBusy=false;
+  if(s.memory&&$('#projectResult'))renderProject(data);
+  if(lanPending){const next=lanPending;lanPending='';netSend(next)}
+  return;
+ }
  if(data.watch){
   const healthy=['Healthy','Recovered'].includes(data.watch);
   watchFailures=healthy?0:data.blocked?4:watchFailures+1;
@@ -180,6 +258,7 @@ document.addEventListener('click',e=>{
  if(action==='use')return prepare('aegis model use '+id);
  if(action==='fit')return prepare('aegis train start --file "REPLACE_WITH_LOCAL_TEXT_FILE"');
  if(lanBusy)return toast('Network request in progress');
+ if(action.startsWith('pr-'))return projectClick(action.slice(3),b.dataset.key);
  if(action==='chooseGpu'){
   $('#gpuFile').value=id;$('#gpuFile').focus();return;
  }
@@ -293,7 +372,8 @@ function panel(p){
  case 'Storage':out=box(row('Storage','Home drive',gb(pc?.available)+' GB available')+row('Memory','System memory',gb(pc?.free)+' GB free of '+gb(pc?.total)+' GB'));break;
  case 'Models':if(state.integrated&&!s.private)queueMicrotask(()=>netSend('models'));out=box(core)+(state.integrated&&!s.private?gpuPanel()+'<div id=modelInventory>'+modelRows()+'</div>':'')+group('Chat setup',row('Agent','Local actions work without a model','For open-ended chat, configure a provider or use aegis model use with a downloaded model in Commands.'))+launch([['models','Model list'],['gguf','GGUF files'],['resetmodel','Use provider default']])+group('Core inventory',row('Models','Selected model',s.private?'Hidden':state.selected||'Provider default',btn('Commands','Commands'))+list('models'));break;
  case 'Providers':out=box(core)+group('Providers',(state.providers||[]).map((name,i)=>row('Providers',s.private?'Provider '+(i+1):name,'',s.private?'':btn('run:provider:'+i,'Use'))).join('')+row('Providers','Active provider',s.private?'Hidden':state.active||'Unavailable'));break;
- case 'Memory':out=box(core)+launch([['create','New session'],['history','View history'],['sessions','List sessions']])+sessionsPanel();break;
+ case 'Automations':out=projectPanel();break;
+ case 'Memory':out=box(core)+launch([['create','New session'],['history','View history'],['sessions','List sessions']])+btn('Automations','Projects and workflows')+sessionsPanel();break;
 
  case 'Library':out=box(core)+launch([['packages','Installed packages'],['stats','System tool'],['files','Workspace tool']])+group('Installed capabilities',operatorLinks(['Skills','Tools','Plugins','Functions']));break;
  case 'Activity':out=box(events.map(t=>row('Activity',t)).join('')||row('Activity','No events yet'));break;
@@ -356,7 +436,7 @@ function send(q){
  }
  const input=$('.composer input');
  input.value='';input.focus({preventScroll:true});feed.scrollTop=feed.scrollHeight;
- post({op:'chat',text:q});
+ post({op:'chat',text:q,projects:!!s.memory&&!s.private});
 }
 function receive(data){
  if(commandRunning)return commandReply(data);

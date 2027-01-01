@@ -85,6 +85,24 @@ const {chromium}=require('playwright-core'),fs=require('fs'),assert=require('nod
  assert.equal(await p.evaluate(()=>requests.at(-1).peer),undefined);
  await p.evaluate(()=>networkReply({comparison:[{mode:'cpu',elapsedMs:90,answer:'A'},{mode:'gpu',elapsedMs:50,answer:'B'}]}));
  assert.match(await p.locator('#gpuAnswer').innerText(),/Comparison · gpu/);
+ await p.evaluate(()=>center('Automations'));
+ await p.fill('#projectName','atlas');
+ await p.fill('#noteText','test note');
+ await p.click('[data-net="pr-add"]');
+ assert.equal(await p.evaluate(()=>requests.at(-1).request.text),'test note');
+ await p.evaluate(()=>networkReply({project:'atlas',result:'<img>',list:{revision:2,
+  entries:[{id:'abc',title:'<img>',characters:9}],flows:[{name:'brief',steps:['summarize'],approval:true}],history:[]}}));
+ assert.equal(await p.locator('#projectNotes img,#projectResult img').count(),0);
+ await p.click('[data-net="pr-run"]');
+ await p.evaluate(()=>document.querySelector('#operatorConfirm').close('no'));
+ await p.fill('#projectPeers','lan-'+'a'.repeat(32));
+ await p.click('[data-net="pr-analyze"]');
+ assert.equal(await p.evaluate(()=>requests.at(-1).request.action),'add');
+ await p.evaluate(()=>document.querySelector('#operatorConfirm').close('yes'));
+ await p.waitForFunction(()=>requests.at(-1)?.request?.approve===true);
+ assert.equal(await p.evaluate(()=>requests.at(-1).request.revision),2);
+ await p.evaluate(()=>networkReply({error:'Disconnected'}));
+ assert.match(await p.locator('#projectResult').innerText(),/Disconnected/);
  assert.deepEqual(errors,[]);
  console.log('PASS network UI, approvals, tasks and model inventory');
  }finally{await browser.close()}

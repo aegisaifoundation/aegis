@@ -24,16 +24,33 @@ async function lanModule(){
  if(!integrated)throw Error('Open the installed Desktop to use LAN discovery.');
  return import(pathToFileURL(path.join(root,'apps/aegis-cli/dist/lan.js')).href);
 }
+async function pickLocalFile(document){
+ const shell=path.join(process.env.SystemRoot,'System32/WindowsPowerShell/v1.0/powershell.exe');
+ const filter=document?'Project document|*.md;*.txt;*.csv':'GGUF model|*.gguf';
+ const script="[Console]::OutputEncoding=[System.Text.UTF8Encoding]::new($false); Add-Type -AssemblyName System.Windows.Forms; $f=New-Object Windows.Forms.OpenFileDialog; $f.Filter='"+filter+"'; if($f.ShowDialog() -eq 'OK'){[Console]::Write($f.FileName)}";
+ return new Promise((resolve,reject)=>execFile(shell,['-NoProfile','-STA','-Command',script],{windowsHide:true},(err,out)=>err?reject(err):resolve(out.trim())));
+}
 async function networkRequest(input){
  try{
+  if(input.action==='project'){
+   const {control}=await lanModule();
+   const {projectAction}=await import(pathToFileURL(path.join(root,'apps/aegis-cli/dist/projects.js')).href);
+   const x=input.request,call=a=>control(workspace,a);
+   let result;
+   if(x.action==='pick'){
+    const {ProjectStore,importFiles}=await import(pathToFileURL(path.join(root,'apps/aegis-cli/dist/projectStore.js')).href);
+    const file=await pickLocalFile(true);
+    result=file?importFiles(new ProjectStore(workspace,x.project),[file]):'Import cancelled';
+   }else result=await projectAction(workspace,call,x);
+   const list=x.action==='list'?result:await projectAction(workspace,call,{action:'list',project:x.project});
+   return {network:true,project:x.project,list,result:x.action==='list'?'Project opened':result};
+  }
   if(integrated&&input.action==='library'){
    const {kind,values}=input;
    if(!['import','fetch','pull','quantize'].includes(kind)||!Array.isArray(values)||
      values.length!==({import:0,fetch:3,pull:1,quantize:1})[kind]||values.some(x=>typeof x!=='string'||!x||x.startsWith('-')))throw Error('Invalid library request');
    if(kind==='import'){
-    const shell=path.join(process.env.SystemRoot,'System32/WindowsPowerShell/v1.0/powershell.exe');
-    const script="[Console]::OutputEncoding=[System.Text.UTF8Encoding]::new($false); Add-Type -AssemblyName System.Windows.Forms; $f=New-Object Windows.Forms.OpenFileDialog; $f.Filter='GGUF model|*.gguf'; if($f.ShowDialog() -eq 'OK'){[Console]::Write($f.FileName)}";
-    const file=await new Promise((resolve,reject)=>execFile(shell,['-NoProfile','-STA','-Command',script],{windowsHide:true},(err,out)=>err?reject(err):resolve(out.trim())));
+    const file=await pickLocalFile(false);
     if(!file)return {network:true,library:'Import cancelled'};
     values.push(file);
    }

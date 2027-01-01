@@ -33,7 +33,8 @@ async function run(){
   let created=false;
   if(bundled&&integrated){
    const memory=await client.memory.getSessions();
-   if(/^(?:please\s+)?(?:show|list|check|get|which|what|count|ask)\b/i.test(request.text.trim())){
+   if(/^(?:please\s+)?(?:show|list|check|get|which|what|count|ask|remember|search|summarize|compare|analyze|run)\b/i.test(request.text.trim())){
+    if(request.projects===false&&/^(?:please\s+)?(?:(?:ask|search|remember in|summarize|analyze|compare documents in|show workflows in|show plan for|run workflow [\w-]+ in) project [\w-]+)/i.test(request.text.trim()))return {answer:'Enable memory and leave private mode to use projects.'};
     try{
      const {networkAsk}=await lanModule();
      const answer=await networkAsk(workspace,request.text,memory.activeSessionId||'desktop');

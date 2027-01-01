@@ -12,6 +12,7 @@ import { generate } from 'selfsigned';
 import { PeerTasks } from './peerTasks.js';
 import { checkSplit } from './split.js';
 import { registerGpu } from './gpu.js';
+import { registerProjects, projectAsk } from './projects.js';
 import { GpuTunnel, gpuProtocol } from './gpuTunnel.js';
 import { Training, merge, validate } from './training.js';
 const group = '239.255.98.89';
@@ -66,6 +67,12 @@ export async function control(root, action) {
 }
 // Recognize only explicit network requests. Unrelated chat stays with the current provider.
 export async function networkAsk(root, text, session) {
+    const local = await projectAsk(root, text, session, a => control(root, a));
+    if (local !== undefined)
+        return local;
+    return peerQuestion(root, text, session);
+}
+async function peerQuestion(root, text, session) {
     const q = text.trim().replace(/[?!.]+$/, '').replace(/^please\s+/i, '');
     const devices = /^(?:(?:which|what) (?:devices|computers|laptops) are connected|(?:show|list)(?: me)?(?: all)?(?: the)? connected (?:devices|computers|laptops))$/i.test(q);
     const jobs = /^(?:show|list)(?: my)? (?:network|remote|peer) tasks$/i.test(q);
@@ -857,6 +864,7 @@ async function find(root, gpuWorker) {
 }
 export function registerLan(program, runtime, root) {
     registerGpu(program, action => control(root, action));
+    registerProjects(program, root, a => control(root, a));
     const train = new Training(root);
     const run = async (action) => {
         console.log(await control(root, action));
@@ -890,7 +898,7 @@ export function registerLan(program, runtime, root) {
         const input = JSON.parse(fs.readFileSync(0, 'utf8'));
         if (typeof input.text !== 'string' || input.text.length > 4300 || typeof input.session !== 'string')
             throw Error('Invalid network question');
-        const message = await networkAsk(root, input.text, input.session);
+        const message = await peerQuestion(root, input.text, input.session);
         console.log(JSON.stringify({ message: message ?? null }));
     });
     lan.command('inspect').description('Show device IDs, connection state, approvals and latency').action(() => run({ op: 'inspect' }));

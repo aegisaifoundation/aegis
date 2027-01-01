@@ -1,12 +1,70 @@
 # AEGIS command reference
 
-This inventory covers the CLI in this checkout and the Windows installation checked against it. **306 command paths** are registered in the installed command tree. The source tree registers **306 paths** including the same peer and learning commands. Counts include aliases registered as separate commands and exclude help pages. Each row shows one invocation pattern. A command being registered does not guarantee that a model, peer, optional dependency or service is available.
+The source CLI lists **339 command paths** in this checkout. Installed versions may differ. Use `aegis commands` in the installation you want to check. Some commands require a model, peer, optional dependency or service.
 
 - **Existing** is a command available before the CLI expansion. **New** is a management command added in phases 0–10.
 - Use `aegis commands` for the live list, `aegis commands --json` for an inventory and `aegis GROUP --help` to browse a group. Some older Windows builds print a service-registration line before the JSON. In PowerShell use `aegis commands --json | Where-Object { $_.StartsWith('[{') } | ConvertFrom-Json`.
 - Replace values in angle brackets and uppercase placeholders. Square brackets mark optional arguments. Quote multi-word values. Most new commands return JSON. Use the individual command with `--help` before a change.
 - In the **Source** rows replace `aegis` with `node C:\aegis\apps\aegis-cli\dist\index.js`. The source checkout and installed app have separate models, settings and history. Use the installed command for the running desktop. Do not start a second daemon on the same port.
 - Use Python 3.11 or later for management. Set `AEGIS_PYTHON` to a compatible interpreter if necessary. ML operations depend on the packages shown by `aegis training doctor`. Sessions, providers, agent tool execution and profile selection require the running API.
+
+## Project memory, distributed analysis and workflows
+
+In Desktop, open **Control Center → Automations**. Enter a project name, open the project, then save a note or import a file. **Read** shows the full text. **Find sources** searches without a model. **Ask locally** can use Ollama. Private mode and disabling memory turn off the project panel. The standalone CLI and Desktop can use different workspaces. Use the matching CLI for the project.
+
+Try these commands in one workspace.
+
+```powershell
+aegis project add atlas "Launch is on June 15." --title Schedule --importance 4
+aegis agent chat "Remember in project atlas: Gokul owns the launch checklist."
+aegis project list atlas
+aegis project search atlas release
+aegis agent chat "Ask project atlas: When is the launch?"
+aegis project graph atlas
+aegis project plan atlas
+aegis project analyze atlas
+aegis workflow create atlas review --template review --min-docs 2
+aegis workflow run atlas review --approve
+aegis workflow history atlas
+```
+
+### Manage memory
+
+- `aegis project import atlas .\notes.md .\schedule.csv` copies explicitly selected UTF-8 Markdown, CSV and TXT files. Each import accepts up to 50 files, each up to 256 KiB. Projects hold up to 100 entries within a 15 MB serialized limit.
+- `aegis project read atlas ENTRY_ID` shows an entry. Use an ID from `project list`.
+- `aegis project add atlas "Launch is on July 1." --title Schedule --importance 5 --id ENTRY_ID` replaces it. Importance ranges from 1 to 5.
+- `aegis project forget atlas ENTRY_ID` removes the saved copy. The original document stays in place. Any change to entries clears the project's report history.
+- `aegis project ask atlas "Who owns the checklist?"` uses local Qwen 2.5 0.5B or SmolLM2 135M if available, with source excerpts. Check the excerpts before relying on a draft. Without a generator, Aegis shows matching evidence. Optional installed Ollama models `nomic-embed-text:latest` or `all-minilm:latest` rerank up to 32 candidates, including opening passages. No models are downloaded automatically.
+- CLI and Desktop chat also accept “Search project atlas for launch”, “Summarize project atlas”, “Compare documents in project atlas”, “Show plan for project atlas”, “Analyze project atlas” and “Show workflows in project atlas”. Chat analysis stays local.
+
+Names are case insensitive, start with a letter or digit and allow up to 48 ASCII letters, digits, underscores and hyphens. Only explicit saves enter project memory. Encrypted files live under `.aegis/projects` in the workspace. On Windows the key is under `%LOCALAPPDATA%\.aegis-project-keys` unless `AEGIS_PROJECT_KEYS` overrides the directory. Keep a separate protected backup of the key. Restoring to another workspace path requires matching the key to that path. Encryption does not protect against processes with access to your user account. Avoid typing sensitive notes into shell history.
+
+### Share analysis with trusted computers
+
+Start discovery on each computer using `aegis runtime find node`, pair them, and keep discovery running. In another terminal run `aegis lan inspect` for connected LAN IDs. Review `aegis project list atlas` and read each eligible entry. Replace REVISION and LAN_ID below with the actual values.
+
+```powershell
+aegis project analyze atlas --peers LAN_ID --revision REVISION --approve
+aegis project analyze atlas --peers LAN_ID --revision REVISION --approve --drafts
+```
+
+Select up to four space-separated IDs. Each assigned worker receives the **full text** of its assigned entries up to 4096 characters including any summary instruction. Workers must approve the requests. The default checks word counts locally against peer results and needs no model. The second example requests unverified summaries from supported worker models. Long entries and declined jobs use local extracts. Local comparison and report assembly stay on the initiating PC. A disconnected target at the initial check requires a new selection.
+
+### Automate local work
+
+```powershell
+aegis workflow create atlas digest --steps statistics,compare,summarize --trigger change --auto
+aegis workflow create atlas check --template lookup --query launch --trigger interval --minutes 60 --auto
+aegis workflow list atlas
+aegis workflow tick atlas
+aegis workflow watch atlas
+```
+
+- `watch` checks every 15 seconds until Ctrl+C. Keep it running for recurring jobs. `tick` checks once. Desktop's **Check schedule** also checks once.
+- Triggers are `manual` (default), `change` and `interval`. Templates are `brief`, `review` and `lookup`. Custom steps can include `statistics`, `search` (requires `--query`), `compare` and `summarize`. The scheduler runs only these local steps.
+- Without `--auto`, a due workflow waits for `aegis workflow run atlas NAME --approve`. Chat accepts “Run workflow digest in project atlas” for workflows that allow automatic runs.
+- Use `aegis workflow pause atlas NAME`, `aegis workflow resume atlas NAME` and `aegis workflow delete atlas NAME` to manage a workflow. Failed local steps back off and pause after three failures.
+- `aegis workflow show atlas REPORT_ID` reads a report from `workflow history`. The last 20 reports are retained for the current project revision, up to 120,000 characters each.
 
 ## Quick start
 
