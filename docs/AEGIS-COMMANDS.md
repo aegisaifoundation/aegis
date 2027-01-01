@@ -1,6 +1,6 @@
 # AEGIS command reference
 
-The source CLI lists **339 command paths** in this checkout. Installed versions may differ. Use `aegis commands` in the installation you want to check. Some commands require a model, peer, optional dependency or service.
+The source CLI lists **343 command paths** in this checkout. Installed versions may differ. Use `aegis commands` in the installation you want to check. Some commands require a model, peer, optional dependency or service.
 
 - **Existing** is a command available before the CLI expansion. **New** is a management command added in phases 0–10.
 - Use `aegis commands` for the live list, `aegis commands --json` for an inventory and `aegis GROUP --help` to browse a group. Some older Windows builds print a service-registration line before the JSON. In PowerShell use `aegis commands --json | Where-Object { $_.StartsWith('[{') } | ConvertFrom-Json`.
@@ -165,6 +165,51 @@ aegis agent ask "Show my remote tasks"
 ~~~
 
 The queue runs one job per device and at most four devices concurrently. Up to eight jobs can be outstanding. High, normal and low priorities apply to waiting jobs. Older tasks of the same priority go first. There are up to 100 local event records per discovery process. The dashboard and terminal also accept requests like “Check my second laptop's RAM” when exactly one other PC is connected. Remote checks still require approval and do not need an AI model.
+
+## Distributed scheduling and live monitoring
+
+Open **Tasks** in Desktop to set priority, delay and start window for a resource check, a word count or a model question. Confirm the target and text. **Outgoing scheduler** controls this PC's dispatch queue. Under **Devices → Custom worker limits**, set the incoming limits on the PC that will do the work.
+
+With discovery active and a paired device, try a short word count. Replace Office-PC with a connected device name or full ID.
+
+~~~powershell
+aegis task scheduler pause
+aegis task run Office-PC text-stats --text "two words" --priority high --delay 10 --within 120
+aegis task status
+aegis task scheduler limit --concurrency 2
+aegis task scheduler resume
+aegis task list
+~~~
+
+- The receiving computer still approves the job. The delay is in seconds. The start window counts from the end of the delay, including time paused. Expiry discards queued text before dispatch. An approval or task already underway keeps its existing timeout.
+- Omit both timing options for ordinary immediate submission. Delay accepts 0–86400 seconds and the optional window accepts 1–86400. Use `aegis task cancel JOB_ID` to remove a job.
+- Each eligible minute promotes a waiting job by one priority level, up to high. Concurrency is 1–4 peers, with one job per peer. Lowering it lets active work finish. Automatic selection considers current load, latency and recent samples at submission. Delayed text remains assigned to that peer.
+- Settings and pending text are held for the discovery session. Restarting discovery restores the defaults. Pending text is never automatically replayed after a restart.
+
+### Incoming limits
+
+Run these commands on the worker. The first displays the current settings. The second replaces them with an example budget. The third restores the default settings.
+
+~~~powershell
+aegis task worker
+aegis task worker --slots 2 --reserve 2048 --cpu 80 --inference off
+aegis task worker --slots 1 --reserve 512 --cpu 100 --inference on
+~~~
+
+Slots range from 0 (pause incoming work) to 4. Reserve is minimum free RAM in MiB. CPU values from 1 to 99 block new compute jobs at or above that percentage of total system load. The first sample takes about one second. A value of 100 disables CPU sampling for this check. These are admission checks. They do not impose a hard RAM or CPU cap on running processes. Approved monitoring can still run under load if a slot is available. Turning off inference also disables GPU sharing.
+
+### Monitoring
+
+~~~powershell
+aegis task run Office-PC monitor
+aegis task watch --seconds 5 --count 8
+~~~
+
+Approve monitoring on the worker to collect six samples over 30 seconds. Desktop refreshes visible task and device panels every five seconds. **Live resources** shows the CPU trend, memory and disk space, GPU readings when available, and the sample age. The last 12 readings per peer are held in memory for up to 32 peers. Readings at least two minutes old are marked stale and excluded from automatic placement.
+
+`task status` and `task watch` show local snapshots without session names, prompts or answers. Watching does not request new remote samples. Omit `--count` to watch until Ctrl+C. Choose an interval of 1–60 seconds.
+
+For a development test on one PC, run `node --test tests/scheduler-loopback.mjs` from the checkout. It starts two temporary workspaces using `aegis runtime find node --loopback`, checks pairing and approval, then closes both processes. Loopback mode excludes physical LAN discovery and GPU leasing.
 
 ## LAN and approved peer tasks
 

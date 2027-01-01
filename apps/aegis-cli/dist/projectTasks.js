@@ -103,6 +103,8 @@ export async function analyze(store, call, ids = [], revision, drafts = false, s
     if (ids.length) {
         permission(store.root, tool);
         const snapshot = JSON.parse(await call({ op: 'inspect' }));
+        if (snapshot.scheduler?.paused)
+            throw Error('Outgoing dispatch is paused. Resume the scheduler or analyze locally.');
         const score = (id) => snapshot.jobs.filter((j) => j.peer === id && ['waiting', 'running', 'queued'].includes(j.state)).length * 10000 +
             Math.min(5000, snapshot.peers.find((x) => x.id === id)?.latency ?? 5000);
         if (ids.some(id => !snapshot.peers.some((x) => x.id === id && x.connected && !x.paused)))

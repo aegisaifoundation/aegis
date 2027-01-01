@@ -1,4 +1,8 @@
 type Job = {
+    readyAt?: number;
+    expiresAt?: number;
+    dispatched?: number;
+    finished?: number;
     automatic?: boolean;
     batch?: string;
     parts?: number;
@@ -13,6 +17,24 @@ type Job = {
     progress: number;
     result?: Record<string, number | null | string>;
 };
+export type Schedule = {
+    delay?: number;
+    within?: number;
+};
+export type WorkerLimits = {
+    slots: number;
+    reserveMiB: number;
+    inference: boolean;
+    maxCpu?: number;
+};
+type Sample = {
+    time: number;
+    cpuLoad: number | null;
+    freeMiB: number | null;
+    gpuLoad: number | null;
+    gpuFreeMiB: number | null;
+    diskFreeMiB: number | null;
+};
 type Request = {
     id: string;
     kind: string;
@@ -26,16 +48,16 @@ export declare class PeerTasks {
     private call;
     private notify;
     private limits;
-    configure(value?: {
+    private cpuTimer?;
+    private cpuLoad;
+    configure(value?: WorkerLimits): {
         slots: number;
         reserveMiB: number;
         inference: boolean;
-    }): {
-        slots: number;
-        reserveMiB: number;
-        inference: boolean;
+        maxCpu?: number;
     };
     private canReceive;
+    private admitted;
     private jobs;
     private readonly pending;
     private readonly busy;
@@ -61,6 +83,85 @@ export declare class PeerTasks {
         state: string;
         time: number;
     }[];
+    private wake?;
+    private paused;
+    private concurrency;
+    private samples;
+    private observe;
+    scheduler(paused?: boolean, concurrency?: number): {
+        time: number;
+        paused: boolean;
+        concurrency: number;
+        running: number;
+        queued: number;
+        worker: {
+            active: number;
+            gpuReserved: boolean;
+            freeMiB: number;
+            cpuLoad: number | null;
+            acceptingCompute: any;
+            slots: number;
+            reserveMiB: number;
+            inference: boolean;
+            maxCpu?: number;
+        };
+        peers: {
+            id: string;
+            latency: number | null;
+            pending: number;
+            samples: Sample[];
+        }[];
+        jobs: {
+            id: string;
+            peer: string;
+            kind: string;
+            priority: string;
+            state: string;
+            started: number;
+            readyAt: number | undefined;
+            expiresAt: number | undefined;
+            dispatched: number | undefined;
+            finished: number | undefined;
+            progress: number;
+        }[];
+    };
+    status(): {
+        time: number;
+        paused: boolean;
+        concurrency: number;
+        running: number;
+        queued: number;
+        worker: {
+            active: number;
+            gpuReserved: boolean;
+            freeMiB: number;
+            cpuLoad: number | null;
+            acceptingCompute: any;
+            slots: number;
+            reserveMiB: number;
+            inference: boolean;
+            maxCpu?: number;
+        };
+        peers: {
+            id: string;
+            latency: number | null;
+            pending: number;
+            samples: Sample[];
+        }[];
+        jobs: {
+            id: string;
+            peer: string;
+            kind: string;
+            priority: string;
+            state: string;
+            started: number;
+            readyAt: number | undefined;
+            expiresAt: number | undefined;
+            dispatched: number | undefined;
+            finished: number | undefined;
+            progress: number;
+        }[];
+    };
     private drain;
     private incoming;
     private gpuRelease?;
@@ -72,7 +173,7 @@ export declare class PeerTasks {
     list(): Job[];
     parallel(ids: string[], text: string, session?: string): Job[];
     private check;
-    submit(peer: string, kind: string, text?: string, session?: string, priority?: string): Job;
+    submit(peer: string, kind: string, text?: string, session?: string, priority?: string, schedule?: Schedule): Job;
     private split;
     private run;
     cancel(id: string): Job;

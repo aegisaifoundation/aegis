@@ -48,6 +48,41 @@ const {chromium}=require('playwright-core'),fs=require('fs'),assert=require('nod
   await p.evaluate(()=>document.querySelector('#operatorConfirm').close('yes'));
   await p.waitForFunction(()=>requests.some(x=>x.action==='limits'));
   assert.deepEqual(await p.evaluate(()=>requests.find(x=>x.action==='limits').limits),{slots:1,reserveMiB:2048,inference:false});
+  snapshot.scheduler={worker:{slots:2,active:1,freeMiB:5000,acceptingCompute:true},queued:1,running:1,concurrency:2,time:130000,
+   jobs:[{kind:'generate',priority:'high',id:'job',state:'queued',peer:'peer1',readyAt:140000,expiresAt:150000}],
+   peers:[{id:'peer1',samples:[{time:0,cpuLoad:8},{time:5000,cpuLoad:45,freeMiB:4500}]}]};
+  await p.evaluate(snapshot=>networkReply({snapshot}),snapshot);
+  assert.match(await p.locator('#lanLive').innerText(),/1 of 2 slots/);
+  await p.locator('summary').filter({hasText:'Custom worker limits'}).click();
+  await p.fill('#workerCpu','75');
+  await p.click('[data-net="customWorker"]');
+  await p.evaluate(()=>document.querySelector('#operatorConfirm').close('yes'));
+  await p.waitForFunction(()=>requests.at(-1).action==='worker-budget');
+  assert.equal(await p.evaluate(()=>requests.at(-1).limits.maxCpu),75);
+  await p.evaluate(snapshot=>{networkReply({snapshot});center('Tasks')},snapshot);
+  await p.evaluate(snapshot=>networkReply({snapshot}),snapshot);
+  const live=await p.locator('#lanLive').innerText();
+  assert.match(live,/Stale sample.*CPU 45%/);
+  assert.match(live,/eligible in 10s.*expires in 20s/);
+  assert.equal(await p.locator('#lanLive img').count(),0);
+  await p.locator('summary').filter({hasText:'Timing for resources'}).click();
+  await p.fill('#taskDelay','10');
+  await p.fill('#taskWithin','30');
+  await p.selectOption('#taskPriority','high');
+  await p.fill('#lanText','private test');
+  await p.click('[data-net="text-stats"]');
+  assert.match(await p.locator('#operatorConfirm p').innerText(),/high priority.*delay 10s/);
+  await p.evaluate(()=>document.querySelector('#operatorConfirm').close('yes'));
+  await p.waitForFunction(()=>requests.at(-1).action==='schedule');
+  const scheduled=await p.evaluate(()=>requests.at(-1));
+  assert.deepEqual(scheduled.schedule,{delay:10,within:30});
+  assert.equal(scheduled.id,'auto');
+  await p.evaluate(snapshot=>networkReply({snapshot}),snapshot);
+  await p.locator('summary').filter({hasText:'Outgoing scheduler'}).click();
+  await p.click('[data-net="holdDispatch"]');
+  await p.evaluate(()=>document.querySelector('#operatorConfirm').close('yes'));
+  await p.waitForFunction(()=>requests.at(-1).action==='scheduler');
+  assert.equal(await p.evaluate(()=>requests.at(-1).paused),true);
  }
  await p.evaluate(()=>{networkReply({notice:'OK'});center('Models');networkReply({inventory:{gguf:['smol-123456789abc.gguf'],ollama:['smollm2:135m']}})});
  assert.match(await p.locator('#modelInventory').innerText(),/smollm2:135m/);

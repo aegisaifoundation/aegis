@@ -200,11 +200,54 @@ function modelRows(){
  group('Ollama · localhost',ollama?.map(n=>row('Models',n,'Installed')).join('')||row('Models',ollama?'No models':'Ollama offline'))+
  group('Local GGUF',gguf.map(n=>row('Models',n,n===state.selected?'Selected':'Installed',netButton('use','Select',n))).join('')||row('Models','No local GGUF files'));
 }
+function scheduleControls(view){
+ const panel='<details style="padding:14px"><summary>';
+ const grid='</summary><div style="display:grid;gap:10px;padding-top:12px">';
+ if(view==='Devices')return box(panel+'Custom worker limits'+grid+
+  '<p>Replaces incoming limits for this discovery session. CPU and memory checks apply when accepting new compute jobs.</p>'+
+  '<label>Slots · 0 pauses incoming work <input id="workerSlots" type="number" min="0" max="4" value="1"></label>'+
+  '<label>Minimum free RAM (MiB) <input id="workerReserve" type="number" min="0" max="1048576" value="512"></label>'+
+  '<label>Block at CPU % · 100 disables <input id="workerCpu" type="number" min="1" max="100" value="100"></label>'+
+  '<label><input id="workerAI" type="checkbox"> Allow model inference</label>'+
+  netButton('customWorker','Apply worker limits')+'</div></details>');
+ return box(panel+'Outgoing scheduler'+grid+
+  '<label>Concurrent peers <select id="outgoingSlots"><option>1</option><option>2</option><option>3</option><option selected>4</option></select></label>'+
+  '<div class="ops">'+netButton('setDispatch','Set limit')+netButton('holdDispatch','Pause queue')+netButton('resumeDispatch','Resume queue')+'</div>'+
+  '<p>Pausing holds queued tasks. Running tasks continue and start windows keep counting down.</p></div></details>');
+}
+function schedulerRows(d,view){
+ const q=d.scheduler;
+ if(!q)return '';
+ const w=q.worker;
+ const pct=n=>n==null?'—':n+'%';
+ if(view==='Devices')return group('Worker activity',row('Devices',w.gpuReserved?'GPU reserved':w.active+' of '+w.slots+' slots in use',
+  [w.freeMiB+' MiB free',w.maxCpu?'CPU '+pct(w.cpuLoad)+' · threshold '+pct(w.maxCpu):'CPU check off',w.acceptingCompute?'Open for counts':'Counts unavailable'].join(' · ')));
+ const jobs=q.jobs.filter(j=>['queued','waiting','running','reconnecting','expired'].includes(j.state));
+ const timeline=jobs.map(j=>{
+  const wait=j.readyAt>q.time?' · eligible in '+Math.ceil((j.readyAt-q.time)/1000)+'s':'';
+  const expiry=j.state==='queued'&&j.expiresAt?' · expires in '+Math.max(0,Math.ceil((j.expiresAt-q.time)/1000))+'s':'';
+  return row('Tasks',j.kind+' · '+j.state+' · '+j.priority+(j.state==='running'?' · '+j.progress+'%':''),j.peer+wait+expiry,
+   j.state==='expired'?'':netButton('cancel','Cancel',j.id));
+ }).join('');
+ return group('Dispatch queue',row('Tasks',q.paused?'Dispatch paused':q.running+' of '+q.concurrency+' peers busy',
+  q.queued+' queued · updated '+new Date(q.time).toLocaleTimeString())+timeline)+
+  group('Live resources',q.peers.map(peer=>{
+   const points=peer.samples,last=points.at(-1);
+   const name=d.peers.find(p=>p.id===peer.id)?.name||peer.id;
+   const age=last?Math.max(0,Math.floor((q.time-last.time)/1000)):0;
+   const details=last?[age>=120?'Stale sample':age+'s ago','CPU '+pct(last.cpuLoad),'GPU '+pct(last.gpuLoad),
+    (last.freeMiB??'—')+' MiB free',(last.gpuFreeMiB??'—')+' MiB GPU free',(last.diskFreeMiB??'—')+' MiB disk free'].join(' · '):'No samples yet';
+   const trend=points.map(p=>p.cpuLoad==null?'·':'▁▂▃▄▅▆▇█'[Math.min(7,Math.floor(p.cpuLoad/12.5))]).join(' ');
+   return row('Devices',name,details+(points.length>1?' · CPU trend '+trend:''),
+    netButton('monitor','Monitor 30s',peer.id));
+  }).join('')||row('Devices','No connected peers','Connect a computer in Devices to request samples.'));
+}
 function lanRows(view){
  if(s.private)return '';
  const d=lanState;
  let out=lanError?box(row('Devices','Network',lanError)):lanNotice?box(row('Tasks','Network',lanNotice)):'';
  if(!d)return out||row('Devices','Checking discovery…');
+ out+=schedulerRows(d,view);
  if(d.question)out+=box(row('Devices','Approval requested',d.question.label,
   netButton('yes','Approve',d.question.key)+netButton('no','Decline',d.question.key)));
  if(view==='Devices'){
@@ -226,7 +269,8 @@ function lanRows(view){
  if(view==='Tasks'&&d.recovery?.interrupted.length)out+=group('Interrupted tasks',d.recovery.interrupted.map(j=>
   row('Tasks',j.kind+' · '+new Date(j.started).toLocaleString(),j.peer,
    (['resources','monitor'].includes(j.kind)?netButton('retry','Retry check',j.id):'')+netButton('dismiss','Dismiss',j.id))).join(''));
- const jobs=d.jobs.filter(j=>j.session===(state.activeSession||'desktop')||j.session==='cli');
+ const jobs=d.jobs.filter(j=>(j.session===(state.activeSession||'desktop')||j.session==='cli')&&
+  (!d.scheduler||!['queued','waiting','running','reconnecting','expired'].includes(j.state)));
  if(view==='Tasks'&&d.limits){
   out+=group('Split inference',row('Tasks','SmolLM2 135M · two computers','Enter one connected name or ID and a short prompt above. Both PCs need the same F16 model. Check each PC under Models. Up to 64 new tokens.',netButton('split','Run split inference')));
   out+=group('Parallel word count',row('Tasks','Split with this computer','Enter one to four paired names or full IDs separated by commas in the target field. Review recipients before sharing text.',netButton('parallel','Split text')));
@@ -247,9 +291,13 @@ function networkPage(view){
  const controls='<div class="ops">'+btn('run:discovery','Start discovery','','soft')+netButton('inspect','Refresh')+btn('run:terminal','Terminal','','soft')+'</div>';
  const form=view==='Devices'?box(row('Settings','Start discovery on launch','Advertise this PC on the local network when Desktop opens. Enable only on trusted networks.',netButton('auto',s.autoDiscovery?'Enabled':'Disabled'))):
  box(row('Tasks','Send an approved task','Enter a device name, full LAN ID or auto. Auto uses queued work, latency and available memory.')+
- '<div style="display:grid;gap:10px;padding:14px"><input id="lanPeer" aria-label="Target computer" value="auto" maxlength="168"><textarea id="lanText" aria-label="Text for peer" maxlength="4096" placeholder="Only send text you want to share"></textarea><div class="ops">'+
+ '<div style="display:grid;gap:10px;padding:14px"><input id="lanPeer" aria-label="Target computer" value="auto" maxlength="168"><textarea id="lanText" aria-label="Text for peer" maxlength="4096" placeholder="Only send text you want to share"></textarea>'+
+ '<details><summary>Timing for resources, counts and model questions</summary><div style="display:grid;gap:10px;padding-top:12px">'+
+ '<label>Priority <select id="taskPriority"><option>normal</option><option>high</option><option>low</option></select></label>'+
+ '<label>Delay (seconds) <input id="taskDelay" type="number" min="0" max="86400" value="0"></label>'+
+ '<label>Start window after delay (seconds) <input id="taskWithin" type="number" min="1" max="86400" placeholder="No deadline"></label></div></details><div class="ops">'+
  netButton('resources','Resources')+netButton('text-stats','Count words')+netButton('generate','Ask peer model')+'</div><p>Peer inference requires an updated worker with local Qwen 0.5B or SmolLM2 135M. Only the typed prompt is shared.</p><h3>CPU byte-pair training</h3><p>Train on a chosen local file on each PC, then combine counts with a named peer. This does not modify LLM weights.</p><div class="ops">'+netButton('fit','Train from file')+netButton('predict','Predict next byte')+netButton('fl','Combine training counts')+'</div></div>');
- return controls+form+'<div id="lanLive">'+lanRows(view)+'</div>';
+ return controls+form+scheduleControls(view)+'<div id="lanLive">'+lanRows(view)+'</div>';
 }
 document.addEventListener('click',e=>{
  const b=e.target.closest('[data-net]');
@@ -321,6 +369,24 @@ document.addEventListener('click',e=>{
  if(['fl','predict'].includes(action)&&id==='auto')return toast('Choose a specific computer');
  const modal=$('#operatorConfirm');
  const opts={id,session:state.activeSession||'desktop'};
+ if(['resources','text-stats','generate'].includes(action)&&$('#taskPriority')){
+  const delay=Number($('#taskDelay').value),within=$('#taskWithin').value;
+  if(!$('#taskDelay').checkValidity()||!$('#taskWithin').checkValidity())return toast('Check delay and start window');
+  opts.priority=$('#taskPriority').value;
+  if(delay||within)opts.schedule={delay,...(within?{within:Number(within)}:{})};
+  if(opts.schedule||opts.priority!=='normal')id+=' · '+opts.priority+' priority · delay '+delay+'s'+(within?' · start within '+within+'s':'');
+ }
+ if(action.endsWith('Dispatch')){
+  delete opts.id;
+  if(action==='setDispatch'){
+   opts.concurrency=Number($('#outgoingSlots').value);
+   id='Limit outgoing work to '+opts.concurrency+' peers';
+  }else{
+   opts.paused=action==='holdDispatch';
+   id=opts.paused?'Pause queued work':'Resume queued work';
+  }
+  action='scheduler';
+ }
  if(action==='split'){
   const matches=lanState.peers.filter(p=>p.connected&&(p.id===id||p.name?.toLowerCase()===id.toLowerCase()));
   if(!id||id==='auto'||matches.length!==1)return toast('Choose one trusted connected computer');
@@ -333,7 +399,15 @@ document.addEventListener('click',e=>{
   if(new Set(opts.peers).size!==devices.length)return toast('Remove duplicate targets');
   id=opts.peers.join(', ');delete opts.id;
  }
- if(action.endsWith('Worker')){
+ if(action==='customWorker'){
+  const inputs=['#workerSlots','#workerReserve','#workerCpu'].map(sel=>$(sel));
+  if(inputs.some(el=>!el.value||!el.checkValidity()))return toast('Check worker limits');
+  const [slots,reserveMiB,maxCpu]=inputs.map(el=>Number(el.value));
+  const inference=$('#workerAI').checked;
+  opts.limits={slots,reserveMiB,maxCpu,inference};
+  id=slots+' slots · '+reserveMiB+' MiB reserve · '+(maxCpu===100?'CPU check off':'CPU threshold '+maxCpu+'%')+' · inference '+(inference?'on':'off');
+  action='worker-budget';delete opts.id;
+ }else if(action.endsWith('Worker')){
   const light=action==='lightWorker';
   opts.limits={slots:action==='pauseWorker'?0:action==='dualWorker'?2:1,reserveMiB:light?2048:512,inference:!light};
   id=opts.limits.slots+' slots, reserve '+opts.limits.reserveMiB+' MiB, inference '+(opts.limits.inference?'enabled':'disabled');
@@ -350,7 +424,7 @@ document.addEventListener('click',e=>{
  modal.returnValue='';modal.onclose=()=>{
   if(modal.returnValue!=='yes'||s.private)return;
   if(action==='auto'){s.autoDiscovery=true;save();center(page,true);return}
-  netSend(submit?'submit':['yes','no'].includes(action)?'answer':action,opts);
+  netSend(opts.schedule?'schedule':submit?'submit':['yes','no'].includes(action)?'answer':action,opts);
  };modal.showModal();
 });
 if(!boot.test)setInterval(()=>{
