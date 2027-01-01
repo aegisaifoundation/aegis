@@ -10,9 +10,12 @@ import { createHash, X509Certificate, randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import { generate } from 'selfsigned';
 import { PeerTasks } from './peerTasks.js';
+import { setTimeout as sleep } from 'node:timers/promises';
+import { checkSplit } from './split.js';
+import { registerGpu } from './gpu.js';
+import { registerProjects, projectAsk } from './projects.js';
+import { GpuTunnel, gpuProtocol } from './gpuTunnel.js';
 import { Training, merge, validate } from './training.js';
-const group = '239.255.98.89';
-const port = 9889;
 const idPattern = /^lan-[a-f0-9]{32}$/;
 const hash = (s) => createHash('sha256').update(s).digest('hex');
 const identity = (raw) => 'lan-' + hash(raw).slice(0, 32);
@@ -63,6 +66,12 @@ export async function control(root, action) {
 }
 // Recognize only explicit network requests. Unrelated chat stays with the current provider.
 export async function networkAsk(root, text, session) {
+    const local = await projectAsk(root, text, session, a => control(root, a));
+    if (local !== undefined)
+        return local;
+    return peerQuestion(root, text, session);
+}
+async function peerQuestion(root, text, session) {
     const q = text.trim().replace(/[?!.]+$/, '').replace(/^please\s+/i, '');
     const devices = /^(?:(?:which|what) (?:devices|computers|laptops) are connected|(?:show|list)(?: me)?(?: all)?(?: the)? connected (?:devices|computers|laptops))$/i.test(q);
     const jobs = /^(?:show|list)(?: my)? (?:network|remote|peer) tasks$/i.test(q);
@@ -94,7 +103,14 @@ export async function networkAsk(root, text, session) {
     }));
     return 'Requested approval. Ask “show my remote tasks” for results.\n' + answers.join('\n');
 }
-async function find(root) {
+async function find(root, gpuWorker, loopback = false) {
+    const group = loopback ? '239.255.98.90' : '239.255.98.89';
+    const port = loopback ? 9890 : 9889;
+    if (loopback && gpuWorker)
+        throw Error('GPU sharing is unavailable in local simulation.');
+    if (gpuWorker && !/^Vulkan\d{1,2}$/.test(gpuWorker))
+        throw Error('Specify a worker GPU such as Vulkan0.');
+    let leased, relay;
     const training = new Training(root);
     const file = credentials(root);
     fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
@@ -156,7 +172,7 @@ async function find(root) {
         else
             remembered.delete(id);
     }
-    const readInterfaces = () => Object.values(os.networkInterfaces())
+    const readInterfaces = () => loopback ? [] : Object.values(os.networkInterfaces())
         .flatMap((n) => n ?? [])
         .filter((n) => n.family === 'IPv4' && !n.internal && n.netmask !== '255.255.255.255');
     let interfaces = readInterfaces();
@@ -203,7 +219,7 @@ async function find(root) {
         return link.call(new MessageFactory(address(me)).createMessage({
             sourceEngine: 'terminal', targetNodeId: address(id), targetEngine: 'terminal',
             messageType: 'task', payload: request, ttlMs: 120000
-        }), ['generate', 'monitor'].includes(request.kind) ? 115000 : 70000);
+        }), ['generate', 'monitor', 'split'].includes(request.kind) ? 115000 : 70000);
     }, (id, data) => {
         const socket = connected.get(id);
         if (socket)
@@ -248,6 +264,23 @@ async function find(root) {
         return link.call(e, 220000);
     }
     async function terminal(s, id, topic, payload) {
+        if (topic === 'gpu-lease') {
+            if (!gpuWorker || question || leased || relay || typeof payload !== 'string' || !/^[a-f0-9-]{36}$/.test(payload))
+                throw Error('GPU sharing is off or busy');
+            const current = new GpuTunnel(payload, connected.get(id), id);
+            leased = current;
+            current.signal.addEventListener('abort', () => { leased = undefined; }, { once: true });
+            try {
+                await approve(s, id + ' requests native GPU access to ' + gpuWorker + ' for up to five minutes. Only approve a fully trusted PC. This can exhaust GPU memory and exposes the native runtime to the peer. Allow?');
+                tasks.reserveGpu(current.signal, current.close);
+                await current.worker(gpuWorker);
+                return { ready: true, port: server.address().port };
+            }
+            catch (e) {
+                current.close();
+                throw e;
+            }
+        }
         if (topic === 'task')
             return tasks.receive(id, payload, async (label, signal) => {
                 const busy = Boolean(question);
@@ -373,6 +406,8 @@ async function find(root) {
             }
             if (['task-running', 'task-sample', 'task-cancel'].includes(p.type))
                 tasks.event(id, p);
+            if (p.type === 'gpu-end' && leased?.owner === s && leased.id === p.id)
+                leased.close();
             if (p.type === 'probe' && typeof p.nonce === 'string' && p.nonce.length === 36)
                 send(s, { type: 'echo', nonce: p.nonce });
             if (p.type === 'echo') {
@@ -436,11 +471,57 @@ async function find(root) {
             });
         });
     }
-    async function execute({ op, id, message, kind, session, priority }) {
+    async function execute({ op, id, message, kind, session, priority, peers, limits, schedule, paused: hold, concurrency }) {
+        if (op === 'task-status')
+            return JSON.stringify(tasks.status());
+        if (op === 'scheduler')
+            return JSON.stringify(tasks.scheduler(hold, concurrency));
+        if (op === 'worker-budget' && limits)
+            return JSON.stringify(tasks.configure(limits));
+        if (op === 'gpu-close') {
+            if (relay && relay.id === id)
+                relay.close();
+            return 'Closed';
+        }
+        if (op === 'parallel' && peers && message)
+            return JSON.stringify(tasks.parallel(peers, message, session));
+        if (op === 'limits')
+            return JSON.stringify(tasks.configure(limits));
+        if (op === 'recovery')
+            return JSON.stringify(tasks.recovery());
+        if ((op === 'retry' || op === 'dismiss') && id)
+            return JSON.stringify(tasks.recover(id, op === 'dismiss'));
         if (id && !['answer', 'cancel'].includes(op))
             id = resolveDevice(id);
+        if (op === 'gpu-open' && id) {
+            const owner = connected.get(id), link = links.get(id);
+            if (!owner || !link || relay || leased || !tasks.allowGpu())
+                throw Error('Choose a connected peer and check GPU permissions.');
+            const current = new GpuTunnel(randomUUID(), owner, id);
+            relay = current;
+            current.signal.addEventListener('abort', () => {
+                relay = undefined;
+                if (owner.writable)
+                    send(owner, { type: 'gpu-end', id: current.id });
+            }, { once: true });
+            try {
+                const reply = await link.call(new MessageFactory(address(me)).createMessage({
+                    sourceEngine: 'terminal', targetNodeId: address(id), targetEngine: 'terminal', messageType: 'gpu-lease',
+                    payload: current.id, ttlMs: 110000
+                }), 105000);
+                if (!reply?.ready || !Number.isInteger(reply.port) || reply.port < 1 || reply.port > 65535)
+                    throw Error('Worker unavailable');
+                return JSON.stringify({ id: current.id, port: await current.relay(reply.port, { key, cert }) });
+            }
+            catch {
+                current.close();
+                throw Error('GPU unavailable. Check worker opt-in, approval and discovery.');
+            }
+        }
         if (op === 'events')
             return JSON.stringify(tasks.events());
+        if (op === 'schedule' && id && kind && schedule)
+            return JSON.stringify(tasks.submit(id, kind, message, session, priority, schedule));
         if (op === 'submit' && id && kind)
             return JSON.stringify(tasks.submit(id, kind, message, session, priority));
         if (op === 'cancel' && id)
@@ -449,7 +530,7 @@ async function find(root) {
             return JSON.stringify(tasks.list());
         if (op === 'inspect')
             return JSON.stringify({
-                me, profile: deviceName(root), jobs: tasks.list(), events: tasks.events().slice(0, 20), attached: !!kernel, interfaces: interfaces.length,
+                me, profile: deviceName(root), scheduler: tasks.status(), limits: tasks.configure(), recovery: tasks.recovery(), jobs: tasks.list(), events: tasks.events().slice(0, 20), attached: !!kernel, interfaces: interfaces.length,
                 question: question && { key: question.key, label: question.label },
                 peers: [...new Set([...nearby.keys(), ...connected.keys(), ...remembered])].map(key => ({
                     id: key, name: labels.get(key) ?? null, connected: connected.has(key), nearby: nearby.has(key), trusted: trusted.has(key),
@@ -614,6 +695,7 @@ async function find(root) {
         cert,
         minVersion: 'TLSv1.3',
         requestCert: true,
+        ALPNProtocols: [gpuProtocol],
         rejectUnauthorized: false,
         handshakeTimeout: 5000,
     }, (s) => {
@@ -622,6 +704,13 @@ async function find(root) {
         if (!raw)
             return s.destroy();
         const id = identity(raw);
+        if (s.alpnProtocol === gpuProtocol) {
+            if (leased && leased.peer === id && leased.owner === connected.get(id))
+                leased.accept(s);
+            else
+                s.destroy();
+            return;
+        }
         if (id === me || !nearby.has(id) || connected.has(id))
             return s.destroy();
         s.setTimeout(65000, () => s.destroy());
@@ -638,11 +727,12 @@ async function find(root) {
     try {
         ipc.listen(pipe(root));
         await once(ipc, 'listening');
-        server.listen(0, '0.0.0.0');
+        tasks.enableRecovery();
+        server.listen(0, loopback ? '127.0.0.1' : '0.0.0.0');
         await once(server, 'listening');
         udp.bind(port);
         await once(udp, 'listening');
-        udp.setMulticastTTL(1);
+        udp.setMulticastTTL(loopback ? 0 : 1);
         udp.setMulticastLoopback(true);
         const joined = new Set();
         function refreshInterfaces() {
@@ -769,6 +859,8 @@ async function find(root) {
     }
     finally {
         stopped = true;
+        leased?.close();
+        relay?.close();
         tasks.stop();
         input.close();
         for (const s of sockets)
@@ -782,6 +874,8 @@ async function find(root) {
     }
 }
 export function registerLan(program, runtime, root) {
+    registerGpu(program, action => control(root, action));
+    registerProjects(program, root, a => control(root, a));
     const train = new Training(root);
     const run = async (action) => {
         console.log(await control(root, action));
@@ -789,8 +883,10 @@ export function registerLan(program, runtime, root) {
     runtime
         .command('find')
         .command('node')
+        .option('--gpu-worker <device>', 'Offer a Vulkan GPU to fully trusted peers with per-job approval')
+        .option('--loopback', 'Simulate discovery between local workspaces only')
         .description('Advertise and accept LAN requests')
-        .action(() => find(root));
+        .action(opts => find(root, opts.gpuWorker, opts.loopback));
     program
         .command('connect <nodeId>')
         .description('Request approval from a nearby node')
@@ -814,7 +910,7 @@ export function registerLan(program, runtime, root) {
         const input = JSON.parse(fs.readFileSync(0, 'utf8'));
         if (typeof input.text !== 'string' || input.text.length > 4300 || typeof input.session !== 'string')
             throw Error('Invalid network question');
-        const message = await networkAsk(root, input.text, input.session);
+        const message = await peerQuestion(root, input.text, input.session);
         console.log(JSON.stringify({ message: message ?? null }));
     });
     lan.command('inspect').description('Show device IDs, connection state, approvals and latency').action(() => run({ op: 'inspect' }));
@@ -822,9 +918,58 @@ export function registerLan(program, runtime, root) {
     lan.command('forget <nodeId>').description('Revoke reconnection permission and close this connection').action(id => run({ op: 'forget', id }));
     lan.command('answer <request> <decision>').description('Answer a pending approval with yes or no').action((id, message) => run({ op: 'answer', id, message }));
     const task = program.command('task').description('Approved peer tasks');
-    task.command('run <peer> <kind>').description('Submit resources, monitor, text-stats or local Ollama generate to a peer ID or auto')
+    task.command('interrupted').description('List checks interrupted by a discovery crash').action(() => run({ op: 'recovery' }));
+    task.command('retry <id>').description('Resubmit an interrupted resource check to its original peer').action(id => run({ op: 'retry', id }));
+    task.command('dismiss <id>').description('Dismiss an interrupted task').action(id => run({ op: 'dismiss', id }));
+    task.command('doctor').description('Check local split inference dependencies and model integrity').action(async () => {
+        const result = await checkSplit();
+        console.log(result.message);
+        if (!result.ready)
+            process.exitCode = 1;
+    });
+    task.command('run <peer> <kind>').description('Run resources, monitor, text-stats, generate or split (SmolLM2 layers on a named peer)')
         .option('--text <text>').option('--session <id>').option('--priority <level>', 'high, normal or low', 'normal')
-        .action((id, kind, opts) => run({ op: 'submit', id, kind, message: opts.text, session: opts.session, priority: opts.priority }));
+        .option('--delay <seconds>', 'Wait before dispatch', Number)
+        .option('--within <seconds>', 'Expire if still queued this long after eligibility', Number)
+        .action((id, kind, opts) => {
+        const schedule = opts.delay === undefined && opts.within === undefined ? undefined : { delay: opts.delay, within: opts.within };
+        return run({ op: schedule ? 'schedule' : 'submit', id, kind, message: opts.text, session: opts.session, priority: opts.priority, schedule });
+    });
+    task.command('scheduler <mode>').description('Pause or resume outgoing dispatch, or set its concurrent peer limit')
+        .option('--concurrency <count>', '1 to 4 peers', Number)
+        .action((mode, opts) => {
+        if (!['pause', 'resume', 'limit'].includes(mode) || (mode === 'limit' && opts.concurrency === undefined))
+            throw Error('Use pause, resume or limit --concurrency 1..4.');
+        return run({ op: 'scheduler', paused: mode === 'limit' ? undefined : mode === 'pause', concurrency: opts.concurrency });
+    });
+    task.command('worker').description('View or replace incoming limits for this discovery session')
+        .option('--slots <n>', '0 to pause, up to 4 jobs', Number)
+        .option('--reserve <MiB>', 'Minimum free memory', Number)
+        .option('--cpu <percent>', 'Block new compute jobs at this CPU load, 100 disables', Number)
+        .option('--inference <mode>', 'on or off')
+        .action(async (opts) => {
+        if (!Object.keys(opts).length) {
+            console.log(JSON.stringify(JSON.parse(await control(root, { op: 'task-status' })).worker));
+            return;
+        }
+        if (opts.slots === undefined || opts.reserve === undefined || !['on', 'off'].includes(opts.inference))
+            throw Error('Specify --slots, --reserve and --inference on|off together.');
+        await run({ op: 'worker-budget', limits: { slots: opts.slots, reserveMiB: opts.reserve, inference: opts.inference === 'on', maxCpu: opts.cpu } });
+    });
+    task.command('status').description('Show scheduler, worker and peer samples without prompts or answers')
+        .action(() => run({ op: 'task-status' }));
+    task.command('watch').description('Stream local scheduler snapshots until Ctrl+C')
+        .option('--seconds <n>', 'Poll interval, 1 to 60', Number, 5)
+        .option('--count <n>', 'Stop after this many snapshots', Number)
+        .action(async ({ seconds, count }) => {
+        if (!Number.isInteger(seconds) || seconds < 1 || seconds > 60 || (count !== undefined && (!Number.isSafeInteger(count) || count < 1)))
+            throw Error('Choose an interval of 1–60 seconds and a positive count.');
+        for (let i = 0; count === undefined || i < count; i++) {
+            if (i)
+                await sleep(seconds * 1000);
+            await run({ op: 'task-status' });
+        }
+    });
     task.command('events').description('List recent local task transitions without task content').action(() => run({ op: 'events' }));
     task.command('list').description('Show progress and results in this discovery session').action(() => run({ op: 'jobs' }));
     task.command('cancel <job>').description('Cancel an outstanding peer task').action(id => run({ op: 'cancel', id }));

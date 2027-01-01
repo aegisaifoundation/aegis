@@ -6,6 +6,49 @@ import path from 'node:path';
 import {setImmediate, setTimeout as sleep} from 'node:timers/promises';
 import {PeerTasks} from '../apps/aegis-cli/dist/peerTasks.js';
 
+test('parallel tasks split at word boundaries, preflight targets and respect worker budgets',async()=>{
+ const received=[];
+ const worker=()=>new PeerTasks(import.meta.dirname,()=>[],new Map(),async()=>{},()=>{});
+ const workers={a:worker(),b:worker()};
+ const queue=new PeerTasks(import.meta.dirname,()=>['a','b'],new Map(),(id,req)=>{
+   received.push(req.text);return workers[id].receive('sender',req,async()=>{});
+ },()=>{});
+ assert.throws(()=>queue.parallel(['a','missing'],'one two'));
+ assert.throws(()=>queue.parallel(['a','a'],'one two'));
+ assert.equal(received.length,0);
+ const jobs=queue.parallel(['a','b'],'one two\nthree four five','demo');
+ await setImmediate();
+ assert.equal(jobs[0].batch,jobs[1].batch);
+ assert.deepEqual(received,['one','two three']);
+ assert.equal(jobs.at(-1).peer,'local');
+ assert.equal(jobs.reduce((n,j)=>n+j.result.words,0),5);
+ const pair=queue.parallel(['b'],'pair test');
+ await setImmediate();
+ assert.equal(pair.reduce((n,j)=>n+j.result.words,0),2);
+ workers.b.configure({slots:0,reserveMiB:0,inference:false});
+ const denied=queue.submit('b','resources');
+ await setImmediate();
+ assert.equal(denied.state,'declined');
+ assert.throws(()=>workers.b.configure({slots:500,reserveMiB:-1,inference:true}));
+});
+
+test('only automatic snapshots fail over and keep a single job ID',async()=>{
+ const calls=[];
+ const queue=new PeerTasks(import.meta.dirname,()=>['a','b'],new Map([['a',1],['b',20]]),async(peer,req)=>{
+  calls.push([peer,req.id]);
+  if(peer==='a')throw Error('Peer disconnected');
+  return {cpuCount:4};
+ },()=>{});
+ const job=queue.submit('auto','resources');
+ await setImmediate();
+ assert.deepEqual(calls,[['a',job.id],['b',job.id]]);
+ assert.equal(job.state,'completed');
+ const fixed=queue.submit('a','resources');
+ await setImmediate();
+ assert.equal(fixed.state,'failed');
+ assert.equal(calls.length,3);
+});
+
 test('only retry dropped read-only jobs, on the original peer, and respect lockdown',async t=>{
   const root=fs.mkdtempSync(path.join(os.tmpdir(),'peer-queue-'));
   t.after(()=>fs.rmSync(root,{recursive:true,force:true}));

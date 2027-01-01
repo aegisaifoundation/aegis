@@ -14,6 +14,7 @@ class InstallerTests(unittest.TestCase):
             with self.subTest(builder=builder):
                 included = runpy.run_path(str(builder))["included"]
                 for name in ("apps/desktop/index.html", "apps/aegis-cli/dist/index.js",
+                             "apps/aegis-cli/dist/split.js", "apps/aegis-cli/management/split_inference.py",
                              "packages/aegis-runtime/dist/daemon.js"):
                     self.assertTrue(included(name), name)
                 for name in ("apps/aegis-desktop/src/main.rs", "apps/aegis-desktop/ui/index.html",

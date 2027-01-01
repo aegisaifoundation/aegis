@@ -1,9 +1,15 @@
+import { type WorkerLimits, type Schedule } from './peerTasks.js';
 import type { Command } from 'commander';
 export declare function deviceName(root: string, value?: string): {
     hostname: string;
     name: string | null;
 };
 type Action = {
+    peers?: string[];
+    limits?: WorkerLimits;
+    schedule?: Schedule;
+    paused?: boolean;
+    concurrency?: number;
     priority?: string;
     kind?: string;
     session?: string;

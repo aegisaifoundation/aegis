@@ -2,10 +2,10 @@
 use serde_json::{json, Value};
 use std::{
     env, fs,
-    io::Write,
+    io::{BufRead, BufReader, Write},
     os::windows::process::CommandExt,
     path::PathBuf,
-    process::{Command, Stdio},
+    process::{Child, Command, Stdio},
 };
 use tao::{
     dpi::LogicalSize,
@@ -19,9 +19,27 @@ enum Msg {
     Input(Value),
     Reply(Value),
     Network(Value),
+    Chunk(Value),
 }
 
-fn bridge(input: &Value) -> Option<Value> {
+fn load_preferences(file: &std::path::Path) -> Option<Value> {
+    fs::read(file)
+        .ok()
+        .and_then(|b| serde_json::from_slice::<Value>(&b).ok())
+        .filter(Value::is_object)
+}
+fn save_preferences(file: &std::path::Path, value: &Value) -> std::io::Result<()> {
+    if !value.is_object() {
+        return Err(std::io::Error::other("Invalid preferences"));
+    }
+    if let Some(previous) = load_preferences(file) {
+        fs::write(file.with_extension("bak"), previous.to_string())?;
+    }
+    let temp = file.with_extension("tmp");
+    fs::write(&temp, value.to_string())?;
+    fs::rename(temp, file)
+}
+fn start_bridge(input: &Value) -> Option<Child> {
     let code = concat!(
         include_str!("../vendor/CoreClient.mjs"),
         "\n",
@@ -54,7 +72,21 @@ fn bridge(input: &Value) -> Option<Value> {
         .take()?
         .write_all(input.to_string().as_bytes())
         .ok()?;
-    serde_json::from_slice(&child.wait_with_output().ok()?.stdout).ok()
+    Some(child)
+}
+fn bridge(input: &Value) -> Option<Value> {
+    serde_json::from_slice(&start_bridge(input)?.wait_with_output().ok()?.stdout).ok()
+}
+fn read_chat(reader: impl BufRead, mut emit: impl FnMut(Value)) -> Option<Value> {
+    for line in reader.lines() {
+        let data: Value = serde_json::from_str(&line.ok()?).ok()?;
+        if data["delta"].is_string() {
+            emit(data);
+        } else {
+            return Some(data);
+        }
+    }
+    None
 }
 fn terminal(discovery: bool) -> std::io::Result<()> {
     let root = env::current_exe()?.parent().unwrap().to_path_buf();
@@ -122,9 +154,8 @@ fn main() {
     };
     fs::create_dir_all(&dir).unwrap();
     let prefs = dir.join("preferences.json");
-    let settings = fs::read(&prefs)
-        .ok()
-        .and_then(|b| serde_json::from_slice::<Value>(&b).ok())
+    let settings = load_preferences(&prefs)
+        .or_else(|| load_preferences(&prefs.with_extension("bak")))
         .unwrap_or(json!({}));
     let init =
         json!({"prefs":settings,"name":env::var("USERNAME").unwrap_or_default(),"test":test});
@@ -176,13 +207,20 @@ fn main() {
     }
     let mut busy = false;
     let mut network_busy = false;
+    let mut chat_child: Option<Child> = None;
+    let mut stopped = false;
     event_loop.run(move |event, _, control| {
         *control = ControlFlow::Wait;
         match event {
             Event::WindowEvent {
                 event: WindowEvent::CloseRequested,
                 ..
-            } => *control = ControlFlow::Exit,
+            } => {
+                if let Some(child) = chat_child.as_mut() {
+                    let _ = child.kill();
+                }
+                *control = ControlFlow::Exit
+            }
             Event::UserEvent(Msg::Input(v)) => match v["op"].as_str() {
                 Some("error") if test => {
                     let _ = fs::write(dir.join("failure.json"), v.to_string());
@@ -197,7 +235,7 @@ fn main() {
                     }
                 }
                 Some("save") if !test => {
-                    if fs::write(&prefs, v["prefs"].to_string()).is_err() {
+                    if save_preferences(&prefs, &v["prefs"]).is_err() {
                         let _ = view.evaluate_script("toast('Could not save preferences')");
                     }
                 }
@@ -210,7 +248,36 @@ fn main() {
                         let _ = sink.send_event(Msg::Network(result));
                     });
                 }
-                Some("status" | "chat" | "operate" | "cli" | "dashboard") if !test && !busy => {
+                Some("stopChat") if !test => {
+                    if let Some(child) = chat_child.as_mut() {
+                        stopped = child.kill().is_ok();
+                    }
+                }
+                Some("chat") if !test && !busy => {
+                    let mut input = v.clone();
+                    input["stream"] = json!(true);
+                    stopped = false;
+                    if let Some(mut child) = start_bridge(&input) {
+                        busy = true;
+                        let stream = child.stdout.take().expect("piped chat");
+                        chat_child = Some(child);
+                        let sink = proxy.clone();
+                        std::thread::spawn(move || {
+                            let reply = read_chat(BufReader::new(stream), |delta| {
+                                let _ = sink.send_event(Msg::Chunk(delta));
+                            })
+                            .unwrap_or(
+                                json!({"answer":"The response was interrupted. Try again."}),
+                            );
+                            let _ = sink.send_event(Msg::Reply(reply));
+                        });
+                    } else {
+                        let _ = view.evaluate_script(
+                            "receive({answer:'Could not start the Desktop chat bridge.'})",
+                        );
+                    }
+                }
+                Some("status" | "operate" | "cli" | "dashboard") if !test && !busy => {
                     busy = true;
                     let sink = proxy.clone();
                     std::thread::spawn(move || {
@@ -225,7 +292,18 @@ fn main() {
                 network_busy = false;
                 let _ = view.evaluate_script(&format!("networkReply({data})"));
             }
-            Event::UserEvent(Msg::Reply(data)) => {
+            Event::UserEvent(Msg::Chunk(data)) if !stopped => {
+                let _ = view.evaluate_script(&format!("receiveChunk({data})"));
+            }
+            Event::UserEvent(Msg::Reply(mut data)) => {
+                if let Some(mut child) = chat_child.take() {
+                    std::thread::spawn(move || {
+                        let _ = child.wait();
+                    });
+                    if stopped {
+                        data = json!({"stopped":true});
+                    }
+                }
                 busy = false;
                 let _ = view.evaluate_script(&format!("receive({data})"));
             }
@@ -237,6 +315,32 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn preferences_backup_survives_invalid_json() {
+        let file = env::temp_dir().join(format!("aegis-pref-{}.json", std::process::id()));
+        let first = json!({"efficient":true});
+        save_preferences(&file, &first).unwrap();
+        save_preferences(&file, &json!({"efficient":false})).unwrap();
+        fs::write(&file, "{").unwrap();
+        assert_eq!(
+            load_preferences(&file).or_else(|| load_preferences(&file.with_extension("bak"))),
+            Some(first)
+        );
+        fs::remove_file(&file).unwrap();
+        fs::remove_file(file.with_extension("bak")).unwrap();
+    }
+    #[test]
+    fn streaming_frames() {
+        let mut text = String::new();
+        let reply = read_chat(
+            &b"{\"delta\":\"hi\"}\n{\"delta\":\"!\"}\n{\"answer\":\"hi!\"}\n"[..],
+            |v| text.push_str(v["delta"].as_str().unwrap()),
+        )
+        .unwrap();
+        assert_eq!(text, "hi!");
+        assert_eq!(reply["answer"], text);
+        assert!(read_chat(&b"invalid\n"[..], |_| {}).is_none());
+    }
     use std::{
         io::{BufRead, BufReader},
         net::TcpListener,

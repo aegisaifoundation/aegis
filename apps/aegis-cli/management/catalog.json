@@ -371,6 +371,26 @@
     "description": "Initialize missing management folders without overwriting current settings",
     "usage": ""
   },
+  "library fetch": {
+    "description": "Download a public Hugging Face GGUF and verify its expected SHA-256",
+    "usage": "repo filename sha256"
+  },
+  "library import": {
+    "description": "Validate and copy a trusted standalone GGUF without changing active chat",
+    "usage": "file"
+  },
+  "library list": {
+    "description": "List imported model versions, sizes, architecture and quantization",
+    "usage": ""
+  },
+  "library pull": {
+    "description": "Ask local Ollama to download a model by tag",
+    "usage": "model"
+  },
+  "library quantize": {
+    "description": "Create a Q4_K_M, Q5_K_M or Q8_0 library version from a floating-point GGUF",
+    "usage": "[--format FORMAT] file"
+  },
   "lora attach": {
     "description": "Control a legacy desktop GGUF adapter, attach with --file NAME",
     "usage": "[--file FILE]"

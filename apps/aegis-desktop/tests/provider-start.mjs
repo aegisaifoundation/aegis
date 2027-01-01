@@ -1,0 +1,20 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const code=readFileSync('src/startup.mjs','utf8');
+const {ensureOllama}=await import('data:text/javascript,'+encodeURIComponent(code+'\nexport {ensureOllama}'));
+const config={providers:{'local/ollama':{model:'tiny'}}};
+let calls=0,launches=0;
+const probe=async()=>{
+ if(!calls++)throw Object.assign(Error(),{cause:{code:'ECONNREFUSED'}});
+ return Response.json({models:[{name:'tiny:latest'}]});
+};
+const test=(name,c=config)=>ensureOllama(name,c,probe,async()=>{launches++;return true});
+await test('local/gguf');
+await test('local/ollama',{providers:{'local/ollama':{host:'http://remote:11434'}}});
+assert.equal(calls,0);
+assert.equal(await test('local/ollama'),undefined);
+assert.equal(await test('local/ollama'),undefined);
+assert.equal(launches,1);
+config.providers['local/ollama'].model='missing';
+assert.match(await test('local/ollama'),/missing/);
+console.log('PASS local server start, warm reuse, missing model and custom endpoint');

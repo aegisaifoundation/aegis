@@ -1,12 +1,70 @@
 # AEGIS command reference
 
-This inventory covers the CLI in this checkout and the Windows installation checked against it. **306 command paths** are registered in the installed command tree. The source tree registers **306 paths** including the same peer and learning commands. Counts include aliases registered as separate commands and exclude help pages. Each row shows one invocation pattern. A command being registered does not guarantee that a model, peer, optional dependency or service is available.
+The source CLI lists **343 command paths** in this checkout. Installed versions may differ. Use `aegis commands` in the installation you want to check. Some commands require a model, peer, optional dependency or service.
 
 - **Existing** is a command available before the CLI expansion. **New** is a management command added in phases 0–10.
 - Use `aegis commands` for the live list, `aegis commands --json` for an inventory and `aegis GROUP --help` to browse a group. Some older Windows builds print a service-registration line before the JSON. In PowerShell use `aegis commands --json | Where-Object { $_.StartsWith('[{') } | ConvertFrom-Json`.
 - Replace values in angle brackets and uppercase placeholders. Square brackets mark optional arguments. Quote multi-word values. Most new commands return JSON. Use the individual command with `--help` before a change.
 - In the **Source** rows replace `aegis` with `node C:\aegis\apps\aegis-cli\dist\index.js`. The source checkout and installed app have separate models, settings and history. Use the installed command for the running desktop. Do not start a second daemon on the same port.
 - Use Python 3.11 or later for management. Set `AEGIS_PYTHON` to a compatible interpreter if necessary. ML operations depend on the packages shown by `aegis training doctor`. Sessions, providers, agent tool execution and profile selection require the running API.
+
+## Project memory, distributed analysis and workflows
+
+In Desktop, open **Control Center → Automations**. Enter a project name, open the project, then save a note or import a file. **Read** shows the full text. **Find sources** searches without a model. **Ask locally** can use Ollama. Private mode and disabling memory turn off the project panel. The standalone CLI and Desktop can use different workspaces. Use the matching CLI for the project.
+
+Try these commands in one workspace.
+
+```powershell
+aegis project add atlas "Launch is on June 15." --title Schedule --importance 4
+aegis agent chat "Remember in project atlas: Gokul owns the launch checklist."
+aegis project list atlas
+aegis project search atlas release
+aegis agent chat "Ask project atlas: When is the launch?"
+aegis project graph atlas
+aegis project plan atlas
+aegis project analyze atlas
+aegis workflow create atlas review --template review --min-docs 2
+aegis workflow run atlas review --approve
+aegis workflow history atlas
+```
+
+### Manage memory
+
+- `aegis project import atlas .\notes.md .\schedule.csv` copies explicitly selected UTF-8 Markdown, CSV and TXT files. Each import accepts up to 50 files, each up to 256 KiB. Projects hold up to 100 entries within a 15 MB serialized limit.
+- `aegis project read atlas ENTRY_ID` shows an entry. Use an ID from `project list`.
+- `aegis project add atlas "Launch is on July 1." --title Schedule --importance 5 --id ENTRY_ID` replaces it. Importance ranges from 1 to 5.
+- `aegis project forget atlas ENTRY_ID` removes the saved copy. The original document stays in place. Any change to entries clears the project's report history.
+- `aegis project ask atlas "Who owns the checklist?"` uses local Qwen 2.5 0.5B or SmolLM2 135M if available, with source excerpts. Check the excerpts before relying on a draft. Without a generator, Aegis shows matching evidence. Optional installed Ollama models `nomic-embed-text:latest` or `all-minilm:latest` rerank up to 32 candidates, including opening passages. No models are downloaded automatically.
+- CLI and Desktop chat also accept “Search project atlas for launch”, “Summarize project atlas”, “Compare documents in project atlas”, “Show plan for project atlas”, “Analyze project atlas” and “Show workflows in project atlas”. Chat analysis stays local.
+
+Names are case insensitive, start with a letter or digit and allow up to 48 ASCII letters, digits, underscores and hyphens. Only explicit saves enter project memory. Encrypted files live under `.aegis/projects` in the workspace. On Windows the key is under `%LOCALAPPDATA%\.aegis-project-keys` unless `AEGIS_PROJECT_KEYS` overrides the directory. Keep a separate protected backup of the key. Restoring to another workspace path requires matching the key to that path. Encryption does not protect against processes with access to your user account. Avoid typing sensitive notes into shell history.
+
+### Share analysis with trusted computers
+
+Start discovery on each computer using `aegis runtime find node`, pair them, and keep discovery running. In another terminal run `aegis lan inspect` for connected LAN IDs. Review `aegis project list atlas` and read each eligible entry. Replace REVISION and LAN_ID below with the actual values.
+
+```powershell
+aegis project analyze atlas --peers LAN_ID --revision REVISION --approve
+aegis project analyze atlas --peers LAN_ID --revision REVISION --approve --drafts
+```
+
+Select up to four space-separated IDs. Each assigned worker receives the **full text** of its assigned entries up to 4096 characters including any summary instruction. Workers must approve the requests. The default checks word counts locally against peer results and needs no model. The second example requests unverified summaries from supported worker models. Long entries and declined jobs use local extracts. Local comparison and report assembly stay on the initiating PC. A disconnected target at the initial check requires a new selection.
+
+### Automate local work
+
+```powershell
+aegis workflow create atlas digest --steps statistics,compare,summarize --trigger change --auto
+aegis workflow create atlas check --template lookup --query launch --trigger interval --minutes 60 --auto
+aegis workflow list atlas
+aegis workflow tick atlas
+aegis workflow watch atlas
+```
+
+- `watch` checks every 15 seconds until Ctrl+C. Keep it running for recurring jobs. `tick` checks once. Desktop's **Check schedule** also checks once.
+- Triggers are `manual` (default), `change` and `interval`. Templates are `brief`, `review` and `lookup`. Custom steps can include `statistics`, `search` (requires `--query`), `compare` and `summarize`. The scheduler runs only these local steps.
+- Without `--auto`, a due workflow waits for `aegis workflow run atlas NAME --approve`. Chat accepts “Run workflow digest in project atlas” for workflows that allow automatic runs.
+- Use `aegis workflow pause atlas NAME`, `aegis workflow resume atlas NAME` and `aegis workflow delete atlas NAME` to manage a workflow. Failed local steps back off and pause after three failures.
+- `aegis workflow show atlas REPORT_ID` reads a report from `workflow history`. The last 20 reports are retained for the current project revision, up to 120,000 characters each.
 
 ## Quick start
 
@@ -108,6 +166,51 @@ aegis agent ask "Show my remote tasks"
 
 The queue runs one job per device and at most four devices concurrently. Up to eight jobs can be outstanding. High, normal and low priorities apply to waiting jobs. Older tasks of the same priority go first. There are up to 100 local event records per discovery process. The dashboard and terminal also accept requests like “Check my second laptop's RAM” when exactly one other PC is connected. Remote checks still require approval and do not need an AI model.
 
+## Distributed scheduling and live monitoring
+
+Open **Tasks** in Desktop to set priority, delay and start window for a resource check, a word count or a model question. Confirm the target and text. **Outgoing scheduler** controls this PC's dispatch queue. Under **Devices → Custom worker limits**, set the incoming limits on the PC that will do the work.
+
+With discovery active and a paired device, try a short word count. Replace Office-PC with a connected device name or full ID.
+
+~~~powershell
+aegis task scheduler pause
+aegis task run Office-PC text-stats --text "two words" --priority high --delay 10 --within 120
+aegis task status
+aegis task scheduler limit --concurrency 2
+aegis task scheduler resume
+aegis task list
+~~~
+
+- The receiving computer still approves the job. The delay is in seconds. The start window counts from the end of the delay, including time paused. Expiry discards queued text before dispatch. An approval or task already underway keeps its existing timeout.
+- Omit both timing options for ordinary immediate submission. Delay accepts 0–86400 seconds and the optional window accepts 1–86400. Use `aegis task cancel JOB_ID` to remove a job.
+- Each eligible minute promotes a waiting job by one priority level, up to high. Concurrency is 1–4 peers, with one job per peer. Lowering it lets active work finish. Automatic selection considers current load, latency and recent samples at submission. Delayed text remains assigned to that peer.
+- Settings and pending text are held for the discovery session. Restarting discovery restores the defaults. Pending text is never automatically replayed after a restart.
+
+### Incoming limits
+
+Run these commands on the worker. The first displays the current settings. The second replaces them with an example budget. The third restores the default settings.
+
+~~~powershell
+aegis task worker
+aegis task worker --slots 2 --reserve 2048 --cpu 80 --inference off
+aegis task worker --slots 1 --reserve 512 --cpu 100 --inference on
+~~~
+
+Slots range from 0 (pause incoming work) to 4. Reserve is minimum free RAM in MiB. CPU values from 1 to 99 block new compute jobs at or above that percentage of total system load. The first sample takes about one second. A value of 100 disables CPU sampling for this check. These are admission checks. They do not impose a hard RAM or CPU cap on running processes. Approved monitoring can still run under load if a slot is available. Turning off inference also disables GPU sharing.
+
+### Monitoring
+
+~~~powershell
+aegis task run Office-PC monitor
+aegis task watch --seconds 5 --count 8
+~~~
+
+Approve monitoring on the worker to collect six samples over 30 seconds. Desktop refreshes visible task and device panels every five seconds. **Live resources** shows the CPU trend, memory and disk space, GPU readings when available, and the sample age. The last 12 readings per peer are held in memory for up to 32 peers. Readings at least two minutes old are marked stale and excluded from automatic placement.
+
+`task status` and `task watch` show local snapshots without session names, prompts or answers. Watching does not request new remote samples. Omit `--count` to watch until Ctrl+C. Choose an interval of 1–60 seconds.
+
+For a development test on one PC, run `node --test tests/scheduler-loopback.mjs` from the checkout. It starts two temporary workspaces using `aegis runtime find node --loopback`, checks pairing and approval, then closes both processes. Loopback mode excludes physical LAN discovery and GPU leasing.
+
 ## LAN and approved peer tasks
 
 Open Settings → Networking & APIs on both PCs and start discovery, or use the terminal instructions in [the LAN guide](LAN.md). Confirm the other computer’s ID before accepting. The optional Remember setting must be enabled on each computer. It only permits reconnection. Task approval and engine trust remain independent. The dashboard shows results in the session that requested them. Job history is temporary and the dashboard keeps the latest result per session in tab memory.
@@ -117,12 +220,94 @@ aegis lan inspect
 aegis lan remember PEER_ID
 aegis task run auto resources
 aegis task run PEER_ID text-stats --text "One small test" --session demo
+aegis task doctor
+aegis task run PEER_ID split --text "What is the capital of France?" --session demo
 aegis task list
 aegis task cancel JOB_ID
 aegis lan forget PEER_ID
 ~~~
 
 Automatic selection considers outstanding jobs, measured latency and recent approved free RAM readings. Choose a specific peer when sending private text. The text travels to the chosen device for counting. The receiver approves execution and sharing the counts. There is one retry on the same device after a dropped connection, with a fresh approval. Disconnect cancels pending work.
+
+### Split inference preview
+
+Both PCs must run the same updated discovery service. Use a trusted LAN. On each PC install the original F16 model with `ollama pull smollm2:135m`. The inference process reads the local model directly and checks its SHA-256. A different revision or quantization will fail the check. The Ollama server can be offline during generation.
+
+Use **Models → Check this PC** or `aegis task doctor` on both computers. The updated Windows installers include Python, NumPy and llama-cpp-python. For source builds only, use a Python 3.11+ environment with those libraries.
+
+```powershell
+aegis task doctor
+aegis runtime find node
+```
+
+Pair the computers and approve the connection. In **Tasks**, enter one connected device name or full LAN ID and a short prompt. Select **Run split inference**. Check the ID before confirming. The worker must approve each job. Use **Cancel** or `aegis task cancel JOB_ID` to stop. Use `aegis task list` for results. For the CLI, keep discovery open and submit from another terminal belonging to the same installation.
+
+The initiating PC runs blocks 0–7 and 23–29, tokenization and greedy decoding. The worker runs blocks 8–22. Both cache attention state only for that job. Intermediate activations travel in both directions and can reveal prompt or response content. The split request carries no conversation history or tool permissions. It never moves to a different worker automatically. Disconnects and worker timeouts end the job.
+
+This version runs on two CPUs with a 192-token input limit including the chat template, up to 64 generated tokens and a two-minute worker lease. It requires the pinned model on each PC. It does not pool GPU memory or split arbitrary GGUFs. **Ask peer model** still runs the entire prompt remotely.
+
+### GGUF files and GPU pooling
+
+Use a trusted standalone GGUF compatible with llama.cpp b13815. Windows setup bundles the Vulkan backend. Install a Vulkan-capable graphics driver on each participating PC. Models remain local to the initiating PC. Run `aegis gpu devices` to see available IDs and current free memory. An integrated GPU may use system RAM.
+
+```powershell
+aegis gpu devices
+aegis gpu run "D:\Models\custom.gguf" --devices Vulkan0,Vulkan1 --weights 1,2 --tokens 32 --prompt "The capital of France is"
+aegis gpu shard "D:\Models\custom.gguf" "D:\Models\new-shards" --size 1024
+```
+
+The shard command writes a new directory and keeps the original. Pass the first numbered shard to `gpu run`. The size in MB is a target. Large individual tensors can exceed it. File sharding is optional. Layer placement happens at load time, using the weights as proportions in device order. Loading can fail when a device lacks sufficient memory. The result shows measured model buffers, excluding KV cache and scratch buffers. Device memory remains separate.
+
+**Desktop** — Open Models → GPU inference. Find GPUs, enter a local GGUF path, device IDs, optional weights and a raw completion prompt. Leave the worker field blank to stay on this PC. This action does not change the default chat model.
+
+**Two computers** — Only share native GPU access with computers you fully control. A peer can send native compute requests and consume GPU memory. The coordinator shares model weights and intermediate data that can reveal prompts or responses. Do not enable sharing on public networks. The worker needs the new runtime and driver and does not need a copy of the GGUF.
+
+1. Start a fresh discovery session on the worker using `aegis runtime find node --gpu-worker Vulkan0` with the worker's device ID. Ordinary discovery leaves GPU sharing off.
+2. Start `aegis runtime find node` on the coordinator and pair the devices. Leave discovery running in both windows.
+3. In a second terminal on the coordinator, substitute the worker ID and local device ID below. Desktop accepts the full LAN ID in the GPU inference panel.
+
+```powershell
+aegis gpu run "D:\Models\custom.gguf" --devices Vulkan1 --peer PEER_ID --weights 2,1 --tokens 32 --prompt "The capital of France is"
+```
+
+4. Check the requesting identity on the worker and approve this job. The worker grants exclusive native GPU access for up to five minutes. Disconnect or stop discovery to revoke it. The job uses a loopback RPC server and a TLS relay pinned to the active pairing. Leave RPC ports closed on your firewall.
+
+For source builds set `AEGIS_LLAMA_DIR` to the extracted Windows x64 Vulkan release directory. The installer builders verify dependencies against `installer/inference-lock.json`. Set `AEGIS_RUNTIME_CACHE` to the directory containing those files for offline builds.
+
+### Resource planning, model library and crash recovery
+
+Open **Models → GPU inference → Preview local plan** to check a GGUF before loading. The planner estimates weight and overhead requirements from file sizes, including numbered shards. It considers the current free memory on each adapter and counts integrated graphics against system RAM. The estimate cannot guarantee that a model or its context will fit.
+
+```powershell
+aegis gpu plan "D:\Models\custom.gguf" --reserve 1024 --ram-reserve 1536 --max-temp 83
+aegis gpu run "D:\Models\custom.gguf" --devices auto --threads 2 --tokens 32 --prompt "The capital of France is"
+aegis gpu run "D:\Models\custom.gguf" --devices cpu --prompt "Hello"
+aegis gpu run "D:\Models\custom.gguf" --devices Vulkan0 --peer PEER_ID --fallback --prompt "Hello"
+```
+
+Auto is local only. It requests automatic layer fitting from llama.cpp and chooses one CPU thread on battery or at the configured NVIDIA temperature threshold. The battery and thermal checks are Windows preflight checks when sensors are available. The memory reserves are placement targets. Explicit Vulkan device lists keep manual placement. With `--fallback`, an unavailable GPU or disconnected peer can trigger one local CPU retry from the beginning. It never selects another peer.
+
+**Models → Model library** accepts trusted standalone GGUF files. Use **Import GGUF** or choose a download. Ollama must be running for a pull. Public Hugging Face GGUF downloads require the full SHA-256 from the publisher. Imported models use content hashes so different versions coexist and identical files share one entry. The active chat override stays unchanged. Choose **Use for inference** and optionally **Compare locally** for two sequential short completions. Compare the responses as well as the runtime and generation speed. Timings vary with caching and power state.
+
+```powershell
+aegis library import "D:\Models\custom.gguf"
+aegis library list
+aegis library pull smollm2:135m
+aegis library fetch OWNER/REPOSITORY MODEL.gguf EXPECTED_SHA256
+aegis library quantize LIBRARY_FILENAME --format Q4_K_M
+```
+
+Quantization accepts an imported floating-point original and writes a new version. Available presets are Q4_K_M, Q5_K_M and Q8_0. The backend can use different formats for individual tensors.
+
+**Settings → Automatic Core recovery** is off by default. When enabled, Desktop checks the agent, memory and API every 30 seconds while idle. After a second missed check it attempts recovery. Repeated failures or a foreign workspace pause retries. Disable it before manually stopping engines in another terminal. Desktop preserves a backup of its previous valid preferences.
+
+Discovery records a bounded journal of pending job IDs, peer IDs, kinds, priorities and start times. No prompts, responses or authorizations are persisted in that journal. After an unexpected discovery exit, restart discovery and reconnect. Open **Tasks → Interrupted tasks** or use the commands below. Retry is restricted to resource checks and monitors on the original peer, with new approval. Resubmit private inputs explicitly.
+
+```powershell
+aegis task interrupted
+aegis task retry JOB_ID
+aegis task dismiss JOB_ID
+```
 
 ## Backups, updates and permissions
 
@@ -544,7 +729,8 @@ aegis security audit
 | `aegis task cancel <job>` | New | Cancel an outstanding peer task |
 | `aegis task events` | New | List recent local task transitions without task content |
 | `aegis task list` | New | Show progress and results in this discovery session |
-| `aegis task run <peer> <kind> [--text <text>] [--session <id>] [--priority <level>]` | New | Submit resources or text-stats to a peer ID or auto |
+| `aegis task doctor` | New | Check split model integrity and local Python dependencies |
+| `aegis task run <peer> <kind> [--text <text>] [--session <id>] [--priority <level>]` | New | Submit resources, monitor, text-stats, generate or split. Split requires an explicit peer. |
 
 ### tool
 

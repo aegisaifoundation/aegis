@@ -162,6 +162,20 @@ if ($packaged) {
             }
             if ([IO.File]::Exists($destination)) {
                 if ([IO.File]::GetAttributes($destination) -band [IO.FileAttributes]::ReparsePoint) {throw 'Linked file in update destination.'}
+                # Keep explicitly enabled local GGUF dependencies on same-ABI updates.
+                # Preserve only the two known relative paths, never arbitrary import lines.
+                if ($relative -eq 'bundled\python\python313._pth') {
+                    $priorPaths = [IO.File]::ReadAllLines($destination)
+                    $newPaths = [IO.File]::ReadAllLines($file)
+                    foreach ($folder in 'gguf313deps','gguf313meta') {
+                        $dependency = [IO.DirectoryInfo]::new([IO.Path]::Combine([IO.Path]::GetDirectoryName($destination),$folder))
+                        if ($priorPaths -contains $folder -and $newPaths -notcontains $folder -and
+                            $dependency.Exists -and !($dependency.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+                            $newPaths += $folder
+                        }
+                    }
+                    [IO.File]::WriteAllLines($file,$newPaths,[Text.UTF8Encoding]::new($false))
+                }
                 if ([IO.FileInfo]::new($file).Length -eq [IO.FileInfo]::new($destination).Length -and
                     (Get-SetupDigest $file) -eq (Get-SetupDigest $destination)) { continue }
                 $saved = Join-Path $rollback $relative

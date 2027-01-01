@@ -13,6 +13,7 @@ import datasets
 import agents
 import capabilities
 import operations
+import library
 
 
 def main():

@@ -36,7 +36,7 @@ if (!process.argv.includes('--types')) {
   for (const file of ['integration/ApiLifecycle', 'integration/DaemonLifecycle', 'integration/SessionSwitching', 'recovery/RecoveryTests']) {
     check('tests/' + file + '.test.ts');
   }
-  for (const file of readdirSync('tests').filter(f => /^phase1.*\.test\.(mjs|py)$/.test(f))) check('tests/' + file);
+  for (const file of readdirSync('tests').filter(f => /^phase[12].*\.test\.(mjs|py)$/.test(f))) check('tests/' + file);
   console.log('Regression checks in', Math.round(performance.now() - start), 'ms');
 }
 

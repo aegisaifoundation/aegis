@@ -59,7 +59,12 @@ def add_python(archive: zipfile.ZipFile) -> None:
         raise ValueError("Embedded Python archive failed its SHA-256 check")
     with zipfile.ZipFile(source) as python:
         for item in python.namelist():
-            archive.writestr("bundled/python/" + item, python.read(item))
+            data = python.read(item)
+            if item == "python313._pth":
+                data += b"\naegis_inference\n"
+            archive.writestr("bundled/python/" + item, data)
+    import runpy
+    runpy.run_path(str(ROOT / "installer/inference_runtime.py"))["add_runtime"](archive)
 
 
 def main() -> None:
