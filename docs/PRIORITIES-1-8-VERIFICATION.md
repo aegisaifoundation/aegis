@@ -38,7 +38,7 @@ Local artifacts are in scratch/priorities18/installers.
 | setup.exe | 97160704 | 5ea5a21a7657930beb1f9b179e9323e0e5d22591091b1b5b6652c5a31bf41017 |
 | Aegis-Desktop-Setup-x64.exe | 97794048 | dce3a559db62d6317915cd1d6ba3dbd496c4357e3e4958ff0ca4c247d1c9318f |
 
-Each has an adjacent .sha256 and .json build manifest. They were built from the recorded source commit. These new artifacts have not been published to GitHub.
+Each has an adjacent .sha256 and .json build manifest. They were built from the recorded source commit. Release copies are available under the release directory on the test branch.
 
 ## Acceptance still to run
 
