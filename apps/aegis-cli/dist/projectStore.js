@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { createCipheriv, createDecipheriv, createHash, randomBytes, randomUUID } from 'node:crypto';
+import { requireAccess } from './access.js';
 export const digest = (s) => createHash('sha256').update(s).digest('hex');
 export function label(name) {
     if (typeof name !== 'string' || !/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,47}$/.test(name))
@@ -9,6 +10,9 @@ export function label(name) {
     return name.toLowerCase();
 }
 export function permission(root, ...tools) {
+    requireAccess(root, 'memory');
+    if (tools.includes('Automation'))
+        requireAccess(root, 'workflows');
     const file = path.join(root, '.aegis', 'management', 'permissions.json');
     if (!fs.existsSync(file))
         return;

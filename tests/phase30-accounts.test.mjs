@@ -1,0 +1,25 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import {account,device,initializeOwner,publicIssuer,issueApproval,trustIssuer,importApproval,requireAccess,cliCapability} from '../apps/aegis-cli/dist/access.js';
+test('administrator approval is device-bound, role-restricted and checked on every access',t=>{
+ const base=fs.mkdtempSync(path.join(os.tmpdir(),'aegis-accounts-'));t.after(()=>fs.rmSync(base,{recursive:true,force:true}));
+ process.env.AEGIS_ACCOUNT_HOME=path.join(base,'keys');
+ const owner=path.join(base,'owner'),client=path.join(base,'client'),other=path.join(base,'other');
+ assert.equal(account(owner).role,'operator');initializeOwner(owner,'Gokul');
+ const issuer=publicIssuer(owner),id=device(client).id;
+ const grant=issueApproval(owner,'Client One','client',id,2);
+ trustIssuer(client,issuer);importApproval(client,grant);
+ assert.equal(account(client).role,'client');requireAccess(client,'tasks');
+ assert.throws(()=>requireAccess(client,'packages'),/role/);
+ assert.throws(()=>requireAccess(client,'workflows'),/role/);
+ assert.throws(()=>trustIssuer(client,issuer),/role/);
+ trustIssuer(other,issuer);assert.throws(()=>importApproval(other,grant),/another device/);
+ assert.throws(()=>importApproval(client,{...grant,payload:grant.payload.replace('client','admin')}));
+ assert.equal(account(client).role,'client');
+ assert.equal(cliCapability('update',[]),'updates');
+ assert.equal(cliCapability('agent chat',[]),'chat');
+ assert.equal(cliCapability('runtime start',[]),'devices');
+});

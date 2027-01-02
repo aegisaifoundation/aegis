@@ -1,3 +1,138 @@
+let productPending=null,productAccount=null,packageReview=null,projectEdit='',projectEditPending='',projectEditProject='';
+const productPages=['Diagnostics','Updates','Account','Marketplace'];
+const productRead={Diagnostics:'diagnose',Updates:'updateStatus',Account:'accountStatus',Marketplace:'packageList'};
+function pageAccess(p){
+ if(!productAccount?.managed)return true;
+ const caps=productAccount.capabilities||[];
+ const cap={Automations:'memory',Memory:'memory',Devices:'devices',Engines:'devices',Skills:'packages',
+  Tools:'packages',Plugins:'packages',Functions:'packages',Training:'packages',Learning:'packages',Distributed:'devices',Marketplace:'packages'};
+ return !cap[p]||caps.includes(cap[p]);
+}
+function requestProduct(action,extra={}){
+ if(s.private||boot.test||lanBusy)return;
+ productPending={action,page,target:$('#productResult')?'#productResult':'#projectResult'};
+ const target=$(productPending.target);if(target)target.textContent='Working…';
+ netSend('product',{request:{action,...extra}});
+}
+function productPanel(p){
+ if(s.private)return box(row('Privacy','Hidden in shared screen mode'));
+ const grid='<div style="display:grid;gap:12px;padding:16px">';
+ const button=(a,t)=>netButton('prod-'+a,t);
+ let controls='';
+ if(p==='Diagnostics')controls='<p>Checks this workspace, discovery, pairing, Core and local models. Settings are unchanged.</p>'+
+  button('diagnose','Check connection')+button('models','Check model compatibility')+btn('Devices','Open devices');
+ if(p==='Updates')controls='<p>Stop active work and close Desktop before installing an update. The installer keeps local data and restores files if installation fails.</p>'+
+  '<select id="releaseChannel" aria-label="Update channel"><option value="test">Test builds</option><option value="main">Main releases</option></select>'+
+  '<div class="ops">'+button('channel','Save channel')+button('updateStatus','Installed build and history')+button('updateCheck','Check for updates')+'</div>'+
+  '<div class="ops">'+netButton('prod-updateInstall','Install update')+netButton('prod-updateRollback','Restore cached version')+'</div>';
+ if(p==='Account')controls='<p id="accountSummary">Check your account to see device ownership and available controls.</p>'+
+  '<input id="websiteEmail" type="email" autocomplete="username" aria-label="Website email" placeholder="Approved website email">'+
+  '<input id="websitePassword" type="password" autocomplete="current-password" aria-label="Website password" placeholder="Website password">'+
+  '<div class="ops">'+button('websiteLogin','Sign in')+button('websiteRefresh','Refresh approval')+button('websiteLogout','Sign out')+'</div>'+
+  button('accountStatus','Check account')+button('device','Device ID')+
+  '<input id="ownerName" aria-label="Administrator name" placeholder="Administrator name">'+button('accountInit','Create local administrator')+
+  '<div class="ops">'+button('accountIssuer','Export public approval key')+button('accountTrust','Provision administrator key')+button('accountImport','Import account approval')+'</div>'+
+  '<details><summary>Approve another device</summary><div style="display:grid;gap:10px;padding-top:12px">'+
+  '<input id="accountSubject" aria-label="Account name" placeholder="Account name">'+
+  '<input id="accountDevice" aria-label="Device ID" placeholder="Device ID from the other computer">'+
+  '<select id="accountRole" aria-label="Account role"><option>client</option><option>organizer</option><option>operator</option></select>'+
+  '<label>Valid for days <input id="accountDays" type="number" min="1" max="365" value="30"></label>'+
+  button('accountIssue','Save approval file')+'</div></details>'+
+  '<p>Use the email and password approved on the Aegis website. Legacy users should sign in on the website once before using Desktop. Device approval files also work offline.</p>';
+ if(p==='Marketplace')controls='<p>Install local .aeg files from a publisher you trust. Review signatures, permissions and dependencies before installing.</p>'+
+  '<div class="ops">'+button('packageList','Installed packages')+button('packagePreview','Choose and review .aeg')+button('packageInstall','Install reviewed package')+'</div><div id="packageRows"></div>';
+ return group(p,grid+controls+'<div id="productResult" role="status" style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:400px;overflow:auto"></div></div>');
+}
+function projectCare(){
+ const b=(a,t)=>netButton('prod-'+a,t);
+ return group('Backup and retention','<div style="display:grid;gap:10px;padding:16px">'+
+  '<input type="password" id="backupPassword" autocomplete="new-password" aria-label="Backup password" placeholder="Backup password · at least 12 characters">'+
+  '<div class="ops">'+b('backup','Encrypted backup')+b('restore','Restore into empty project')+b('export','Export plain notes')+'</div>'+
+  '<label>Keep notes for days <input type="number" id="retentionDays" min="1" max="36500" value="90"></label>'+
+  '<div class="ops">'+b('retentionPreview','Preview old notes')+b('retentionApply','Remove old notes')+'</div></div>')+
+  group('Background workflows','<div style="display:grid;gap:10px;padding:16px"><p>Registered projects are checked every 15 seconds. Login startup runs them when you sign into Windows.</p>'+
+  '<div class="ops">'+b('serviceStatus','Background status')+b('serviceEnable','Register project')+b('serviceDisable','Unregister project')+b('serviceStart','Start background runner')+
+  b('serviceStop','Stop and unregister all')+b('startupOn','Enable login startup')+b('startupOff','Disable login startup')+'</div></div>');
+}
+function productReply(data){
+ const pending=productPending;productPending=null;
+ if(!pending||s.private)return;
+ const result=data.result;
+ if(result?.capabilities){productAccount=result;paintAccount()}
+ if(result?.account){productAccount=result.account;paintAccount()}
+ const target=$(pending.target);
+ if(target&&pending.page===page){
+  target.textContent=data.error||(typeof result==='string'?result:JSON.stringify(result,null,2));
+  if(result?.checks)target.textContent=result.checks.map(c=>c.name+' · '+c.status+'\n'+c.detail+(c.fix?'\n'+c.fix:'')).join('\n\n');
+  if(pending.action==='packagePreview'&&result?.digest)packageReview=result;
+  if(pending.action==='packageList'&&Array.isArray(result)&&$('#packageRows')){
+   $('#packageRows').innerHTML=result.map(pkg=>row('Library',pkg.name,pkg.version+' · '+pkg.type+' · '+pkg.signatureStatus,
+    '<div class="ops">'+netButton('prod-packageVerify','Verify',pkg.id)+netButton('prod-packageRollback','Restore previous',pkg.id)+netButton('prod-packageRemove','Remove',pkg.id)+'</div>')).join('')||row('Library','No installed packages');
+  }
+  if(['backup','restore','export'].includes(pending.action)&&$('#backupPassword'))$('#backupPassword').value='';
+  if(pending.action==='websiteLogin'&&$('#websitePassword'))$('#websitePassword').value='';
+ }
+}
+function paintAccount(){
+ if(!productAccount)return;
+ if($('#accountSummary'))$('#accountSummary').textContent=productAccount.subject+' · '+productAccount.role+
+  (productAccount.expires?' · valid until '+new Date(productAccount.expires).toLocaleString():'');
+ for(const b of document.querySelectorAll('aside [data-act]')){
+  const p=b.dataset.act;if(groups&&Object.values(groups).flat().includes(p))b.disabled=!pageAccess(p);
+ }
+ if(productAccount?.managed)for(const b of document.querySelectorAll('[data-net]')){
+  const a=b.dataset.net,c=productAccount.capabilities||[];
+  if((/^pr-(create|run|pause|resume|delete|tick|miss)/.test(a)||/^prod-(service|startup)/.test(a))&&!c.includes('workflows'))b.disabled=true;
+  if(/^prod-package/.test(a)&&!c.includes('packages'))b.disabled=true;
+  if(/^prod-(accountInit|accountTrust|accountIssuer|accountIssue)/.test(a)&&!c.includes('administration'))b.disabled=true;
+ }
+}
+function productClick(action,id){
+ if(lanBusy||s.private)return;
+ let extra={},confirm='';
+ if(action==='updateInstall'||action==='updateRollback')return prepare('aegis update'+(action==='updateRollback'?' --rollback':''));
+ if(action==='channel'||action==='updateCheck')extra.channel=$('#releaseChannel').value;
+ if(action==='accountInit'){extra.name=$('#ownerName').value;confirm='Create a local administrator for this workspace?'}
+ if(action==='websiteLogin')extra={email:$('#websiteEmail').value,password:$('#websitePassword').value};
+ if(action==='accountTrust')confirm='Provision this workspace with the selected administrator public key?';
+ if(action==='accountIssue'){
+  extra={subject:$('#accountSubject').value,device:$('#accountDevice').value,role:$('#accountRole').value,days:Number($('#accountDays').value)};
+  confirm='Approve '+extra.subject+' as '+extra.role+' on device '+extra.device+'?';
+ }
+ if(action==='packageInstall'){
+  if(!packageReview)return toast('Choose and review a package first');
+  extra.digest=packageReview.digest;
+  confirm='Install '+packageReview.name+' '+packageReview.version+' with permissions '+packageReview.permissions.join(', ')+'?';
+ }
+ if(id){extra.id=id;if(['packageRemove','packageRollback'].includes(action))confirm=action+' '+id+'?'}
+ if(['backup','restore','export','serviceEnable','serviceDisable','retentionPreview','retentionApply'].includes(action)){
+  extra.project=$('#projectName').value.trim();
+  if(['backup','restore'].includes(action))extra.password=$('#backupPassword').value;
+  if(action==='restore')confirm='Restore notes into this empty project? Imported workflows will be paused.';
+  if(action==='export')confirm='Export unencrypted copies of this project’s notes?';
+  if(action.startsWith('retention')){
+   extra.days=Number($('#retentionDays').value);extra.apply=action==='retentionApply';
+   if(extra.apply)confirm='Remove notes older than '+extra.days+' days and clear derived reports?';
+   action='retention';
+  }
+  if(action==='serviceDisable'){action='serviceEnable';extra.enabled=false}
+  else if(action==='serviceEnable')extra.enabled=true;
+ }
+ if(action==='startupOn'||action==='startupOff'){
+  extra.enabled=action==='startupOn';action='serviceStartup';confirm=extra.enabled?'Run registered local workflows when Windows starts?':'Disable workflow startup at login?';
+ }
+ if(action==='serviceStop')confirm='Stop the background runner and unregister all projects?';
+ const execute=()=>{
+  if(action==='retention')return projectClick('retention','',extra);
+  requestProduct(action,extra);
+ };
+ if(!confirm)return execute();
+ const dialog=$('#operatorConfirm');
+ dialog.querySelector('h2').textContent='Review action';
+ dialog.querySelector('p').textContent=confirm;
+ dialog.returnValue='';dialog.onclose=()=>{if(dialog.returnValue==='yes'&&!s.private)execute()};
+ dialog.showModal();
+}
 let inline=false, state={}, pending=null, checking=false;
 const user=boot.name.split('_')[0]||'User',person=user[0].toUpperCase()+user.slice(1);
 let watchFailures=0,watchStatus='Checks the agent, memory and API every 30 seconds while Desktop is open.';
@@ -46,7 +181,7 @@ function projectPanel(){
  const grid='<div style="display:grid;gap:12px;padding:16px">';
  return group('Project memory',grid+
  '<input id="projectName" aria-label="Project name" maxlength="48" value="personal">'+
- '<div class="ops">'+netButton('pr-list','Open project')+netButton('pr-plan','Preview plan')+netButton('pr-graph','Shared topics')+'</div>'+
+ '<div class="ops">'+netButton('pr-list','Open project')+netButton('pr-plan','Preview plan')+netButton('pr-graph','Shared topics')+netButton('pr-index','Rebuild search index')+'</div>'+
  '<input id="noteTitle" aria-label="Note title" maxlength="128" placeholder="Note title">'+
  '<textarea id="noteText" rows="3" aria-label="Note or question" placeholder="Write a note or ask about this project"></textarea>'+
  '<div class="ops">'+netButton('pr-add','Save note')+netButton('pr-pick','Import file')+netButton('pr-search','Find sources')+netButton('pr-ask','Ask locally')+'</div>'+
@@ -64,28 +199,37 @@ function projectPanel(){
  '<label>Minimum entries <input type="number" id="flowMinimum" min="1" value="1"></label>'+
  '<label><input type="checkbox" id="flowAuto"> Allow automatic local runs without approval</label>'+
  '<div class="ops">'+netButton('pr-create','Create workflow')+netButton('pr-tick','Check schedule')+'</div>'+
- '<p>Check manually or keep <code>aegis workflow watch &lt;project&gt;</code> running in a terminal.</p></div><div id="projectFlows"></div>')+
- group('Recent reports','<div id="projectHistory"></div>');
+ '<p>Check manually or use Background workflows below to run registered projects.</p></div><div id="projectFlows"></div>')+
+ group('Recent reports','<div id="projectHistory"></div>')+projectCare();
 }
 function renderProject(data){
  const result=$('#projectResult');
- if(data.error||!data.list){result.textContent=data.error||'Project unavailable';return}
+ if(data.error||!data.list){projectEditPending='';result.textContent=data.error||'Project unavailable';return}
  if(data.project!==$('#projectName').value.trim()){result.textContent='Project changed. Open it again.';return}
  const {revision,entries,flows,history}=data.list;
  result.dataset.project=data.project;result.dataset.revision=revision;
  result.textContent=(data.result?.output??(typeof data.result==='string'?data.result:JSON.stringify(data.result,null,2)));
  result.scrollTop=0;
- $('#projectNotes').innerHTML=entries.map(e=>row('Memory',e.title,e.characters+' characters · '+(e.characters<=4096?'Eligible for sharing':'Local only'),netButton('pr-read','Read',e.id)+netButton('pr-forget','Forget',e.id))).join('')||row('Memory','No notes yet');
+ if(projectEditPending&&typeof data.result==='string'){
+  projectEdit=projectEditPending;projectEditPending='';projectEditProject=data.project;
+  $('#noteTitle').value=entries.find(e=>e.id===projectEdit)?.title||'Note';
+  $('#noteText').value=data.result;toast('Editing this saved note. Save note replaces its contents.');
+ }else if(data.result?.id){projectEdit=projectEditProject=''}
+ $('#projectNotes').innerHTML=entries.map(e=>row('Memory',e.title,e.characters+' characters · '+(e.characters<=4096?'Eligible for sharing':'Local only'),netButton('pr-read','Read',e.id)+netButton('pr-edit','Edit',e.id)+netButton('pr-forget','Forget',e.id))).join('')||row('Memory','No notes yet');
  $('#projectFlows').innerHTML=flows.map(f=>row('Tasks',f.name,[f.steps.join(' → '),f.query,f.trigger,f.paused?'Paused':f.approval?'Approval required':'Automatic'].filter(Boolean).join(' · '),
- '<div class="ops">'+(f.paused?netButton('pr-resume','Resume',f.name):netButton('pr-run','Run',f.name)+netButton('pr-pause','Pause',f.name))+netButton('pr-delete','Delete',f.name)+'</div>')).join('');
+ '<div class="ops">'+(f.paused?netButton('pr-resume','Resume',f.name):netButton('pr-run','Run',f.name)+netButton('pr-pause','Pause',f.name))+netButton('pr-delete','Delete',f.name)+netButton('pr-missOnce','Catch up once',f.name)+netButton('pr-missSkip','Skip missed',f.name)+'</div>')+
+ row('Tasks','Next check',f.trigger==='manual'?'Manual run':f.paused?'Paused':new Date(f.next).toLocaleString()+' · missed intervals '+(f.missed||'once'))).join('');
  $('#projectHistory').innerHTML=history.map(r=>row('Tasks',r.name,r.status+' · '+new Date(r.time).toLocaleString(),netButton('pr-show','View',r.id))).join('')||row('Tasks','No reports yet');
 }
-function projectClick(action,id){
+function projectClick(action,id,extra={}){
  if(!s.memory||s.private||boot.test)return;
  const project=$('#projectName').value.trim(),result=$('#projectResult');
- const request={project,action},text=$('#noteText').value;
+ const request={project,action,...extra},text=$('#noteText').value;
  let confirm='';
  if(action==='add')Object.assign(request,{title:$('#noteTitle').value,text});
+ if(action==='add'&&projectEdit&&projectEditProject===project)request.id=projectEdit;
+ if(action==='edit'){projectEditPending=id;request.action='read';request.id=id}
+ if(action==='missOnce'||action==='missSkip'){request.action='missed';request.policy=action==='missOnce'?'once':'skip'}
  if(['ask','search'].includes(action))request.query=text;
  if(action==='create')Object.assign(request,{name:$('#flowName').value,template:$('#flowTemplate').value,query:$('#flowQuery').value,
   trigger:$('#flowTrigger').value,minutes:+$('#flowMinutes').value,minDocs:+$('#flowMinimum').value,auto:$('#flowAuto').checked});
@@ -135,6 +279,11 @@ function gpuPanel(){
 let gpuPending='';
 function networkReply(data){
  lanBusy=false;
+ if(productPending){
+  productReply(data);
+  if(lanPending){const next=lanPending;lanPending='';netSend(next)}
+  return;
+ }
  if(s.private){projectBusy=false;lanState=localFiles=null;lanPending=gpuPending='';return}
  if(projectBusy){
   projectBusy=false;
@@ -261,7 +410,7 @@ function lanRows(view){
    const info=r?' · '+r.cpuCount+' CPUs · '+r.freeMiB+' MiB RAM free · '+r.diskFreeMiB+' MiB disk free'+
     (r.cpuLoad!=null?' · CPU '+r.cpuLoad+'%':'')+(r.gpuLoad!=null?' · GPU '+r.gpuLoad+'% · '+r.gpuFreeMiB+' MiB free':'')+' · requested '+new Date(sample.started).toLocaleTimeString():'';
    return row('Devices',p.name||'Computer',p.id+' · '+(p.connected?'Connected'+(p.latency!=null?' · '+p.latency+' ms':'')+info:p.nearby?'Nearby':'Offline'),
-    p.connected?'<div class="ops">'+netButton('resources','Refresh stats',p.id)+netButton('monitor','Monitor 30s',p.id)+netButton('disconnect','Disconnect',p.id)+'</div>':p.nearby?netButton('connect','Connect',p.id):'')+
+    p.connected?'<div class="ops">'+netButton('resources','Refresh stats',p.id)+netButton('capabilities','Check models',p.id)+netButton('monitor','Monitor 30s',p.id)+netButton('disconnect','Disconnect',p.id)+'</div>':p.nearby?netButton('connect','Connect',p.id):'')+
     (p.connected||p.remembered?row('Settings','Reconnect automatically','Both devices must remember each other.',netButton(p.remembered?'forget':'remember',p.remembered?'Forget':'Remember',p.id)):'');
   }).join('')||row('Devices','No nearby devices','Start discovery on the other computer.'));
  }
@@ -282,7 +431,8 @@ function lanRows(view){
   }
  }
  if(view==='Tasks')out+=group('Current session and CLI jobs',jobs.map(j=>row('Tasks',j.kind+' · '+j.state+' · '+j.progress+'%',j.peer+' · '+new Date(j.started).toLocaleTimeString()+
-  (j.result?' · '+JSON.stringify(j.result):''),['queued','waiting','running','reconnecting'].includes(j.state)?netButton('cancel','Cancel',j.id):'')).join('')||row('Tasks','No tasks yet'));
+  (j.error?' · '+j.error:'')+(j.result?' · '+JSON.stringify(j.result):''),['queued','waiting','running','reconnecting'].includes(j.state)?netButton('cancel','Cancel',j.id):
+   ['resources','monitor','capabilities'].includes(j.kind)?netButton('retry-check','Retry with approval',j.id):'')).join('')||row('Tasks','No tasks yet'));
  return out;
 }
 function networkPage(view){
@@ -295,7 +445,8 @@ function networkPage(view){
  '<details><summary>Timing for resources, counts and model questions</summary><div style="display:grid;gap:10px;padding-top:12px">'+
  '<label>Priority <select id="taskPriority"><option>normal</option><option>high</option><option>low</option></select></label>'+
  '<label>Delay (seconds) <input id="taskDelay" type="number" min="0" max="86400" value="0"></label>'+
- '<label>Start window after delay (seconds) <input id="taskWithin" type="number" min="1" max="86400" placeholder="No deadline"></label></div></details><div class="ops">'+
+ '<label>Start window after delay (seconds) <input id="taskWithin" type="number" min="1" max="86400" placeholder="No deadline"></label>'+
+ '<label>Run timeout (seconds) <input id="taskTimeout" type="number" min="5" max="300" placeholder="Default timeout"></label></div></details><div class="ops">'+
  netButton('resources','Resources')+netButton('text-stats','Count words')+netButton('generate','Ask peer model')+'</div><p>Peer inference requires an updated worker with local Qwen 0.5B or SmolLM2 135M. Only the typed prompt is shared.</p><h3>CPU byte-pair training</h3><p>Train on a chosen local file on each PC, then combine counts with a named peer. This does not modify LLM weights.</p><div class="ops">'+netButton('fit','Train from file')+netButton('predict','Predict next byte')+netButton('fl','Combine training counts')+'</div></div>');
  return controls+form+scheduleControls(view)+'<div id="lanLive">'+lanRows(view)+'</div>';
 }
@@ -306,6 +457,7 @@ document.addEventListener('click',e=>{
  if(action==='use')return prepare('aegis model use '+id);
  if(action==='fit')return prepare('aegis train start --file "REPLACE_WITH_LOCAL_TEXT_FILE"');
  if(lanBusy)return toast('Network request in progress');
+ if(action.startsWith('prod-'))return productClick(action.slice(5),b.dataset.key);
  if(action.startsWith('pr-'))return projectClick(action.slice(3),b.dataset.key);
  if(action==='chooseGpu'){
   $('#gpuFile').value=id;$('#gpuFile').focus();return;
@@ -363,7 +515,7 @@ document.addEventListener('click',e=>{
  if(action==='inspect')return netSend(action);
  if(action==='auto'&&s.autoDiscovery){s.autoDiscovery=false;save();return center(page,true)}
  const message=$('#lanText')?.value||'';
- const submit=['resources','monitor','text-stats','generate','split'].includes(action);
+ const submit=['resources','monitor','capabilities','text-stats','generate','split'].includes(action);
  const needsText=['text-stats','predict','generate','parallel','split'].includes(action);
  if(needsText&&!message.trim())return toast('Enter text first');
  if(['fl','predict'].includes(action)&&id==='auto')return toast('Choose a specific computer');
@@ -374,6 +526,8 @@ document.addEventListener('click',e=>{
   if(!$('#taskDelay').checkValidity()||!$('#taskWithin').checkValidity())return toast('Check delay and start window');
   opts.priority=$('#taskPriority').value;
   if(delay||within)opts.schedule={delay,...(within?{within:Number(within)}:{})};
+  const timeout=$('#taskTimeout').value;
+  if(timeout){if(!$('#taskTimeout').checkValidity())return toast('Check run timeout');opts.schedule={...opts.schedule,timeout:Number(timeout)}}
   if(opts.schedule||opts.priority!=='normal')id+=' · '+opts.priority+' priority · delay '+delay+'s'+(within?' · start within '+within+'s':'');
  }
  if(action.endsWith('Dispatch')){
@@ -431,13 +585,16 @@ if(!boot.test)setInterval(()=>{
  if(!document.hidden&&!s.private&&['Devices','Tasks'].includes(page)&&state.integrated)netSend('inspect');
 },5000);
 function panel(p){
+ queueMicrotask(paintAccount);
  const pc=state.local, retry=btn('refresh',checking?'Checking…':'Refresh');
  const core=row('Agent',statusText(),state.version?'Version '+state.version:'Start the installed Core and refresh.',!state.version&&state.integrated?btn('run:start','Start Core'):retry);
  const launch=(list)=>'<div class="ops">'+list.map(([action,label])=>btn('run:'+action,label,'','soft')).join('')+'</div>';
  const list=(key,kind=p)=>state[key]?.map((n,i)=>row(kind,s.private?kind+' '+(i+1):n)).join('')||row(kind,state[key]?'No entries':'Unavailable');
  const stub=t=>row(p,t,'Stub · Not connected in this build');
  let out='';
- if(operatorSections.includes(p))out=operatorPanel(p);else switch(p){
+ if(!pageAccess(p))out=box(row('Account','Unavailable for this role','Check Account for your current approval.',btn('Account','Open account')));
+ else if(productPages.includes(p))out=productPanel(p);
+ else if(operatorSections.includes(p))out=operatorPanel(p);else switch(p){
  case 'Commands':out=consolePanel();break;
  case 'Training':out=box(core)+launch([['doctor','Check dependencies'],['training','Models'],['jobs','Training history'],['gguf','GGUF files'],['dashboard','Training dashboard']])+sessionsPanel(true);break;
  case 'Tasks':out=networkPage(p);break;
@@ -452,7 +609,7 @@ function panel(p){
  case 'Library':out=box(core)+launch([['packages','Installed packages'],['stats','System tool'],['files','Workspace tool']])+group('Installed capabilities',operatorLinks(['Skills','Tools','Plugins','Functions']));break;
  case 'Activity':out=box(events.map(t=>row('Activity',t)).join('')||row('Activity','No events yet'));break;
  case 'Privacy':out=box(row('Privacy','Shared screen','Mask names and clear the visible chat. Core history is retained.',toggle('private','Shared screen'))+stub('Remote approvals'));break;
- case 'Settings':out=box(row('Agent','Automatic Core recovery','May restart stopped engines. Turn off during maintenance.',toggle('recovery','Automatic recovery'))+'<p id=watchStatus>'+esc(watchStatus)+'</p>'+row('Appearance','Appearance','Halo, Silk and motion',btn('Appearance','Customize'))+row('Privacy','Privacy','Screen sharing',btn('Privacy','Manage'))+row('Agent','Hide floating Agent on outside click','Ctrl + Space inside the app',toggle('hide','Auto hide'))+row('bell','Notifications','Desktop activity indicator',toggle('notify','Notifications'))+row('Home','Opening sequence','',btn('replay','Replay'))+stub('Website sign-in and updates'));break;
+ case 'Settings':out=box(row('Agent','Automatic Core recovery','May restart stopped engines. Turn off during maintenance.',toggle('recovery','Automatic recovery'))+'<p id=watchStatus>'+esc(watchStatus)+'</p>'+row('Appearance','Appearance','Halo, Silk and motion',btn('Appearance','Customize'))+row('Privacy','Privacy','Screen sharing',btn('Privacy','Manage'))+row('Agent','Hide floating Agent on outside click','Ctrl + Space inside the app',toggle('hide','Auto hide'))+row('bell','Notifications','Desktop activity indicator',toggle('notify','Notifications'))+row('Home','Opening sequence','',btn('replay','Replay'))+row('Account','Account and roles','Administrator approval and device ownership',btn('Account','Manage'))+row('Settings','Updates','Channels and cached restore',btn('Updates','Manage'))+row('Devices','Diagnostics','Connection and model checks',btn('Diagnostics','Check')));break;
  default:out=box(stub(stubs[p]||p));break;
  }
  return '<div class="between"><h2>'+esc(p)+'</h2>'+round('Home','close','Close Control Center')+'</div><p>Desktop · Local workspace</p>'+out;
@@ -529,6 +686,7 @@ function receive(data){
  const restore=data.activeSession&&data.activeSession!==state.activeSession;
  if(!data.version&&state.activeSession)data.activeSession=state.activeSession;
  state=data;checking=false;
+ if(data.account){productAccount=data.account;queueMicrotask(paintAccount)}
  if((switched||restore)&&!agent.hidden)chat();
  if(data.providerWarning&&!s.private)toast(data.providerWarning);
  events.unshift(statusText());events.length=Math.min(events.length,50);

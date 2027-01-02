@@ -72,6 +72,9 @@ def main() -> None:
     parser.add_argument("--output", type=Path, default=ROOT / "release" / "setup.exe")
     args = parser.parse_args()
     output = args.output.resolve()
+    import runpy
+    metadata = runpy.run_path(str(ROOT / "installer/build_metadata.py"))
+    info = metadata["build_info"](ROOT, "core")
     csc = Path(os.environ["WINDIR"]) / r"Microsoft.NET\Framework64\v4.0.30319\csc.exe"
     if not csc.is_file():
         parser.error("The Windows .NET Framework C# compiler is required.")
@@ -111,6 +114,7 @@ def main() -> None:
         lock = json.loads((work / "package-lock.json").read_text(encoding="utf8"))
         links = {k:v["resolved"] for k,v in lock["packages"].items() if v.get("link")}
         with zipfile.ZipFile(payload, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+            archive.writestr("build-info.json", json.dumps(info))
             add_python(archive)
             archive.write(node, "bundled/node.exe")
             archive.write(license_file, "bundled/node-LICENSE.txt")
@@ -133,6 +137,7 @@ def main() -> None:
             f"/resource:{payload},AEGIS.Setup.Payload.zip", str(ROOT / "installer" / "Setup.cs"),
         ], check=True)
         executable.replace(output)
+        metadata["publish_info"](output, info)
 
     print(f"Built {output} with {len(files)} payload files ({output.stat().st_size:,} bytes)")
 

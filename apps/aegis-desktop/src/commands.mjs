@@ -32,6 +32,11 @@ async function pickLocalFile(document){
 }
 async function networkRequest(input){
  try{
+  if(input.action==='product'){
+   const {control}=await lanModule();
+   const {desktopProduct}=await import(pathToFileURL(path.join(root,'apps/aegis-cli/dist/desktopProduct.js')).href);
+   return {network:true,product:true,result:await desktopProduct(root,workspace,a=>control(workspace,a),input.request)};
+  }
   if(input.action==='project'){
    const {control}=await lanModule();
    const {projectAction}=await import(pathToFileURL(path.join(root,'apps/aegis-cli/dist/projects.js')).href);
@@ -85,7 +90,7 @@ async function networkRequest(input){
   }
   const {control}=await lanModule();
   const {action:op,id,message,kind,session}=input;
-  if(!['inspect','answer','connect','disconnect','remember','forget','submit','cancel','predict','fl','parallel','limits','retry','dismiss','worker-budget','scheduler','schedule'].includes(op))
+  if(!['inspect','answer','connect','disconnect','remember','forget','submit','cancel','predict','fl','parallel','limits','retry','dismiss','worker-budget','scheduler','schedule','retry-check'].includes(op))
    throw Error('Unknown network action.');
   if(!['inspect','parallel','limits','scheduler','worker-budget'].includes(op) && (typeof id!=='string'||!id||id.length>80))throw Error('Choose a device or task.');
   if(message!==undefined && (typeof message!=='string'||message.length>4096))throw Error('Message too long.');

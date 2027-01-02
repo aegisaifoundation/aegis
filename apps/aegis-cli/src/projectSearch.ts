@@ -11,6 +11,31 @@ function terms(text:string){
 function excerpts(text:string){
  return text.split(/\n+|(?<=[.!?])\s+/u).flatMap(s=>s.trim().match(/.{1,500}/gu)||[]).filter(Boolean);
 }
+export function indexProject(store:ProjectStore){
+ return store.update(p=>{
+  const index:Record<string,string[]>=Object.create(null);
+  let count=0;
+  for(const e of p.entries)for(const word of new Set(terms(e.title+' '+e.text))){
+   if(word.length>128)continue;
+   if(!Object.hasOwn(index,word)){
+    if(count>=20000)continue;index[word]=[];count++;
+   }
+   index[word].push(e.id);
+  }
+  p.index={revision:p.revision,terms:index};
+  return {revision:p.revision,terms:Object.keys(index).length,entries:p.entries.length};
+ });
+}
+export function searchProject(store:ProjectStore,query:string){
+ const p=store.read();
+ if(!p.index||p.index.revision!==p.revision)return references(p.entries,query);
+ const wanted=terms(query);
+ if(wanted.some(t=>!Object.hasOwn(p.index!.terms,t)))return references(p.entries,query);
+ const ids=new Set(wanted.flatMap(t=>p.index!.terms[t]||[]));
+ // Terms excluded from the bounded index still use the full retrieval path.
+ const entries=ids.size?p.entries.filter(e=>ids.has(e.id)):p.entries;
+ return references(entries,query);
+}
 export function retrieve(entries:Entry[],query:string){
  const wanted=new Set(terms(query));
  if(!wanted.size||query.length>1000)throw Error('Enter a specific question of up to 1000 characters.');

@@ -1,10 +1,16 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 import { ProjectStore, addEntry, importFiles, label, permission } from './projectStore.js';
-import { references, answer, links, report } from './projectSearch.js';
+import { answer, links, report, indexProject, searchProject } from './projectSearch.js';
 import { define, runFlow, tick, planProject, analyze, templates } from './projectTasks.js';
+import { serviceStatus, serviceProject, configureStartup, launchService, stopService, runService } from './workflowService.js';
+import { backup, restore, retention, exportText } from './projectArchive.js';
+import { requireAccess } from './access.js';
 export async function projectAction(root, call, x) {
+    if (['create', 'run', 'tick', 'missed', 'pause', 'resume', 'delete'].includes(x.action))
+        requireAccess(root, 'workflows');
     const store = new ProjectStore(root, x.project);
     switch (x.action) {
+        case 'retention': return retention(store, x.days, x.apply === true);
         case 'list': {
             const { entries, revision, flows, history } = store.read();
             return { revision, entries: entries.map(({ text, ...e }) => ({ ...e, characters: text.length })), flows, history: history.map(({ output, ...r }) => r) };
@@ -25,7 +31,8 @@ export async function projectAction(root, call, x) {
             p.history = [];
             return 'Removed entry and cleared derived reports.';
         });
-        case 'search': return references(store.read().entries, x.query);
+        case 'search': return searchProject(store, x.query);
+        case 'index': return indexProject(store);
         case 'ask': return answer(store, x.query);
         case 'graph': return links(store.read().entries);
         case 'plan': return planProject(store);
@@ -40,6 +47,15 @@ export async function projectAction(root, call, x) {
         }
         case 'run': return runFlow(store, x.name, x.approve === true);
         case 'tick': return tick(store);
+        case 'missed': return store.update(p => {
+            if (!['once', 'skip'].includes(x.policy))
+                throw Error('Choose once or skip.');
+            const f = p.flows.find(f => f.name === label(x.name));
+            if (!f)
+                throw Error('Unknown workflow.');
+            f.missed = x.policy;
+            return f;
+        });
         case 'show': {
             const item = store.read().history.find(r => r.id === x.id);
             if (!item)
@@ -93,14 +109,34 @@ export async function projectAsk(root, text, session, call) {
 }
 export function registerProjects(program, root, call) {
     const project = program.command('project').description('Local project memory and approved peer analysis');
+    project.command('backup <project> <file>').description('Encrypted portable backup using AEGIS_BACKUP_PASSWORD')
+        .action(async (p, file) => console.log(JSON.stringify(await backup(new ProjectStore(root, p), file, process.env.AEGIS_BACKUP_PASSWORD || ''))));
+    project.command('restore <project> <file>').description('Restore into an empty project using AEGIS_BACKUP_PASSWORD')
+        .action(async (p, file) => console.log(JSON.stringify(await restore(new ProjectStore(root, p), file, process.env.AEGIS_BACKUP_PASSWORD || ''))));
+    project.command('export <project> <file>').description('Export plain JSON notes to a new file')
+        .action((p, file) => console.log(JSON.stringify(exportText(new ProjectStore(root, p), file))));
+    project.command('retention <project>').option('--days <days>', 'Preview entries older than this', Number, 90).option('--apply')
+        .action((p, o) => console.log(JSON.stringify(retention(new ProjectStore(root, p), o.days, o.apply))));
     const flow = program.command('workflow').description('Local project automations');
+    const service = flow.command('service').description('Background local workflows');
+    service.command('status').action(() => console.log(JSON.stringify(serviceStatus(root))));
+    service.command('enable <project>').action(p => console.log(JSON.stringify(serviceProject(root, p, true))));
+    service.command('disable <project>').action(p => console.log(JSON.stringify(serviceProject(root, p, false))));
+    service.command('startup <mode>').action(mode => {
+        if (!['on', 'off'].includes(mode))
+            throw Error('Choose on or off.');
+        console.log(JSON.stringify(configureStartup(root, mode === 'on')));
+    });
+    service.command('start').action(() => console.log(JSON.stringify(launchService(root))));
+    service.command('stop').action(() => console.log(JSON.stringify(stopService(root))));
+    service.command('run').action(() => runService(root));
     async function execute(action, project, options = {}) {
         console.log(format(await projectAction(root, call, { ...options, project, action })));
     }
     project.command('add <project> <text>').option('--title <name>').option('--importance <number>', '1 to 5', Number)
         .option('--id <id>', 'Replace an existing entry').action((p, text, o) => execute('add', p, { ...o, text }));
     project.command('import <project> <files...>').action((p, files) => { console.log(format(importFiles(new ProjectStore(root, p), files))); });
-    for (const cmd of ['list', 'graph', 'plan'])
+    for (const cmd of ['list', 'graph', 'plan', 'index'])
         project.command(cmd + ' <project>').action(p => execute(cmd, p));
     for (const cmd of ['search', 'ask'])
         project.command(cmd + ' <project> <query>').action((p, query) => execute(cmd, p, { query }));
@@ -115,6 +151,7 @@ export function registerProjects(program, root, call) {
         .option('--min-docs <n>', 'Minimum entries', Number).option('--auto', 'Allow local execution without approval')
         .action((p, name, o) => execute('create', p, { ...o, name }));
     flow.command('run <project> <name>').option('--approve').action((p, name, o) => execute('run', p, { name, ...o }));
+    flow.command('missed <project> <name> <policy>').action((p, name, policy) => execute('missed', p, { name, policy }));
     for (const cmd of ['pause', 'resume', 'delete'])
         flow.command(cmd + ' <project> <name>').action((p, name) => execute(cmd, p, { name }));
     for (const cmd of ['list', 'history'])

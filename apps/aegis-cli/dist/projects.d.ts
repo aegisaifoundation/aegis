@@ -5,6 +5,10 @@ export declare function projectAction(root: string, call: Call, x: Record<string
     id: string;
     duplicate: boolean;
 } | {
+    revision: number;
+    terms: number;
+    entries: number;
+} | {
     from: string;
     to: string;
     topics: string[];
@@ -17,6 +21,16 @@ export declare function projectAction(root: string, call: Call, x: Record<string
     steps: string[];
     candidates: number;
     localOnly: number;
+} | {
+    removed: number;
+    days: number;
+} | {
+    candidates: {
+        id: string;
+        title: string;
+        updated: number;
+    }[];
+    days: number;
 } | {
     revision: number;
     entries: {
@@ -33,7 +47,7 @@ export declare function projectAction(root: string, call: Call, x: Record<string
         name: string;
         time: number;
         revision: number;
-        status: "completed" | "failed";
+        status: "completed" | "failed" | "skipped";
     }[];
 } | undefined>;
 export declare function projectAsk(root: string, text: string, session: string, call: Call): Promise<string | undefined>;

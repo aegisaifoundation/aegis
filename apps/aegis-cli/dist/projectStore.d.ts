@@ -19,6 +19,7 @@ export type Workflow = {
     revision: number;
     next: number;
     failures: number;
+    missed?: 'once' | 'skip';
 };
 export type Report = {
     id: string;
@@ -26,13 +27,17 @@ export type Report = {
     time: number;
     revision: number;
     output: string;
-    status: 'completed' | 'failed';
+    status: 'completed' | 'failed' | 'skipped';
 };
 export type Project = {
     entries: Entry[];
     revision: number;
     flows: Workflow[];
     history: Report[];
+    index?: {
+        revision: number;
+        terms: Record<string, string[]>;
+    };
 };
 export declare const digest: (s: string) => string;
 export declare function label(name: string): string;

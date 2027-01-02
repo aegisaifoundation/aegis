@@ -1,6 +1,8 @@
 # AEGIS command reference
 
-The source CLI lists **343 command paths** in this checkout. Installed versions may differ. Use `aegis commands` in the installation you want to check. Some commands require a model, peer, optional dependency or service.
+The source CLI lists **377 command paths** in this checkout. Installed versions may differ. Use `aegis commands` in the installation you want to check. Some commands require a model, peer, optional dependency or service.
+
+The [product controls guide](PRIORITIES-1-8.md) covers update channels, rollback, diagnostics, deadlines, background workflows, backups, package review and account roles.
 
 - **Existing** is a command available before the CLI expansion. **New** is a management command added in phases 0–10.
 - Use `aegis commands` for the live list, `aegis commands --json` for an inventory and `aegis GROUP --help` to browse a group. Some older Windows builds print a service-registration line before the JSON. In PowerShell use `aegis commands --json | Where-Object { $_.StartsWith('[{') } | ConvertFrom-Json`.

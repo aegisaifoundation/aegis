@@ -16,7 +16,9 @@ test('two isolated discovery processes schedule, approve, monitor and decline jo
  const code=['vendor/CoreClient.mjs','src/operator.mjs','src/commands.mjs','src/startup.mjs','src/bridge.mjs']
   .map(file=>fs.readFileSync(path.join('apps/aegis-desktop',file),'utf8')).join('\n');
  const processes=[];
+ const logs=[];
  t.after(async()=>{
+  t.diagnostic(logs.map(read=>read().slice(-2500)).join('\n'));
   await Promise.all(processes.map(async child=>{
    if(child.exitCode===null&&child.signalCode===null){
     const closed=once(child,'close');child.kill();await closed;
@@ -45,6 +47,7 @@ test('two isolated discovery processes schedule, approve, monitor and decline jo
   const child=spawn(process.execPath,[cli,'runtime','find','node','--loopback'],{env,windowsHide:true});
   processes.push(child);
   let output='';
+  logs.push(()=>name+' '+output);
   for(const pipe of [child.stdout,child.stderr])pipe.on('data',s=>output+=s);
   const get=async(op,options={})=>{
    const reply=await control(root,{op,...options});
@@ -68,7 +71,9 @@ test('two isolated discovery processes schedule, approve, monitor and decline jo
  }
  const a=launch('a'),b=launch('b');
  const {me:bid}=await b.until('inspect',v=>v.me);
+ const {me:aid}=await a.until('inspect',v=>v.me);
  await a.until('inspect',v=>v.peers.some(p=>p.id===bid&&p.nearby));
+ await b.until('inspect',v=>v.peers.some(p=>p.id===aid&&p.nearby));
  await Promise.all([a.get('connect',{id:bid}),b.approve()]);
  await a.until('inspect',v=>v.peers.some(p=>p.id===bid&&p.connected));
  assert.equal((await a.run('scheduler','pause','--concurrency','1')).paused,true);
@@ -89,6 +94,17 @@ test('two isolated discovery processes schedule, approve, monitor and decline jo
  assert.equal(end.peers.find(p=>p.id===bid).samples.length,6);
  const desktop=await a.desktop('inspect');
  assert.equal(desktop.snapshot.scheduler.peers.find(p=>p.id===bid).samples.length,6);
+ const capabilities=await a.run('run',bid,'capabilities');
+ await b.approve();
+ const checked=await a.until('jobs',jobs=>jobs.some(j=>j.id===capabilities.id&&j.state==='completed'));
+ assert.ok(Array.isArray(JSON.parse(checked.find(j=>j.id===capabilities.id).result.models)));
+ const deadline=await a.run('run',bid,'resources','--timeout','5');
+ const timed=await a.until('jobs',jobs=>jobs.some(j=>j.id===deadline.id&&j.state==='failed'));
+ assert.match(timed.find(j=>j.id===deadline.id).error,/deadline/);
+ await b.until('inspect',s=>!s.question);
+ const retried=await a.run('retry-check',deadline.id);
+ await b.approve();
+ await a.until('jobs',jobs=>jobs.some(j=>j.id===retried.id&&j.state==='completed'));
  await b.desktop('worker-budget',{limits:{slots:2,reserveMiB:1024,maxCpu:90,inference:false}});
  assert.equal((await b.run('worker')).maxCpu,90);
  assert.equal((await b.run('worker','--slots','0','--reserve','512','--inference','off')).slots,0);

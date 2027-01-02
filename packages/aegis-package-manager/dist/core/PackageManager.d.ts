@@ -8,6 +8,18 @@ export declare class PackageManager {
     private cacheManager;
     private repositories;
     constructor(configPath: string, enginesDir: string);
+    previewPackage(source: string): Promise<{
+        id: string;
+        name: string;
+        type: import("../types/Manifest.js").PackageType;
+        version: string;
+        permissions: string[];
+        dependencies: Record<string, string>;
+        signed: boolean;
+        path: string;
+        replaces: string | null;
+    }>;
+    rollbackPackage(id: string): Promise<string>;
     installPackage(packagePathOrId: string, options?: {
         version?: string;
         repoId?: string;

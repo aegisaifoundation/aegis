@@ -6,6 +6,7 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { SplitProcess, splitModel, hint } from './split.js';
+import { requireAccess } from './access.js';
 const compute = ['generate', 'split', 'text-stats'];
 function sample(result) {
     const metric = (key, max = Number.MAX_SAFE_INTEGER) => {
@@ -16,6 +17,7 @@ function sample(result) {
         gpuLoad: metric('gpuLoad', 100), gpuFreeMiB: metric('gpuFreeMiB') };
 }
 const tools = new Map([['resources', 'SystemTool'], ['monitor', 'SystemTool'], ['text-stats', 'TextStats'], ['generate', 'LocalInference']]);
+tools.set('capabilities', 'SystemTool');
 tools.set('split', 'LocalInference');
 // Never let the sender supply a URL, model name, system prompt, files or tools.
 async function generate(text, signal) {
@@ -46,6 +48,12 @@ function cpuTimes() {
     }), { idle: 0, total: 0 });
 }
 function allowed(root, kind) {
+    try {
+        requireAccess(root, 'tasks');
+    }
+    catch {
+        return false;
+    }
     const file = path.join(root, '.aegis', 'management', 'permissions.json');
     try {
         const policy = JSON.parse(fs.readFileSync(file, 'utf8'));
@@ -225,7 +233,7 @@ export class PeerTasks {
                     !this.gpuRelease && this.incoming.size < this.limits.slots && allowed(this.root, 'text-stats') },
             peers: this.peers().map(id => ({ id, latency: this.latency.get(id) ?? null,
                 pending: jobs.filter(j => j.peer === id && active(j)).length, samples: this.samples.get(id) ?? [] })),
-            jobs: jobs.map(({ id, peer, kind, priority, state, started, readyAt, expiresAt, dispatched, finished, progress }) => ({ id, peer, kind, priority, state, started, readyAt, expiresAt, dispatched, finished, progress })) };
+            jobs: jobs.map(({ id, peer, kind, priority, state, started, readyAt, expiresAt, dispatched, finished, progress, error, attempt, timeout }) => ({ id, peer, kind, priority, state, started, readyAt, expiresAt, dispatched, finished, progress, error, attempt, timeout })) };
     }
     drain() {
         clearTimeout(this.wake);
@@ -292,6 +300,12 @@ export class PeerTasks {
         this.notify = notify;
     }
     list() { return [...this.jobs.values()].reverse(); }
+    retryCheck(id) {
+        const job = this.jobs.get(id);
+        if (!job || active(job) || !['resources', 'monitor', 'capabilities'].includes(job.kind))
+            throw Error('Only finished resource, monitor or capability checks can be retried without new text.');
+        return this.submit(job.peer, job.kind, '', job.session, job.priority, job.timeout ? { timeout: job.timeout } : {});
+    }
     parallel(ids, text, session = 'cli') {
         const peers = this.peers();
         if (!Array.isArray(ids) || ids.length < 1 || ids.length > 4 || new Set(ids).size !== ids.length ||
@@ -320,13 +334,15 @@ export class PeerTasks {
     }
     check(kind, text) {
         if (!tools.has(kind) || typeof text !== 'string' || text.length > 4096 ||
-            (['resources', 'monitor'].includes(kind) ? text !== '' : !text.trim()))
-            throw new Error('Use resources, monitor, text-stats, split or generate with 1–4096 characters.');
+            (['resources', 'monitor', 'capabilities'].includes(kind) ? text !== '' : !text.trim()))
+            throw new Error('Use resources, monitor, capabilities, text-stats, split or generate with 1–4096 characters.');
         if (!allowed(this.root, kind))
             throw new Error('Task denied by local tool policy.');
     }
     submit(peer, kind, text = '', session = 'cli', priority = 'normal', schedule = {}) {
-        const { delay = 0, within } = schedule;
+        const { delay = 0, within, timeout } = schedule;
+        if (timeout !== undefined && (!Number.isInteger(timeout) || timeout < 5 || timeout > 300))
+            throw Error('Use a task timeout of 5–300 seconds.');
         if (!Number.isInteger(delay) || delay < 0 || delay > 86400 ||
             (within !== undefined && (!Number.isInteger(within) || within < 1 || within > 86400)))
             throw Error('Use a delay of 0–86400 seconds and a start window of 1–86400 seconds.');
@@ -355,11 +371,18 @@ export class PeerTasks {
         }
         if (!peers.includes(peer))
             throw new Error('Connect to a peer first.');
+        if (kind === 'generate') {
+            const known = this.list().find(j => j.peer === peer && j.kind === 'capabilities' && j.state === 'completed' && Date.now() - (j.finished ?? j.started) < 120000);
+            if (known && !String(known.result?.supported).split(',').includes('generate'))
+                throw Error('Worker reported no enabled supported model. Refresh capabilities after changing models or worker limits.');
+        }
         if (this.list().filter(active).length >= 8)
             throw new Error('Wait for pending tasks.');
         if (this.jobs.size >= 32)
             this.jobs.delete(this.list().reverse().find(j => !active(j)).id);
         const job = { id: randomUUID(), peer, kind, session, priority, state: 'queued', started: Date.now(), attempt: 1, progress: 0 };
+        if (timeout !== undefined)
+            job.timeout = timeout;
         if (delay)
             job.readyAt = job.started + delay * 1000;
         if (within !== undefined)
@@ -417,15 +440,43 @@ export class PeerTasks {
     }
     async run(job, text) {
         const { peer, id, kind } = job;
+        let timer;
+        const controller = new AbortController();
+        if (kind !== 'split')
+            this.outgoing.set(id, controller);
+        const cancelled = new Promise((_, reject) => controller.signal.addEventListener('abort', () => reject(controller.signal.reason instanceof Error ? controller.signal.reason : Error('Task cancelled.')), { once: true }));
+        const deadline = new Promise((_, reject) => {
+            timer = setTimeout(() => {
+                if (!active(job)) {
+                    reject(Error('Task ended.'));
+                    return;
+                }
+                job.error = 'Task deadline reached. Check the worker before retrying.';
+                job.state = 'failed';
+                this.outgoing.get(id)?.abort();
+                this.notify(peer, { type: 'task-cancel', id });
+                reject(Error('Task deadline reached.'));
+            }, (job.timeout ?? (kind === 'split' ? 180 : 125)) * 1000).unref();
+        });
         try {
             this.check(kind, text);
             if (kind === 'split')
-                return await this.split(job, text);
-            const response = await this.call(peer, { id, kind, text });
+                return await Promise.race([this.split(job, text), deadline]);
+            const response = await Promise.race([this.call(peer, { id, kind, text }), deadline, cancelled]);
             if (!active(job))
                 return;
             if (response?.denied) {
                 job.state = 'declined';
+                job.error = 'Worker declined the request or its admission policy blocked it.';
+                return;
+            }
+            if (kind === 'capabilities') {
+                if (!Array.isArray(response?.models) || response.models.length > 128 || response.models.some((m) => typeof m !== 'string' || m.length > 160) ||
+                    typeof response.inference !== 'boolean' || !Number.isInteger(response.slots) || response.slots < 0 || response.slots > 4)
+                    throw Error('Invalid worker capabilities');
+                Object.assign(job, { state: 'completed', progress: 100, result: { models: JSON.stringify(response.models),
+                        supported: 'resources,monitor,text-stats' + (response.inference && response.models.some((m) => ['qwen2.5:0.5b', 'smollm2:135m'].includes(m)) ? ',generate' : ''),
+                        inference: response.inference ? 'enabled' : 'disabled', slots: response.slots } });
                 return;
             }
             if (kind === 'generate') {
@@ -474,8 +525,15 @@ export class PeerTasks {
                     }
                 }
             }
-            if (active(job))
+            if (active(job)) {
                 job.state = 'failed';
+                job.error = 'Worker unavailable, disconnected, or returned an invalid result.';
+            }
+        }
+        finally {
+            clearTimeout(timer);
+            if (this.outgoing.get(id) === controller)
+                this.outgoing.delete(id);
         }
     }
     cancel(id) {
@@ -525,7 +583,7 @@ export class PeerTasks {
     disconnected(peer) {
         for (const [id, c] of this.outgoing)
             if (this.jobs.get(id)?.peer === peer)
-                c.abort();
+                c.abort(Error('Peer disconnected'));
         for (const [id, controller] of this.incoming)
             if (id.startsWith(peer))
                 controller.abort();
@@ -589,7 +647,7 @@ export class PeerTasks {
                 }
             }
             this.check(kind, text);
-            await approve(peer + ' requests ' + (kind === 'monitor' ? 'six CPU, RAM, disk and GPU samples over 30 seconds' : kind === 'resources' ? 'CPU count, free RAM, disk and GPU statistics' : kind === 'generate' ? 'local Ollama generation for ' + text.length + ' characters (128 tokens maximum)' : 'word, line and character counts') + '. Share this result?', signal);
+            await approve(peer + ' requests ' + (kind === 'capabilities' ? 'installed local Ollama model names and enabled task capabilities' : kind === 'monitor' ? 'six CPU, RAM, disk and GPU samples over 30 seconds' : kind === 'resources' ? 'CPU count, free RAM, disk and GPU statistics' : kind === 'generate' ? 'local Ollama generation for ' + text.length + ' characters (128 tokens maximum)' : 'word, line and character counts') + '. Share this result?', signal);
             signal.throwIfAborted();
             if (!this.admitted(slot, kind))
                 return { denied: true };
@@ -611,6 +669,18 @@ export class PeerTasks {
                         return sample;
                     this.notify(peer, { type: 'task-sample', id, step, sample });
                 }
+            }
+            if (kind === 'capabilities') {
+                let models = [];
+                try {
+                    const r = await fetch('http://127.0.0.1:11434/api/tags', { redirect: 'error', signal: AbortSignal.any([signal, AbortSignal.timeout(2000)]) });
+                    if (r.ok)
+                        models = (await r.json()).models.filter((m) => !m.remote_host && !m.remote_model && typeof m.name === 'string' && m.name.length <= 160).slice(0, 128).map((m) => m.name);
+                }
+                catch {
+                    signal.throwIfAborted();
+                }
+                return { models, inference: this.limits.inference, slots: this.limits.slots };
             }
             const result = kind === 'resources' ? await resources(this.root, signal) : kind === 'generate' ? await generate(text, signal) :
                 { characters: [...text].length, words: text.trim().split(/\s+/u).length, lines: text.split(/\r?\n/).length };

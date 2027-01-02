@@ -5,6 +5,7 @@ import { TransactionManager } from './TransactionManager.js';
 import { DependencyResolver } from './DependencyResolver.js';
 import { inventory, packageRoot, safeId, validatePayload } from './Payload.js';
 import { isDeepStrictEqual } from 'node:util';
+import { createHash } from 'node:crypto';
 import { CacheManager } from './CacheManager.js';
 import { RepositoryFactory } from '../repositories/Repository.js';
 export class PackageManager {
@@ -37,6 +38,45 @@ export class PackageManager {
         this.ready.catch(err => console.error('[PackageManager] Transaction recovery failed:', err.message));
     }
     // --- Public APIs ---
+    async previewPackage(source) {
+        await this.ready;
+        if (!fs.existsSync(source))
+            throw Error('Select a local .aeg file or package directory.');
+        if (fs.lstatSync(source).isDirectory())
+            inventory(source);
+        const staging = fs.mkdtempSync(path.join(this.cacheManager.getCacheDir(), 'review-'));
+        try {
+            this.cacheManager.extractPackage(source, staging);
+            const manifest = JSON.parse(fs.readFileSync(path.join(staging, 'manifest.json'), 'utf8'));
+            const config = this.getRuntimeConfig();
+            validatePayload(staging, manifest, config.requireSignature !== false);
+            if (Array.isArray(config.allowedPackagePermissions) && (manifest.permissions || []).some(p => !config.allowedPackagePermissions.includes(p)))
+                throw Error('Permission denied by package policy');
+            DependencyResolver.resolve([manifest], Object.fromEntries(this.listInstalledManifests().map(p => [p.id.toLowerCase(), p])));
+            return { id: manifest.id, name: manifest.name, type: manifest.type, version: manifest.version,
+                permissions: manifest.permissions || [], dependencies: manifest.dependencies || {}, signed: !!manifest.signature,
+                path: packageRoot(this.getWorkspacePath(), this.enginesDir, manifest.type, manifest.id),
+                replaces: this.db.get(manifest.id)?.version || null };
+        }
+        finally {
+            fs.rmSync(staging, { recursive: true, force: true });
+        }
+    }
+    async rollbackPackage(id) {
+        await this.ready;
+        safeId(id);
+        const current = this.db.get(id);
+        if (!current)
+            throw Error('Package is not installed.');
+        const base = path.join(path.dirname(this.configPath), 'package-manager', 'versions', id);
+        const snapshots = fs.existsSync(base) ? fs.readdirSync(base).filter(n => /^[a-f0-9]{64}$/.test(n)).map(n => {
+            const file = path.join(base, n), manifest = JSON.parse(fs.readFileSync(path.join(file, 'manifest.json'), 'utf8'));
+            return { file, manifest, time: fs.statSync(file).mtimeMs };
+        }).filter(p => p.manifest.id === id && p.manifest.version !== current.version).sort((a, b) => b.time - a.time) : [];
+        if (!snapshots.length)
+            throw Error('No previous package version is available.');
+        return this.installPackage(snapshots[0].file);
+    }
     async installPackage(packagePathOrId, options) {
         await this.ready;
         let sourcePath = packagePathOrId;
@@ -82,6 +122,18 @@ export class PackageManager {
         validatePayload(staging, manifest, config.requireSignature !== false);
         const targetDir = packageRoot(this.getWorkspacePath(), this.enginesDir, manifest.type, manifest.id);
         const old = this.db.get(manifest.id);
+        if (old && old.version !== manifest.version) {
+            validatePayload(old.installationPath, JSON.parse(fs.readFileSync(path.join(old.installationPath, 'manifest.json'), 'utf8')), config.requireSignature !== false, true);
+            const hash = createHash('sha256').update(old.version).digest('hex');
+            const snapshot = path.join(path.dirname(this.configPath), 'package-manager', 'versions', old.id, hash);
+            if (!fs.existsSync(snapshot)) {
+                fs.mkdirSync(path.dirname(snapshot), { recursive: true });
+                fs.cpSync(old.installationPath, snapshot, { recursive: true });
+                const oldManifest = JSON.parse(fs.readFileSync(path.join(snapshot, 'manifest.json'), 'utf8'));
+                if (old.type === 'Engine' && !oldManifest.checksums?.files?.['engine.json'] && fs.existsSync(path.join(snapshot, 'engine.json')))
+                    fs.unlinkSync(path.join(snapshot, 'engine.json'));
+            }
+        }
         if (old?.signatureStatus === 'VERIFIED' && !manifest.signature)
             throw Error('Cannot replace a signed package with an unsigned package');
         if (old && (old.id !== manifest.id || old.type !== manifest.type || path.resolve(old.installationPath) !== path.resolve(targetDir)))

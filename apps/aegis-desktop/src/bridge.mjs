@@ -12,6 +12,12 @@ try {
  local.available=disk.bavail*disk.bsize;
 } catch {}
 async function run(){
+ let account;
+ if(integrated&&existsSync(path.join(root,'apps/aegis-cli/dist/desktopProduct.js'))){
+  const {guardDesktop,desktopAccount}=await import(pathToFileURL(path.join(root,'apps/aegis-cli/dist/desktopProduct.js')).href);
+  guardDesktop(workspace,request);
+  if(request.op==='status')account=desktopAccount(workspace);
+ }
  if(request.op==='network')return request.action==='models'?inventoryModels():networkRequest(request);
  if(request.op==='status'&&request.launch===true)await ensureDesktopCore();
  if(request.op==='cli')return coreCommand(request.args);
@@ -89,13 +95,14 @@ async function run(){
    }
   }
  }
- return {local,integrated,selected,providerWarning,turns,
+ return {local,integrated,account,selected,providerWarning,turns,
  activeSession:memory?.activeSessionId,sessionRows:memory?.sessions?.map(t=>({id:t.sessionId||t.id||t,name:t.displayName||t.name||t.title||t.sessionId||t.id})),...await inventory(capabilities),version:health.version,models:names(models?.models),providers:names(providers?.list),active:providers?.active,
  sessions:names(memory?.sessions),tools:names(capabilities?.tools),skills:names(capabilities?.skills),plugins:names(capabilities?.plugins)};
 }
 try{console.log(JSON.stringify(await run()))}
 catch(e){
- if(request.op==='chat')console.log(JSON.stringify({answer:e.name==='TimeoutError'?'Chat timed out. Retry when the model is ready.':startupFailure(e)}));
+ if(request.op==='network')console.log(JSON.stringify({network:true,error:e.message}));
+ else if(request.op==='chat')console.log(JSON.stringify({answer:e.name==='TimeoutError'?'Chat timed out. Retry when the model is ready.':startupFailure(e)}));
  else if(['cli','dashboard'].includes(request.op))console.log(JSON.stringify({command:true,ok:false,output:e.message}));
  else if(request.op==='operate')console.log(JSON.stringify({notice:'Could not verify the operation. Check the runtime, permissions and current state.'}));
  else console.log(JSON.stringify({local,integrated,...await inventory(),offline:startupFailure(e)}))}

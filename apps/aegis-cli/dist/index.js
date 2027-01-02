@@ -14,6 +14,8 @@ import { CURRENT_IPC_VERSION, getIpcPath, workspaceManager } from '@aegis/runtim
 import { registerAgentCommands } from './agent.js';
 import { DesktopAgent } from './desktop.js';
 import { control, registerLan, deviceName } from './lan.js';
+import { applyUpdate, checkUpdate, updateState } from './releases.js';
+import { registerProduct } from './product.js';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 function getRepositoryRoot() {
@@ -67,6 +69,7 @@ function getPackageManager() {
     return packageManager;
 }
 const program = new Command();
+registerProduct(program, repoRoot, workspace, a => control(workspace, a), getPackageManager);
 const trainingCommands = program.command('training')
     .description('Train on one session, export GGUF, list models or compare answers')
     .action(() => trainingCommands.help());
@@ -191,6 +194,10 @@ program
     }
 });
 async function updateApplication(options) {
+    if (options.status)
+        return console.log(JSON.stringify(updateState(repoRoot, workspace), null, 2));
+    if (options.check)
+        return console.log(JSON.stringify(await checkUpdate(repoRoot, workspace, options.file, options.channel), null, 2));
     if (process.platform !== 'win32')
         throw Error('Windows setup is required.');
     const marker = path.join(repoRoot, '.aegis-install.json');
@@ -198,28 +205,8 @@ async function updateApplication(options) {
         throw Error('Run this command from a Windows installation, not a checkout.');
     if (!options.check && (await pingRuntime() || await new DesktopAgent(repoRoot, workspaceManager.getWorkspacePath()).status()))
         throw Error('Close discovery, then run aegis agent stop and aegis runtime stop before updating.');
-    const desktop = fs.existsSync(path.join(repoRoot, 'Aegis Desktop.exe'));
-    const filename = desktop ? 'Aegis-Desktop-Setup-x64.exe' : 'setup.exe';
-    const base = 'https://raw.githubusercontent.com/aegisaifoundation/aegis/test/release/' + filename;
-    async function download(url) {
-        const response = await fetch(url, { redirect: 'error', signal: AbortSignal.timeout(900000) });
-        if (!response.ok)
-            throw Error('Update download failed: HTTP ' + response.status);
-        return Buffer.from(await response.arrayBuffer());
-    }
-    const bytes = options.file ? fs.readFileSync(options.file) : await download(base);
-    const checksum = (options.file ? fs.readFileSync(options.file + '.sha256') : await download(base + '.sha256')).toString().trim().split(/\s+/)[0];
-    const actual = crypto.createHash('sha256').update(bytes).digest('hex');
-    if (checksum.toLowerCase() !== actual || bytes.toString('ascii', 0, 2) !== 'MZ')
-        throw Error('Installer integrity check failed.');
-    console.log('Verified ' + filename + ' SHA-256 ' + actual);
-    if (options.check)
-        return;
     const registration = JSON.parse(fs.readFileSync(marker, 'utf8').replace(/^\uFEFF/, ''));
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'aegis-update-'));
-    const exe = path.join(dir, 'setup.exe');
-    try {
-        fs.writeFileSync(exe, bytes, { flag: 'wx' });
+    const result = await applyUpdate(repoRoot, workspace, options, async (exe) => {
         const args = ['--install-dir', repoRoot];
         if (!registration.path)
             args.push('--no-path');
@@ -227,24 +214,28 @@ async function updateApplication(options) {
             args.push('--no-shortcut');
         if (options.yes)
             args.push('--silent');
-        const child = spawn(exe, args, { stdio: 'inherit', cwd: dir });
+        const child = spawn(exe, args, { stdio: 'inherit', cwd: path.dirname(exe) });
+        child.on('error', () => { });
         const [code] = await once(child, 'close');
         if (code === 2)
-            return console.log('Update cancelled.');
+            throw Error('Update cancelled.');
         if (code !== 0)
             throw Error('Update failed. Close all AEGIS processes and retry setup.exe.');
-        console.log(desktop ? 'Application updated. Open Aegis Desktop.' : 'Application updated. Run aegis agent start.');
-    }
-    finally {
-        if (fs.existsSync(exe))
-            fs.unlinkSync(exe);
-        fs.rmdirSync(dir);
-    }
+        await new Promise((resolve, reject) => {
+            const verify = spawn(process.execPath, [path.join(repoRoot, 'apps/aegis-cli/dist/index.js'), '--version'], { windowsHide: true, stdio: 'ignore' });
+            verify.once('error', reject);
+            verify.once('close', code => code === 0 ? resolve() : reject(Error('Updated CLI health check failed.')));
+        });
+    });
+    console.log(JSON.stringify(result));
 }
 program
     .command('update [packageId]')
-    .description('Update Windows AEGIS from test, or update a named package')
-    .option('--check', 'Verify the full installer without launching it')
+    .description('Check or install Windows updates, or update a named package')
+    .option('--check', 'Check the channel checksum, or verify --file')
+    .option('--status', 'Show installed build, history and rollback availability')
+    .option('--channel <channel>', 'main or test')
+    .option('--rollback', 'Install the previous cached successful update')
     .option('--yes', 'Install the application without showing the wizard')
     .option('--file <path>', 'Use a trusted local installer and its adjacent .sha256 file')
     .option('-v, --version <ver>', 'Target update version')

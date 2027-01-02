@@ -1,4 +1,10 @@
 import { ProjectStore, type Entry, type Step } from './projectStore.js';
+export declare function indexProject(store: ProjectStore): {
+    revision: number;
+    terms: number;
+    entries: number;
+};
+export declare function searchProject(store: ProjectStore, query: string): string;
 export declare function retrieve(entries: Entry[], query: string): {
     score: number;
     text: string;

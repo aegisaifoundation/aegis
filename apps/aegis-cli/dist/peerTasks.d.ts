@@ -3,6 +3,8 @@ type Job = {
     expiresAt?: number;
     dispatched?: number;
     finished?: number;
+    timeout?: number;
+    error?: string;
     automatic?: boolean;
     batch?: string;
     parts?: number;
@@ -20,6 +22,7 @@ type Job = {
 export type Schedule = {
     delay?: number;
     within?: number;
+    timeout?: number;
 };
 export type WorkerLimits = {
     slots: number;
@@ -123,6 +126,9 @@ export declare class PeerTasks {
             dispatched: number | undefined;
             finished: number | undefined;
             progress: number;
+            error: string | undefined;
+            attempt: number;
+            timeout: number | undefined;
         }[];
     };
     status(): {
@@ -160,6 +166,9 @@ export declare class PeerTasks {
             dispatched: number | undefined;
             finished: number | undefined;
             progress: number;
+            error: string | undefined;
+            attempt: number;
+            timeout: number | undefined;
         }[];
     };
     private drain;
@@ -171,6 +180,7 @@ export declare class PeerTasks {
     private outgoing;
     constructor(root: string, peers: () => string[], latency: Map<string, number>, call: (peer: string, request: Request) => Promise<any>, notify: (peer: string, data: object) => void);
     list(): Job[];
+    retryCheck(id: string): Job;
     parallel(ids: string[], text: string, session?: string): Job[];
     private check;
     submit(peer: string, kind: string, text?: string, session?: string, priority?: string, schedule?: Schedule): Job;
@@ -201,14 +211,30 @@ export declare class PeerTasks {
         denied: boolean;
         ready?: undefined;
         error?: undefined;
+        models?: undefined;
+        inference?: undefined;
+        slots?: undefined;
     } | {
         ready: boolean;
         denied?: undefined;
         error?: undefined;
+        models?: undefined;
+        inference?: undefined;
+        slots?: undefined;
     } | {
         error: string;
         denied?: undefined;
         ready?: undefined;
+        models?: undefined;
+        inference?: undefined;
+        slots?: undefined;
+    } | {
+        models: string[];
+        inference: boolean;
+        slots: number;
+        denied?: undefined;
+        ready?: undefined;
+        error?: undefined;
     }>;
 }
 export {};

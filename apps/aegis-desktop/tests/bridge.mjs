@@ -47,7 +47,7 @@ try{
  writeFileSync(path.join(app,'.aegis-install.json'),'{}');
  writeFileSync(path.join(dist,'index.js'),'');
  writeFileSync(path.join(dist,'package.json'),'{"type":"module"}');
- for(const file of ['lan.js','projects.js']){
+ for(const file of ['lan.js','projects.js','desktopProduct.js']){
   const url=pathToFileURL(path.resolve('../aegis-cli/dist',file)).href;
   writeFileSync(path.join(dist,file),'export * from '+JSON.stringify(url));
  }
@@ -63,4 +63,23 @@ try{
  assert.match((await project('run',{name:'brief'})).error,/approval/);
  assert.match((await project('run',{name:'brief',approve:true})).result.output,/2 words/);
  console.log('PASS Desktop project bridge, local persistence and workflow approval');
+ const product=(action,x={})=>run('network',{action:'product',request:{action,...x}});
+ assert.equal((await product('accountStatus')).result.managed,false);
+ assert.equal((await product('updateStatus')).result.channel,'test');
+ assert.equal((await product('channel',{channel:'main'})).result,'main');
+ assert.equal((await product('serviceEnable',{project:'atlas',enabled:true})).result.projects[0],'atlas');
+ assert.equal((await product('serviceStatus')).result.projects[0],'atlas');
+ assert.ok((await product('models')).result.remoteTaskModels.includes('qwen2.5:0.5b'));
+ const accounts=await import(pathToFileURL(path.resolve('../aegis-cli/dist/access.js')));
+ process.env.AEGIS_ACCOUNT_HOME=path.join(profile,'account-keys');
+ const owner=path.join(profile,'owner'),workspace=path.join(app,'workspace');
+ accounts.initializeOwner(owner,'QA owner');
+ accounts.trustIssuer(workspace,accounts.publicIssuer(owner));
+ const approval=accounts.issueApproval(owner,'QA client','client',accounts.device(workspace).id,1);
+ accounts.importApproval(workspace,approval);
+ assert.equal((await product('accountStatus')).result.role,'client');
+ assert.match((await product('channel',{channel:'test'})).error,/role/);
+ assert.match((await product('serviceEnable',{project:'atlas',enabled:true})).error,/role/);
+ assert.match((await run('network',{action:'scheduler',paused:true})).error,/role/);
+ console.log('PASS Desktop product settings and backend role enforcement');
 }finally{rmSync(profile,{recursive:true,force:true})}

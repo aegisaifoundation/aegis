@@ -73,6 +73,9 @@ def main() -> None:
     parser.add_argument("--output", type=Path, default=DESKTOP / "release" / "Aegis-Desktop-Setup-x64.exe")
     args = parser.parse_args()
     output = args.output.resolve()
+    import runpy
+    metadata = runpy.run_path(str(ROOT / "installer/build_metadata.py"))
+    info = metadata["build_info"](ROOT, "desktop")
     csc = Path(os.environ["WINDIR"]) / r"Microsoft.NET\Framework64\v4.0.30319\csc.exe"
     if not csc.is_file():
         parser.error("The Windows .NET Framework C# compiler is required.")
@@ -114,6 +117,7 @@ def main() -> None:
         extensions = work / "extensions"
         subprocess.run([node, str(DESKTOP / "installer/compile-extensions.cjs"), str(extensions)],check=True)
         with zipfile.ZipFile(payload, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+            archive.writestr("build-info.json", json.dumps(info))
             add_python(archive)
             for module in sorted(extensions.rglob("*.js")):
                 archive.write(module, module.relative_to(extensions).as_posix())
@@ -141,6 +145,7 @@ def main() -> None:
             f"/resource:{payload},AEGIS.Setup.Payload.zip", str(DESKTOP / "installer" / "Setup.cs"), f"/win32icon:{DESKTOP / 'assets/aegis.ico'}" ,
         ], check=True)
         executable.replace(output)
+        metadata["publish_info"](output, info)
 
     print(f"Built {output} with {len(files)} payload files ({output.stat().st_size:,} bytes)")
 

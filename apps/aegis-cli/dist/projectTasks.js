@@ -46,6 +46,14 @@ export function runFlow(store, name, approve = false, scheduled = false, now = D
         if (p.entries.length < f.minDocs)
             throw Error('Minimum document count not reached.');
         const run = { id: randomUUID(), name: f.name, revision: p.revision, time: now, status: 'completed', output: '' };
+        if (scheduled && f.trigger === 'interval' && f.missed === 'skip' && now - f.next >= f.minutes * 60000) {
+            run.status = 'skipped';
+            run.output = 'Missed interval skipped.';
+            f.next = now + f.minutes * 60000;
+            p.history.unshift(run);
+            p.history = p.history.slice(0, 20);
+            return run;
+        }
         try {
             run.output = f.steps.map(step => step.toUpperCase() + '\n' + report(p.entries, step, f.query)).join('\n\n').slice(0, 120000);
             f.failures = 0;

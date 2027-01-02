@@ -24,6 +24,8 @@ import { registerGpu } from './gpu.js';
 import { registerProjects,projectAsk } from './projects.js';
 import { GpuTunnel,gpuProtocol } from './gpuTunnel.js';
 import { Training, merge, validate } from './training.js';
+import {diagnose,modelInventory} from './diagnostics.js';
+import {requireAccess} from './access.js';
 import type { Command } from 'commander';
 
 const idPattern = /^lan-[a-f0-9]{32}$/;
@@ -51,6 +53,8 @@ function send(s: net.Socket, data: object) {
 type Action = { peers?:string[]; limits?:WorkerLimits; schedule?:Schedule; paused?:boolean; concurrency?:number; priority?:string; kind?:string; session?:string; op: string; id?: string; message?: string };
 const inactive = 'Start aegis runtime find node and leave it running in another terminal.';
 export async function control(root: string, action: Action) {
+ requireAccess(root,['connect','disconnect','remember','forget','limits','worker-budget','scheduler','gpu-open'].includes(action.op)?'devices':
+  ['inspect','status','list','task-status','events','jobs','recovery'].includes(action.op)?'view':'tasks');
   if (!fs.existsSync(credentials(root))) throw new Error(inactive);
   const { token } = JSON.parse(fs.readFileSync(credentials(root), 'utf8'));
   return new Promise<string>((resolve, reject) => {
@@ -445,7 +449,10 @@ async function find(root: string,gpuWorker?:string,loopback=false) {
     });
   }
   async function execute({ op, id, message, kind, session, priority, peers, limits, schedule, paused:hold, concurrency }: Action) {
+    requireAccess(root,['connect','disconnect','remember','forget','limits','worker-budget','scheduler','gpu-open'].includes(op)?'devices':
+      ['inspect','status','list','task-status','events','jobs','recovery'].includes(op)?'view':'tasks');
     if(op==='task-status')return JSON.stringify(tasks.status());
+    if(op==='retry-check'&&id)return JSON.stringify(tasks.retryCheck(id));
     if(op==='scheduler')return JSON.stringify(tasks.scheduler(hold,concurrency));
     if(op==='worker-budget'&&limits)return JSON.stringify(tasks.configure(limits));
     if(op==='gpu-close'){
@@ -851,8 +858,9 @@ export function registerLan(program: Command, runtime: Command, root: string) {
     .option('--text <text>').option('--session <id>').option('--priority <level>','high, normal or low','normal')
     .option('--delay <seconds>','Wait before dispatch',Number)
     .option('--within <seconds>','Expire if still queued this long after eligibility',Number)
+    .option('--timeout <seconds>','End the dispatched task after 5–300 seconds',Number)
     .action((id,kind,opts) => {
-      const schedule=opts.delay===undefined&&opts.within===undefined?undefined:{delay:opts.delay,within:opts.within};
+      const schedule=opts.delay===undefined&&opts.within===undefined&&opts.timeout===undefined?undefined:{delay:opts.delay,within:opts.within,timeout:opts.timeout};
       return run({op:schedule?'schedule':'submit',id,kind,message:opts.text,session:opts.session,priority:opts.priority,schedule});
     });
   task.command('scheduler <mode>').description('Pause or resume outgoing dispatch, or set its concurrent peer limit')
@@ -891,6 +899,7 @@ export function registerLan(program: Command, runtime: Command, root: string) {
   task.command('events').description('List recent local task transitions without task content').action(()=>run({op:'events'}));
   task.command('list').description('Show progress and results in this discovery session').action(() => run({op:'jobs'}));
   task.command('cancel <job>').description('Cancel an outstanding peer task').action(id=>run({op:'cancel',id}));
+  task.command('retry-check <job>').description('Request approval again on the same worker for a text-free check').action(id=>run({op:'retry-check',id}));
   const cmd = program.command('train').description('Fit or query the CPU byte-pair model');
   cmd
     .command('start')

@@ -2,19 +2,22 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {createCipheriv,createDecipheriv,createHash,randomBytes,randomUUID} from 'node:crypto';
+import {requireAccess} from './access.js';
 
 export type Entry={id:string;title:string;text:string;session:string;updated:number;importance:number};
 export type Step='summarize'|'compare'|'search'|'statistics';
 export type Workflow={name:string;steps:Step[];query:string;trigger:'manual'|'change'|'interval';minutes:number;
-  paused:boolean;approval:boolean;minDocs:number;revision:number;next:number;failures:number};
-export type Report={id:string;name:string;time:number;revision:number;output:string;status:'completed'|'failed'};
-export type Project={entries:Entry[];revision:number;flows:Workflow[];history:Report[]};
+  paused:boolean;approval:boolean;minDocs:number;revision:number;next:number;failures:number;missed?:'once'|'skip'};
+export type Report={id:string;name:string;time:number;revision:number;output:string;status:'completed'|'failed'|'skipped'};
+export type Project={entries:Entry[];revision:number;flows:Workflow[];history:Report[];index?:{revision:number;terms:Record<string,string[]>}};
 export const digest=(s:string)=>createHash('sha256').update(s).digest('hex');
 export function label(name:string){
  if(typeof name!=='string'||!/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,47}$/.test(name))throw Error('Choose a name of 1–48 letters, digits, underscores or hyphens.');
  return name.toLowerCase();
 }
 export function permission(root:string,...tools:string[]){
+ requireAccess(root,'memory');
+ if(tools.includes('Automation'))requireAccess(root,'workflows');
  const file=path.join(root,'.aegis','management','permissions.json');
  if(!fs.existsSync(file))return;
  const policy=JSON.parse(fs.readFileSync(file,'utf8'));

@@ -112,7 +112,7 @@ for(const button of $$('.dock button'))button.classList.toggle('on',button.datas
 if(replay){revealWaves();[...$('.hero').children].forEach((e,i)=>rise(e,70*i));anim($('.dock'),[{transform:'translateY(140%)'},{transform:'translateY(-7%)',offset:.68},{transform:'none'}],560,130,'cubic-bezier(.22,.87,.33,1)');rise($('header'))}}
 
 
-const groups={'':['Overview','Commands','Devices','Tasks','Engines'],Intelligence:['Learning','Distributed','Models','Providers','Training','Memory'],Extensions:['Library','Skills','Tools','Plugins','Functions','Marketplace','Automations'],System:['Storage','Activity','Appearance','Privacy','Settings']};
+const groups={'':['Overview','Commands','Devices','Tasks','Engines'],Intelligence:['Learning','Distributed','Models','Providers','Training','Memory'],Extensions:['Library','Skills','Tools','Plugins','Functions','Marketplace','Automations'],System:['Diagnostics','Updates','Account','Storage','Activity','Appearance','Privacy','Settings']};
 const row=(i,t,d='',action='')=>`<div class="row entry"><div class="badge">${icon(i)}</div><div class="grow"><b>${esc(t)}</b>${d?'<p>'+esc(d)+'</p>':''}</div>${action}</div>`,box=t=>'<div class="box">'+t+'</div>',toggle=(n,label)=>btn('toggle:'+n,'<i></i>',label,'switch '+(s[n]?'yes':'')),group=(h,t)=>'<h3>'+h+'</h3>'+box(t),bar=(v)=>'<div class="bar"><i style="width:'+v+'%"></i></div>';
 function content(){
 let title=page,sub='',html='';
